@@ -7,6 +7,7 @@ import {
 import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
 import { OfflineVocabSearchEngine } from '../search';
 import {
+  computeLearnerReadiness,
   getSloEvolutionStage,
   rankLandmarksForLearner,
   recommendFontScaleForAge,
@@ -222,6 +223,17 @@ describe('Engine 4: Content-Based Personalizer', () => {
     expect(recommendFontScaleForAge('55_plus')).toBe('large');
     expect(resolveCefrFromPlacement(3)).toBe('B1');
     expect(getSloEvolutionStage(25).label).toBe('Explorer');
+
+    const readiness = computeLearnerReadiness({
+      completedMilestones: 7,
+      totalMilestones: 14,
+      completedScenes: 4,
+      totalScenes: 7,
+      practicedCards: 20,
+      totalCards: 40,
+    });
+    expect(readiness.overallPercent).toBeGreaterThanOrEqual(50);
+    expect(readiness.tierLabel).toBe('Confident Speaker');
   });
 });
 

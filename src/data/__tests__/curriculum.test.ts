@@ -54,7 +54,7 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
     const validCardIds = new Set(INITIAL_SRS_CARDS.map((c) => c.cardId));
     const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
 
-    expect(LIVE_SCENES).toHaveLength(5);
+    expect(LIVE_SCENES).toHaveLength(7);
     for (const scene of LIVE_SCENES) {
       expect(scene.turns).toHaveLength(3);
       for (const turn of scene.turns) {
@@ -70,7 +70,9 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
     const validCardIds = new Set(INITIAL_SRS_CARDS.map((c) => c.cardId));
     const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
 
-    expect(MASTERY_STEPS.length).toBe(11);
+    expect(MASTERY_STEPS.length).toBe(14);
+    expect(INITIAL_SRS_CARDS.length).toBe(40);
+    expect(Object.keys(GRAMMAR_TIPS).length).toBe(15);
     for (const st of MASTERY_STEPS) {
       expect(validTipIds.has(st.grammarTipId)).toBe(true);
       expect(st.practiceItems.length).toBeGreaterThanOrEqual(1);
