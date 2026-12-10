@@ -107,3 +107,48 @@ export function getSloEvolutionStage(masteredWordCount: number): {
   }
   return { stage: 1, label: 'Seed', nextThreshold: 10 };
 }
+
+export interface LearnerReadinessSummary {
+  overallPercent: number;
+  milestoneRatio: number;
+  sceneRatio: number;
+  vocabRatio: number;
+  tierLabel: 'Getting Started' | 'Building Flow' | 'Confident Speaker' | 'Ready Worldwide';
+}
+
+// Weighted offline readiness score blending step milestones (50%), live scenes (30%), and practiced Vault cards (20%).
+export function computeLearnerReadiness(params: {
+  completedMilestones: number;
+  totalMilestones: number;
+  completedScenes: number;
+  totalScenes: number;
+  practicedCards: number;
+  totalCards: number;
+}): LearnerReadinessSummary {
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  const milestoneRatio =
+    params.totalMilestones > 0 ? clamp(params.completedMilestones / params.totalMilestones) : 0;
+  const sceneRatio =
+    params.totalScenes > 0 ? clamp(params.completedScenes / params.totalScenes) : 0;
+  const vocabRatio =
+    params.totalCards > 0 ? clamp(params.practicedCards / params.totalCards) : 0;
+
+  const overallPercent = Math.round((milestoneRatio * 0.5 + sceneRatio * 0.3 + vocabRatio * 0.2) * 100);
+
+  const tierLabel =
+    overallPercent >= 80
+      ? 'Ready Worldwide'
+      : overallPercent >= 50
+      ? 'Confident Speaker'
+      : overallPercent >= 20
+      ? 'Building Flow'
+      : 'Getting Started';
+
+  return {
+    overallPercent,
+    milestoneRatio,
+    sceneRatio,
+    vocabRatio,
+    tierLabel,
+  };
+}
