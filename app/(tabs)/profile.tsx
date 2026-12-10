@@ -13,6 +13,7 @@ import {
 } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
+import { computeLearnerReadiness } from '../../src/engine/personalizer';
 import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -63,6 +64,14 @@ export default function ProfileScreen() {
   const stampedScenesCount = LIVE_SCENES.filter(
     (s) => lessonProgress[`scene-${s.id}`]?.status === 'completed'
   ).length;
+  const readiness = computeLearnerReadiness({
+    completedMilestones: achievedCount,
+    totalMilestones: MASTERY_STEPS.length,
+    completedScenes: stampedScenesCount,
+    totalScenes: LIVE_SCENES.length,
+    practicedCards: practicedWords,
+    totalCards: srsCards.length,
+  });
 
   const handleSaveName = async () => {
     const clean = nameDraft.trim() || 'Sailor';
@@ -97,7 +106,7 @@ export default function ProfileScreen() {
             {profile.displayName}
           </Text>
           <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
-            {profile.cefrLevel} track · {profile.currentStreak}d calm rhythm
+            {profile.cefrLevel} track · {readiness.tierLabel} ({readiness.overallPercent}% ready)
           </Text>
 
           <View style={styles.statStrip}>
