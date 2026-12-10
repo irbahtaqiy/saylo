@@ -528,6 +528,51 @@ export const MASTERY_STEPS: MasteryStep[] = [
       },
     ],
   },
+  // Expanded Sequential Milestones across A1, A2, and B1
+  {
+    id: 'step-a1-6',
+    stepNumber: 6,
+    level: 'A1',
+    title: 'Future Plans ("am / is / are going to")',
+    subtitle: 'Talk naturally about upcoming trips, meals, and daily plans',
+    achievementName: 'Future Planner',
+    estimatedMinutes: 3,
+    xpReward: 35,
+    grammarTipId: 'future_going_to',
+    conceptSummary:
+      'To share plans you have already decided, connect "am / is / are" + "going to" + the clean base verb. Never skip the linking verb or add -ed after "going to".',
+    keyTakeaways: [
+      'I am going to + base verb -> I am going to stay for three nights',
+      'Always keep am/is/are -> never "I going to stay"',
+      'Base verb stays clean -> "going to pick up", not "going to picked up"',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-6-p1',
+        mode: 'word_bank',
+        prompt: 'Build the future plan sentence cleanly:',
+        spokenText: 'I am going to stay for three nights.',
+        expectedAnswer: 'I am going to stay for three nights.',
+        acceptedVariants: ["I'm going to stay for three nights"],
+        wordBank: ['I', 'am', 'going', 'to', 'stay', 'for', 'three', 'nights', 'stayed'],
+        hint: 'Use "am going to stay" (leave out "stayed").',
+        cardIds: ['hotel-going-to-stay'],
+      },
+      {
+        id: 'a1-6-p2',
+        mode: 'type_translate',
+        prompt: 'Type your upcoming plan: "I am going to pick up my prescription at noon."',
+        spokenText: 'I am going to pick up my prescription at noon.',
+        expectedAnswer: 'I am going to pick up my prescription at noon.',
+        acceptedVariants: [
+          "I'm going to pick up my prescription at noon",
+          'I am going to pick up my prescription at noon',
+        ],
+        hint: 'Remember "am going to pick up".',
+        cardIds: ['pharmacy-going-to-pick-up'],
+      },
+    ],
+  },
 ];
 
 export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
