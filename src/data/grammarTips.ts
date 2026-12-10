@@ -168,6 +168,54 @@ export const GRAMMAR_TIPS: Record<string, GrammarTip> = {
       es: 'Los phrasal verbs cambian de significado según la partícula: aprende "figure out" (descubrir/resolver) como una sola unidad.',
     },
   },
+  future_going_to: {
+    id: 'future_going_to',
+    title: 'Future Plans with "going to"',
+    pattern: 'Subject + am / is / are + going to + base verb',
+    coreRule:
+      'Use "am/is/are going to + verb" for plans you have already decided. Keep the main verb in its clean base form without -s or -ed.',
+    correctExample: 'I am going to check in early tomorrow.',
+    wrongExample: 'I going to checked in early tomorrow.',
+    l1Notes: {
+      id: 'Jangan lupa menyertakan "am/is/are" sebelum "going to": bukan "I going to", melainkan "I am going to" (atau singkatnya "I\'m going to").',
+      ja: '予定を表すときは必ず be動詞 + going to + 動詞の原形 を使います。',
+      es: 'Equivale a "voy a + infinitivo": siempre incluye "am/is/are" antes de "going to".',
+      pt: 'Equivale a "vou + verbo": nunca omita "am/is/are" antes de "going to".',
+      vi: 'Luôn dùng đủ am/is/are trước "going to" và giữ động từ chính ở dạng nguyên mẫu.',
+    },
+  },
+  comparatives_er_more: {
+    id: 'comparatives_er_more',
+    title: 'Natural Comparisons (-er / more ... than)',
+    pattern: 'short adj + -er than / more + long adj + than',
+    coreRule:
+      'Add "-er" to short one-syllable adjectives (faster, quieter) and use "more" before longer adjectives (more comfortable, more convenient). Never combine both.',
+    correctExample: 'This room is quieter than the street floor.',
+    wrongExample: 'This room is more quieter than the street floor.',
+    l1Notes: {
+      id: 'Pilih salah satu saja: kata pendek pakai "-er" ("faster"), kata panjang pakai "more" ("more comfortable"). Jangan pernah gabungkan jadi "more faster".',
+      ja: '短い形容詞は -er、長い形容詞は more を前に付け、両方を重ねないようにします。',
+      es: 'Nunca mezcles "more" y "-er" juntos: di "faster than" o "more comfortable than".',
+      pt: 'Não use "more" com adjetivos que já têm "-er": diga "quieter than", nunca "more quieter".',
+      vi: 'Tính từ ngắn thêm -er, tính từ dài dùng "more", không bao giờ ghép cả hai cùng lúc.',
+    },
+  },
+  modal_should: {
+    id: 'modal_should',
+    title: 'Warm Advice with "should"',
+    pattern: 'Subject + should + base verb (no "to")',
+    coreRule:
+      'Use "should" to give friendly, helpful advice without sounding bossy. Follow "should" directly with the base verb, never "should to".',
+    correctExample: 'You should take this medicine after meals.',
+    wrongExample: 'You should to take this medicine after meals.',
+    l1Notes: {
+      id: 'Setelah "should" langsung diikuti kata kerja dasar tanpa "to": "You should rest", bukan "You should to rest".',
+      ja: '助動詞 should の後ろには to を入れず、そのまま動詞の原形を続けます。',
+      es: 'Después de "should" va el verbo base sin "to": "You should rest", nunca "should to rest".',
+      pt: 'Nunca coloque "to" depois de "should": diga "You should drink water".',
+      vi: 'Sau "should" dùng thẳng động từ nguyên mẫu, không thêm "to".',
+    },
+  },
 };
 
 export function getGrammarTip(tipId: string): GrammarTip {
