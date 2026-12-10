@@ -241,3 +241,51 @@ export function SparkStarIcon({ size = 16, color }: IconProps) {
     </Svg>
   );
 }
+
+export function OrigamiBoatIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polygon
+        points="12,4 7,13 17,13"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+      <Polygon
+        points="3,13 21,13 17.5,19 6.5,19"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function CompassIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={1.8} />
+      <Polygon
+        points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function AwardMedalIcon({ size = 18, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="9.5" r="5.5" stroke={color} strokeWidth={1.8} />
+      <Path
+        d="M8.5 14L7 21L12 18.5L17 21L15.5 14"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

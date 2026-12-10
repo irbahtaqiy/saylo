@@ -11,13 +11,16 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
+import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
+import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
-  AudioWaveIcon,
   CheckMarkIcon,
   SlowPaceIcon,
 } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
+import { triggerHaptic } from '../../src/services/haptics';
+import { playTapPop } from '../../src/services/sound';
 import { speakEnglish } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -51,6 +54,8 @@ export default function ScenesPracticeScreen() {
   ).length;
 
   const playPreview = (slow: boolean) => {
+    playTapPop();
+    triggerHaptic('light');
     setPlayingAudio(true);
     void speakEnglish(activeScene.openingPreviewLine, {
       slow,
@@ -90,7 +95,11 @@ export default function ScenesPracticeScreen() {
               return (
                 <Pressable
                   key={scene.id}
-                  onPress={() => setSelectedSceneId(scene.id)}
+                  onPress={() => {
+                    playTapPop();
+                    triggerHaptic('light');
+                    setSelectedSceneId(scene.id);
+                  }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   style={({ pressed }) => [
@@ -126,7 +135,7 @@ export default function ScenesPracticeScreen() {
             })}
           </ScrollView>
 
-          <View style={styles.padded}>
+          <MotionReveal key={activeScene.id} durationMs={200} distance={6} style={styles.padded}>
             <View
               style={[
                 styles.sceneCard,
@@ -141,7 +150,7 @@ export default function ScenesPracticeScreen() {
                       boxShadow:
                         palette.mode === 'dark'
                           ? '0 14px 34px rgba(0,0,0,0.3)'
-                          : '0 14px 34px rgba(10, 25, 41, 0.08)',
+                          : '0 14px 34px rgba(2, 119, 189, 0.10)',
                     } as unknown as ViewStyle)
                   : null,
               ]}
@@ -183,9 +192,12 @@ export default function ScenesPracticeScreen() {
               </Text>
 
               <View style={[styles.quoteBox, { backgroundColor: palette.surfaceAlt }]}>
-                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
-                  {activeScene.partnerRole} opens with:
-                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                    {activeScene.partnerRole} opens with:
+                  </Text>
+                  <LiveWaveform active={playingAudio} palette={palette} barCount={5} height={13} />
+                </View>
                 <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '600', marginTop: 4 }}>
                   "{activeScene.openingPreviewLine}"
                 </Text>
@@ -196,7 +208,6 @@ export default function ScenesPracticeScreen() {
                     accessibilityRole="button"
                     style={[styles.audioBtn, { backgroundColor: palette.surface }]}
                   >
-                    <AudioWaveIcon size={15} color={palette.primaryInk} />
                     <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
                       {playingAudio ? 'Playing...' : 'Hear line'}
                     </Text>
@@ -227,7 +238,7 @@ export default function ScenesPracticeScreen() {
                 style={{ marginTop: 16 }}
               />
             </View>
-          </View>
+          </MotionReveal>
         </View>
       </ScrollView>
     </SafeAreaView>

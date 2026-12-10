@@ -39,6 +39,10 @@ export default function RootLayout() {
     const styleEl = existing ?? document.createElement('style');
     styleEl.id = 'saylo-a11y-focus';
     styleEl.textContent = `
+      :root {
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+      }
       html, body, #root {
         height: 100%;
         background: ${palette.mode === 'dark' ? '#040A12' : '#EBF4FC'};
@@ -53,6 +57,14 @@ export default function RootLayout() {
       @keyframes sloFloat {
         0%, 100% { transform: translateY(0px); }
         50% { transform: translateY(-7px); }
+      }
+      @keyframes sloWave {
+        0% { transform: scaleY(0.28); }
+        100% { transform: scaleY(1); }
+      }
+      @keyframes sloReveal {
+        from { opacity: 0.01; transform: translateY(6px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
       }
       @media (prefers-reduced-motion: reduce) {
         * { animation: none !important; transition-duration: 0.01ms !important; }

@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientAuraBackground } from '../src/components/ui/AmbientAuraBackground';
 import { SloCompanion } from '../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../src/components/ui/Primitives';
-import { ThemeToggleIcon } from '../src/components/ui/SayloIcons';
+import { SparkStarIcon, ThemeToggleIcon } from '../src/components/ui/SayloIcons';
 import { PLACEMENT_QUESTIONS } from '../src/data/curriculum';
 import {
   recommendFontScaleForAge,
@@ -178,7 +178,7 @@ export default function OnboardingScreen() {
                 letterSpacing: -0.7,
                 textAlign: 'center',
                 lineHeight: 37,
-                marginTop: 10,
+                marginTop: 8,
               }}
             >
               Learn English step by step, free forever.
@@ -189,12 +189,32 @@ export default function OnboardingScreen() {
                 fontSize: 15.5,
                 lineHeight: 23,
                 textAlign: 'center',
-                marginTop: 10,
+                marginTop: 9,
                 maxWidth: 315,
               }}
             >
               Clear concepts, real milestones, and offline live scenes shaped to your level.
             </Text>
+
+            <View style={styles.proofRow}>
+              {(['Zero paywalls', 'Offline-first', 'A1 to B1'] as const).map((pill) => (
+                <View
+                  key={pill}
+                  style={[
+                    styles.proofPill,
+                    {
+                      backgroundColor: palette.surfaceAlt,
+                      borderColor: palette.borderSubtle,
+                    },
+                  ]}
+                >
+                  <SparkStarIcon size={10} color={palette.accentPop} />
+                  <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
+                    {pill}
+                  </Text>
+                </View>
+              ))}
+            </View>
           </View>
 
           <View style={styles.welcomeFooter}>
@@ -292,7 +312,7 @@ export default function OnboardingScreen() {
             cards={[]}
             palette={palette}
             size="compact"
-            mood={step === 5 ? 'encourage' : 'calm'}
+            mood={step === 5 ? 'curious' : 'calm'}
             message={
               step === 1
                 ? 'What should I call you, and which language do you speak at home?'
@@ -575,6 +595,22 @@ const styles = StyleSheet.create({
   welcomeCenter: {
     alignItems: 'center',
     paddingHorizontal: 24,
+  },
+  proofRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 14,
+  },
+  proofPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   welcomeFooter: {
     paddingHorizontal: 22,

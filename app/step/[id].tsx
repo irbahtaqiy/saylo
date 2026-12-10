@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { FormulaStrip } from '../../src/components/lesson/FormulaStrip';
 import { ListenExercise } from '../../src/components/lesson/ListenExercise';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
 import { TypingExercise } from '../../src/components/lesson/TypingExercise';
@@ -19,12 +20,22 @@ import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordBankExercise } from '../../src/components/lesson/WordBankExercise';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
+import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
+import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, CheckMarkIcon, CloseIcon, WhyInfoIcon } from '../../src/components/ui/SayloIcons';
+import {
+  AudioWaveIcon,
+  AwardMedalIcon,
+  CheckMarkIcon,
+  CloseIcon,
+  SparkStarIcon,
+  WhyInfoIcon,
+} from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { findMasteryStepById, getStepsForLevel } from '../../src/data/masteryPath';
 import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
+import { triggerHaptic } from '../../src/services/haptics';
 import {
   playAchievementFanfare,
   playGentleRetry,
@@ -63,6 +74,8 @@ export default function MasteryStepScreen() {
   const [showWhy, setShowWhy] = useState(false);
   const [checkedResult, setCheckedResult] = useState<GradeResult | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
+  const [comboCount, setComboCount] = useState(0);
+  const [speakingExample, setSpeakingExample] = useState(false);
 
   const itemStartRef = useRef<number>(Date.now());
 
@@ -123,7 +136,7 @@ export default function MasteryStepScreen() {
               cards={srsCards}
               palette={palette}
               size="medium"
-              mood="encourage"
+              mood="curious"
               showOrbit={false}
             />
 
@@ -145,12 +158,20 @@ export default function MasteryStepScreen() {
                 {step.conceptSummary}
               </Text>
 
+              {/* LingoDeer-inspired interactive color-coded grammar formula blocks */}
+              <FormulaStrip
+                formula={tip.pattern}
+                exampleSentence={tip.correctExample}
+                palette={palette}
+              />
+
               <View style={styles.takeawayList}>
                 {step.keyTakeaways.map((point) => (
                   <Pressable
                     key={point}
                     onPress={() => {
                       playTapPop();
+                      triggerHaptic('light');
                       const spokenPart = point.includes('->')
                         ? point.split('->')[1].trim()
                         : point;
@@ -180,7 +201,11 @@ export default function MasteryStepScreen() {
                 <Pressable
                   onPress={() => {
                     playTapPop();
-                    void speakEnglish(tip.correctExample);
+                    triggerHaptic('light');
+                    setSpeakingExample(true);
+                    void speakEnglish(tip.correctExample, {
+                      onDone: () => setSpeakingExample(false),
+                    });
                   }}
                   accessibilityRole="button"
                   style={({ pressed }) => [
@@ -189,9 +214,12 @@ export default function MasteryStepScreen() {
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
-                  <Text style={{ color: palette.successSoftText, fontSize: 12, fontWeight: '700' }}>
-                    Natural (tap to hear)
-                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: palette.successSoftText, fontSize: 12, fontWeight: '700' }}>
+                      Natural (tap to hear)
+                    </Text>
+                    <LiveWaveform active={speakingExample} palette={palette} barCount={5} height={13} />
+                  </View>
                   <Text style={{ color: palette.successSoftText, fontSize: type.bodySmall + 0.5, fontWeight: '700', marginTop: 2 }}>
                     {tip.correctExample}
                   </Text>
@@ -247,38 +275,45 @@ export default function MasteryStepScreen() {
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <AmbientAuraBackground palette={palette} height={380} />
         <ScrollView contentContainerStyle={styles.achievedScroll}>
-          <View style={[styles.achieveBadge, { backgroundColor: palette.accentSoft, borderColor: palette.accentPop }]}>
-            <Text style={{ color: palette.accentSoftText, fontSize: 12.5, fontWeight: '800' }}>
-              Milestone Achieved: {step.achievementName}
+          <MotionReveal delayMs={0} distance={8} durationMs={220}>
+            <View style={[styles.achieveBadge, { backgroundColor: palette.accentSoft, borderColor: palette.accentPop }]}>
+              <AwardMedalIcon size={15} color={palette.accentPop} />
+              <Text style={{ color: palette.accentSoftText, fontSize: 12.5, fontWeight: '800' }}>
+                Milestone Achieved: {step.achievementName}
+              </Text>
+            </View>
+          </MotionReveal>
+
+          <MotionReveal delayMs={60} distance={8} durationMs={220} style={{ alignItems: 'center' }}>
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: type.display,
+                fontWeight: '800',
+                letterSpacing: -0.6,
+                textAlign: 'center',
+                marginTop: 12,
+              }}
+            >
+              Step {step.stepNumber} complete!
             </Text>
-          </View>
+            <Text style={{ color: palette.inkMuted, fontSize: type.body, textAlign: 'center', marginTop: 6 }}>
+              {pct}% accuracy, +{step.xpReward} XP saved offline.
+            </Text>
+          </MotionReveal>
 
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: type.display,
-              fontWeight: '800',
-              letterSpacing: -0.6,
-              textAlign: 'center',
-              marginTop: 12,
-            }}
-          >
-            Step {step.stepNumber} complete!
-          </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.body, textAlign: 'center', marginTop: 6 }}>
-            {pct}% accuracy, +{step.xpReward} XP saved offline.
-          </Text>
-
-          <View style={{ marginVertical: 14, width: '100%', alignItems: 'center', position: 'relative' }}>
-            <SparkBurst active />
-            <SloCompanion
-              cards={srsCards}
-              palette={palette}
-              size="hero"
-              mood="happy"
-              showOrbit
-            />
-          </View>
+          <MotionReveal delayMs={110} distance={8} durationMs={240} style={{ width: '100%', alignItems: 'center' }}>
+            <View style={{ marginVertical: 14, width: '100%', alignItems: 'center', position: 'relative' }}>
+              <SparkBurst active />
+              <SloCompanion
+                cards={srsCards}
+                palette={palette}
+                size="hero"
+                mood="celebrate"
+                showOrbit
+              />
+            </View>
+          </MotionReveal>
 
           <View style={{ gap: 10, width: '100%' }}>
             {nextStepInTrack ? (
@@ -342,9 +377,13 @@ export default function MasteryStepScreen() {
     const isCorrect = result.status !== 'WRONG';
     if (isCorrect) {
       setCorrectCount((c) => c + 1);
+      setComboCount((c) => c + 1);
       playSuccessChime();
+      triggerHaptic('success');
     } else {
+      setComboCount(0);
       playGentleRetry();
+      triggerHaptic('error');
       setShowWhy(true);
     }
     setCheckedResult(result);
@@ -388,6 +427,7 @@ export default function MasteryStepScreen() {
       minutes: step.estimatedMinutes,
     });
     playAchievementFanfare();
+    triggerHaptic('success');
     setPhase('achieved');
   };
 
@@ -422,9 +462,19 @@ export default function MasteryStepScreen() {
                 ]}
               />
             </View>
-            <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700', marginTop: 4 }}>
-              Step {step.stepNumber}: {step.achievementName} ({itemIndex + 1}/{totalItems})
-            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+              <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700' }}>
+                Step {step.stepNumber}: {step.achievementName} ({itemIndex + 1}/{totalItems})
+              </Text>
+              {comboCount >= 2 ? (
+                <View style={[styles.comboPill, { backgroundColor: palette.accentSoft }]}>
+                  <SparkStarIcon size={10} color={palette.accentPop} />
+                  <Text style={{ color: palette.accentSoftText, fontSize: 11, fontWeight: '800' }}>
+                    {comboCount} in a row
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         </View>
 
@@ -507,52 +557,54 @@ export default function MasteryStepScreen() {
 
           {/* Smart Specific Feedback quoting what the user actually wrote + word-by-word diff pills */}
           {checkedResult ? (
-            <View
-              style={[
-                styles.feedbackCard,
-                {
-                  backgroundColor:
-                    checkedResult.status === 'WRONG'
-                      ? palette.accentSoft
-                      : palette.successSoft,
-                  position: 'relative',
-                },
-              ]}
-            >
-              <SparkBurst active={checkedResult.status !== 'WRONG'} />
-              <SloCompanion
-                cards={[]}
-                palette={palette}
-                size="compact"
-                mood={checkedResult.status === 'WRONG' ? 'curious' : 'happy'}
-                message={checkedResult.specificFeedback}
-              />
-
-              {checkedResult.diffTokens.length > 0 ? (
-                <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
-              ) : null}
-
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <ActionButton
-                  label="Hear"
-                  onPress={() => void speakEnglish(item.expectedAnswer)}
+            <MotionReveal durationMs={200} distance={8}>
+              <View
+                style={[
+                  styles.feedbackCard,
+                  {
+                    backgroundColor:
+                      checkedResult.status === 'WRONG'
+                        ? palette.accentSoft
+                        : palette.successSoft,
+                    position: 'relative',
+                  },
+                ]}
+              >
+                <SparkBurst active={checkedResult.status !== 'WRONG'} />
+                <SloCompanion
+                  cards={[]}
                   palette={palette}
-                  variant="secondary"
-                  fontSize={13.5}
-                  icon={<AudioWaveIcon size={15} color={palette.primarySoftText} />}
-                  style={{ flex: 0.7 }}
+                  size="compact"
+                  mood={checkedResult.status === 'WRONG' ? 'curious' : 'celebrate'}
+                  message={checkedResult.specificFeedback}
                 />
-                <ActionButton
-                  label={showWhy ? 'Hide note' : 'Why it works'}
-                  onPress={() => setShowWhy((v) => !v)}
-                  palette={palette}
-                  variant="outline"
-                  fontSize={13.5}
-                  icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
-                  style={{ flex: 1.3 }}
-                />
+
+                {checkedResult.diffTokens.length > 0 ? (
+                  <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
+                ) : null}
+
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <ActionButton
+                    label="Hear"
+                    onPress={() => void speakEnglish(item.expectedAnswer)}
+                    palette={palette}
+                    variant="secondary"
+                    fontSize={13.5}
+                    icon={<AudioWaveIcon size={15} color={palette.primarySoftText} />}
+                    style={{ flex: 0.7 }}
+                  />
+                  <ActionButton
+                    label={showWhy ? 'Hide note' : 'Why it works'}
+                    onPress={() => setShowWhy((v) => !v)}
+                    palette={palette}
+                    variant="outline"
+                    fontSize={13.5}
+                    icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
+                    style={{ flex: 1.3 }}
+                  />
+                </View>
               </View>
-            </View>
+            </MotionReveal>
           ) : null}
 
           {showWhy ? (
@@ -684,9 +736,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   achieveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: 1.5,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 16,
+  },
+  comboPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
   },
 });

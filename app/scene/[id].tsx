@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
+import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
+import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
   AudioWaveIcon,
@@ -27,6 +29,7 @@ import {
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { findSceneById } from '../../src/data/scenes';
 import { gradeAnswer, type DiffToken, type GradeResult } from '../../src/engine/grader';
+import { triggerHaptic } from '../../src/services/haptics';
 import {
   playAchievementFanfare,
   playGentleRetry,
@@ -77,6 +80,7 @@ export default function LiveSceneScreen() {
   const [spokenTranscript, setSpokenTranscript] = useState('');
   const [shadowConfirmed, setShadowConfirmed] = useState(false);
   const [listeningMic, setListeningMic] = useState(false);
+  const [speakingPartner, setSpeakingPartner] = useState(false);
   const [micNote, setMicNote] = useState<string | null>(null);
 
   const [usedHint, setUsedHint] = useState(false);
@@ -209,6 +213,7 @@ export default function LiveSceneScreen() {
 
     if (isCorrect) {
       playSuccessChime();
+      triggerHaptic('success');
       if (result.partnerReaction) {
         void speakEnglish(result.partnerReaction);
       }
@@ -222,6 +227,7 @@ export default function LiveSceneScreen() {
       );
     } else {
       playGentleRetry();
+      triggerHaptic('error');
       setSoftCorrection(result);
       setShowWhy(true);
     }
@@ -279,16 +285,18 @@ export default function LiveSceneScreen() {
             These lines are now saved offline in your Vault and orbiting Slo.
           </Text>
 
-          <View style={{ marginVertical: 10, position: 'relative' }}>
-            <SparkBurst active />
-            <SloCompanion
-              cards={srsCards}
-              palette={palette}
-              size="medium"
-              mood="happy"
-              showOrbit
-            />
-          </View>
+          <MotionReveal delayMs={60} distance={8} durationMs={240}>
+            <View style={{ marginVertical: 10, position: 'relative' }}>
+              <SparkBurst active />
+              <SloCompanion
+                cards={srsCards}
+                palette={palette}
+                size="medium"
+                mood="celebrate"
+                showOrbit
+              />
+            </View>
+          </MotionReveal>
 
           <View style={[styles.receiptBox, { backgroundColor: palette.surfaceAlt }]}>
             <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>
@@ -443,12 +451,21 @@ export default function LiveSceneScreen() {
           {/* Active Partner Turn */}
           <View style={[styles.activePartnerCard, { backgroundColor: palette.surfaceAlt }]}>
             <View style={styles.partnerTopRow}>
-              <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
-                {currentTurn.speakerName} says
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                  {currentTurn.speakerName} says
+                </Text>
+                <LiveWaveform active={speakingPartner} palette={palette} barCount={5} height={13} />
+              </View>
               <View style={styles.partnerAudioBtns}>
                 <Pressable
-                  onPress={() => void speakEnglish(currentTurn.speakerLine)}
+                  onPress={() => {
+                    playTapPop();
+                    setSpeakingPartner(true);
+                    void speakEnglish(currentTurn.speakerLine, {
+                      onDone: () => setSpeakingPartner(false),
+                    });
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel="Hear partner line"
                   style={[styles.tinyAudioBtn, { backgroundColor: palette.surface }]}
@@ -456,7 +473,14 @@ export default function LiveSceneScreen() {
                   <AudioWaveIcon size={15} color={palette.primaryInk} />
                 </Pressable>
                 <Pressable
-                  onPress={() => void speakEnglish(currentTurn.speakerLine, { slow: true })}
+                  onPress={() => {
+                    playTapPop();
+                    setSpeakingPartner(true);
+                    void speakEnglish(currentTurn.speakerLine, {
+                      slow: true,
+                      onDone: () => setSpeakingPartner(false),
+                    });
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel="Hear partner line slowly"
                   style={[styles.tinyAudioBtn, { backgroundColor: palette.surface }]}
@@ -511,56 +535,58 @@ export default function LiveSceneScreen() {
 
           {/* Gentle Inline Scaffolding on Mistake (Zero harsh red X modal) */}
           {softCorrection ? (
-            <View style={[styles.gentleCoachCard, { backgroundColor: palette.accentSoft }]}>
-              <SloCompanion
-                cards={[]}
-                palette={palette}
-                size="compact"
-                mood="curious"
-                message={softCorrection.specificFeedback}
-              />
-
-              {softCorrection.diffTokens.length > 0 ? (
-                <WordDiffStrip tokens={softCorrection.diffTokens} palette={palette} />
-              ) : null}
-
-              <View style={styles.coachActions}>
-                <ActionButton
-                  label={showWhy ? 'Hide Why' : 'Why?'}
-                  onPress={() => setShowWhy((v) => !v)}
+            <MotionReveal durationMs={200} distance={8}>
+              <View style={[styles.gentleCoachCard, { backgroundColor: palette.accentSoft }]}>
+                <SloCompanion
+                  cards={[]}
                   palette={palette}
-                  variant="outline"
-                  fontSize={13.5}
-                  icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
-                  style={{ flex: 1 }}
+                  size="compact"
+                  mood="curious"
+                  message={softCorrection.specificFeedback}
                 />
-                <ActionButton
-                  label="Use & continue"
-                  onPress={() =>
-                    void advanceConversation(
-                      currentTurn.expectedReply,
-                      false,
-                      null,
-                      null
-                    )
-                  }
-                  palette={palette}
-                  variant="primary"
-                  fontSize={13.5}
-                  style={{ flex: 1.4 }}
-                />
+
+                {softCorrection.diffTokens.length > 0 ? (
+                  <WordDiffStrip tokens={softCorrection.diffTokens} palette={palette} />
+                ) : null}
+
+                <View style={styles.coachActions}>
+                  <ActionButton
+                    label={showWhy ? 'Hide Why' : 'Why?'}
+                    onPress={() => setShowWhy((v) => !v)}
+                    palette={palette}
+                    variant="outline"
+                    fontSize={13.5}
+                    icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
+                    style={{ flex: 1 }}
+                  />
+                  <ActionButton
+                    label="Use & continue"
+                    onPress={() =>
+                      void advanceConversation(
+                        currentTurn.expectedReply,
+                        false,
+                        null,
+                        null
+                      )
+                    }
+                    palette={palette}
+                    variant="primary"
+                    fontSize={13.5}
+                    style={{ flex: 1.4 }}
+                  />
+                </View>
+
+                {showWhy ? (
+                  <WhyGrammarCard
+                    tipId={currentTurn.grammarTipId}
+                    nativeLanguage={profile.nativeLanguage}
+                    palette={palette}
+                    bodyFontSize={type.body}
+                    smallFontSize={type.bodySmall}
+                  />
+                ) : null}
               </View>
-
-              {showWhy ? (
-                <WhyGrammarCard
-                  tipId={currentTurn.grammarTipId}
-                  nativeLanguage={profile.nativeLanguage}
-                  palette={palette}
-                  bodyFontSize={type.body}
-                  smallFontSize={type.bodySmall}
-                />
-              ) : null}
-            </View>
+            </MotionReveal>
           ) : null}
         </ScrollView>
 
@@ -703,10 +729,13 @@ export default function LiveSceneScreen() {
           {replyMode === 'speak' ? (
             <View style={{ gap: 8 }}>
               <View style={[styles.speakPreview, { backgroundColor: palette.surfaceAlt }]}>
-                <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600' }}>
-                  Say aloud:
-                </Text>
-                <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700', marginTop: 2 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600' }}>
+                    {listeningMic ? 'Listening to your voice...' : 'Say aloud:'}
+                  </Text>
+                  <LiveWaveform active={listeningMic} palette={palette} barCount={7} height={15} />
+                </View>
+                <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700', marginTop: 4 }}>
                   "{currentTurn.expectedReply}"
                 </Text>
               </View>

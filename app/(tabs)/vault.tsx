@@ -11,11 +11,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
+import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
+import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import { AudioWaveIcon, SlowPaceIcon, WhyInfoIcon } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { getCardRetrievability, isCardDue } from '../../src/engine/fsrs';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
+import { triggerHaptic } from '../../src/services/haptics';
 import { playGentleRetry, playSuccessChime, playTapPop } from '../../src/services/sound';
 import { speakEnglish } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
@@ -38,6 +41,7 @@ export default function VaultScreen() {
   const [recallOpen, setRecallOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
+  const [speakingCard, setSpeakingCard] = useState(false);
 
   const sceneLabels = useMemo(() => {
     const map: Record<string, string> = {};
@@ -101,10 +105,13 @@ export default function VaultScreen() {
     if (!activeRecallCard) return;
     if (grade >= 3) {
       playSuccessChime();
+      triggerHaptic('success');
     } else if (grade === 1) {
       playGentleRetry();
+      triggerHaptic('error');
     } else {
       playTapPop();
+      triggerHaptic('light');
     }
     await reviewSrsCard(activeRecallCard.cardId, grade);
     setRevealed(false);
@@ -173,24 +180,37 @@ export default function VaultScreen() {
         {/* Inline FSRS Spaced-Recall Studio Card */}
         {(recallOpen || dueCards.length > 0) && activeRecallCard ? (
           <View style={[styles.recallCard, { backgroundColor: palette.surfaceAlt }]}>
+            {/* LookUp-inspired Editorial Word Recall Card with Calm FSRS Retrievability Meter */}
             <View style={styles.recallMeta}>
               <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
                 {dueCards.length > 0 ? 'Fading memory' : 'Memory warm-up'}
               </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600' }}>
+              <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
                 {activeRecallCard.reps === 0
-                  ? 'New'
-                  : `${activeRecallCard.stability.toFixed(1)}d stability`}
+                  ? 'New phrase'
+                  : `${Math.round(getCardRetrievability(activeRecallCard, nowMs) * 100)}% recall · ${activeRecallCard.stability.toFixed(1)}d`}
               </Text>
+            </View>
+
+            <View style={[styles.memoryBarTrack, { backgroundColor: palette.surface }]}>
+              <View
+                style={[
+                  styles.memoryBarFill,
+                  {
+                    backgroundColor: dueCards.length > 0 ? palette.accentPop : palette.primaryBright,
+                    width: `${Math.max(10, Math.round(getCardRetrievability(activeRecallCard, nowMs) * 100))}%`,
+                  },
+                ]}
+              />
             </View>
 
             <Text
               style={{
                 color: palette.ink,
-                fontSize: type.h1 + 2,
+                fontSize: type.display - 2,
                 fontWeight: '800',
-                letterSpacing: -0.4,
-                marginTop: 10,
+                letterSpacing: -0.6,
+                marginTop: 12,
               }}
             >
               {activeRecallCard.term}
@@ -203,19 +223,30 @@ export default function VaultScreen() {
 
             <View style={styles.recallAudioRow}>
               <Pressable
-                onPress={() => void speakEnglish(activeRecallCard.exampleSentence)}
+                onPress={() => {
+                  playTapPop();
+                  setSpeakingCard(true);
+                  void speakEnglish(activeRecallCard.exampleSentence, {
+                    onDone: () => setSpeakingCard(false),
+                  });
+                }}
                 accessibilityRole="button"
                 style={[styles.audioMiniPill, { backgroundColor: palette.surface }]}
               >
-                <AudioWaveIcon size={15} color={palette.primaryInk} />
+                <LiveWaveform active={speakingCard} palette={palette} barCount={5} height={13} />
                 <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
-                  Listen
+                  {speakingCard ? 'Playing...' : 'Listen'}
                 </Text>
               </Pressable>
               <Pressable
-                onPress={() =>
-                  void speakEnglish(activeRecallCard.exampleSentence, { slow: true })
-                }
+                onPress={() => {
+                  playTapPop();
+                  setSpeakingCard(true);
+                  void speakEnglish(activeRecallCard.exampleSentence, {
+                    slow: true,
+                    onDone: () => setSpeakingCard(false),
+                  });
+                }}
                 accessibilityRole="button"
                 style={[styles.audioMiniPill, { backgroundColor: palette.surface }]}
               >
@@ -236,7 +267,7 @@ export default function VaultScreen() {
                 style={{ marginTop: 14 }}
               />
             ) : (
-              <View style={{ marginTop: 14, gap: 10 }}>
+              <MotionReveal durationMs={200} distance={6} style={{ marginTop: 14, gap: 10 }}>
                 <View style={[styles.revealInner, { backgroundColor: palette.surface }]}>
                   <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700' }}>
                     {activeRecallCard.meaning}
@@ -287,7 +318,7 @@ export default function VaultScreen() {
                     />
                   ))}
                 </View>
-              </View>
+              </MotionReveal>
             )}
           </View>
         ) : null}
@@ -460,6 +491,16 @@ const styles = StyleSheet.create({
   recallMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  memoryBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  memoryBarFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   recallAudioRow: {
     flexDirection: 'row',

@@ -4,7 +4,13 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
-import { CheckMarkIcon } from '../../src/components/ui/SayloIcons';
+import {
+  AwardMedalIcon,
+  CheckMarkIcon,
+  CompassIcon,
+  OrigamiBoatIcon,
+  SparkStarIcon,
+} from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
 import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
@@ -51,6 +57,12 @@ export default function ProfileScreen() {
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted());
 
   const practicedWords = srsCards.filter((c) => c.reps > 0).length;
+  const achievedCount = MASTERY_STEPS.filter(
+    (s) => lessonProgress[s.id]?.status === 'completed'
+  ).length;
+  const stampedScenesCount = LIVE_SCENES.filter(
+    (s) => lessonProgress[`scene-${s.id}`]?.status === 'completed'
+  ).length;
 
   const handleSaveName = async () => {
     const clean = nameDraft.trim() || 'Sailor';
@@ -72,21 +84,48 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Minimal Identity Header */}
+        {/* Minimal Identity Header with 3-Pose Slo & Tabular Readiness Overview */}
         <View style={styles.heroHeader}>
           <SloCompanion
             cards={srsCards}
             palette={palette}
             size="medium"
-            mood="happy"
+            mood={achievedCount > 0 ? 'celebrate' : 'happy'}
             showOrbit={false}
           />
           <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800', letterSpacing: -0.5 }}>
             {profile.displayName}
           </Text>
           <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
-            {practicedWords} phrases practiced, {profile.currentStreak}d active streak
+            {profile.cefrLevel} track · {profile.currentStreak}d calm rhythm
           </Text>
+
+          <View style={styles.statStrip}>
+            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+              <Text style={[styles.statNum, { color: palette.accent }]}>
+                {achievedCount}/{MASTERY_STEPS.length}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                Milestones
+              </Text>
+            </View>
+            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+              <Text style={[styles.statNum, { color: palette.primaryInk }]}>
+                {stampedScenesCount}/{LIVE_SCENES.length}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                Scenes
+              </Text>
+            </View>
+            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+              <Text style={[styles.statNum, { color: palette.ink }]}>
+                {practicedWords}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                Phrases
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Mastery Milestones Shelf */}
@@ -99,36 +138,53 @@ export default function ProfileScreen() {
           </Text>
 
           <View style={styles.passportGrid}>
-            {MASTERY_STEPS.map((st) => {
+            {MASTERY_STEPS.map((st, idx) => {
               const achieved = lessonProgress[st.id]?.status === 'completed';
+              const iconColor = achieved ? palette.accentPop : palette.primaryInk;
               return (
                 <Pressable
                   key={st.id}
-                  onPress={() => router.push(`/step/${st.id}`)}
+                  onPress={() => {
+                    playTapPop();
+                    router.push(`/step/${st.id}`);
+                  }}
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.stampTile,
                     {
                       backgroundColor: achieved ? palette.accentSoft : palette.surfaceAlt,
-                      borderColor: achieved ? palette.accentPop : 'transparent',
-                      borderWidth: 1.5,
-                      opacity: pressed ? 0.8 : 1,
+                      borderColor: achieved ? palette.accentPop : palette.borderSubtle,
+                      borderWidth: achieved ? 1.5 : 1,
+                      opacity: pressed ? 0.84 : 1,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
                     },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    Platform.OS === 'web'
+                      ? ({
+                          cursor: 'pointer',
+                          transition: 'transform 140ms cubic-bezier(0.23, 1, 0.32, 1)',
+                        } as unknown as ViewStyle)
+                      : null,
                   ]}
                 >
                   <View style={styles.stampRowTop}>
-                    <Text
-                      style={{
-                        color: achieved ? palette.accentSoftText : palette.ink,
-                        fontSize: 13.5,
-                        fontWeight: '700',
-                        flex: 1,
-                      }}
-                      numberOfLines={1}
+                    <View
+                      style={[
+                        styles.emblemBadge,
+                        {
+                          backgroundColor: achieved ? palette.surface : palette.primarySoft,
+                        },
+                      ]}
                     >
-                      {st.achievementName}
-                    </Text>
+                      {idx % 4 === 0 ? (
+                        <OrigamiBoatIcon size={15} color={iconColor} />
+                      ) : idx % 4 === 1 ? (
+                        <SparkStarIcon size={14} color={iconColor} />
+                      ) : idx % 4 === 2 ? (
+                        <CompassIcon size={15} color={iconColor} />
+                      ) : (
+                        <AwardMedalIcon size={15} color={iconColor} />
+                      )}
+                    </View>
                     {achieved ? (
                       <CheckMarkIcon size={14} color={palette.accentPop} />
                     ) : (
@@ -139,9 +195,20 @@ export default function ProfileScreen() {
                   </View>
                   <Text
                     style={{
+                      color: achieved ? palette.accentSoftText : palette.ink,
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      marginTop: 8,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {st.achievementName}
+                  </Text>
+                  <Text
+                    style={{
                       color: achieved ? palette.accent : palette.inkMuted,
                       fontSize: 11.5,
-                      marginTop: 4,
+                      marginTop: 2,
                     }}
                     numberOfLines={1}
                   >
@@ -425,6 +492,32 @@ const styles = StyleSheet.create({
   heroHeader: {
     alignItems: 'center',
     paddingBottom: 20,
+  },
+  statStrip: {
+    flexDirection: 'row',
+    gap: 8,
+    width: '100%',
+    marginTop: 14,
+  },
+  statPill: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  statNum: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  emblemBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   section: {
     borderTopWidth: 1,
