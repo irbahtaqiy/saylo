@@ -573,6 +573,47 @@ export const MASTERY_STEPS: MasteryStep[] = [
       },
     ],
   },
+  {
+    id: 'step-a2-4',
+    stepNumber: 4,
+    level: 'A2',
+    title: 'Natural Comparisons (-er / more ... than)',
+    subtitle: 'Compare rooms, travel options, and comfort without doubling up',
+    achievementName: 'Sharp Comparer',
+    estimatedMinutes: 3,
+    xpReward: 40,
+    grammarTipId: 'comparatives_er_more',
+    conceptSummary:
+      'Use "-er than" for short adjectives (quieter than, faster than) and "more ... than" for longer adjectives (more comfortable than). Never combine both in one phrase.',
+    keyTakeaways: [
+      'Short adjective + -er -> The top floor is quieter than the street floor',
+      'more + long adjective -> Warm tea makes my throat more comfortable',
+      'Never double up -> avoid "more quieter" or "more faster"',
+    ],
+    practiceItems: [
+      {
+        id: 'a2-4-p1',
+        mode: 'word_bank',
+        prompt: 'Compare the two hotel floors cleanly:',
+        spokenText: 'The top floor is quieter than the street floor.',
+        expectedAnswer: 'The top floor is quieter than the street floor.',
+        acceptedVariants: ['Top floor is quieter than the street floor'],
+        wordBank: ['The', 'top', 'floor', 'is', 'quieter', 'than', 'the', 'street', 'floor', 'more'],
+        hint: 'Leave out the decoy tile "more".',
+        cardIds: ['hotel-quieter-room'],
+      },
+      {
+        id: 'a2-4-p2',
+        mode: 'type_translate',
+        prompt: 'Type the natural comparison: "Warm tea makes my throat more comfortable."',
+        spokenText: 'Warm tea makes my throat more comfortable.',
+        expectedAnswer: 'Warm tea makes my throat more comfortable.',
+        acceptedVariants: ['Warm tea makes my throat more comfortable'],
+        hint: '"comfortable" is a long adjective, so put "more" before it.',
+        cardIds: ['pharmacy-more-comfortable'],
+      },
+    ],
+  },
 ];
 
 export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
