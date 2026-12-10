@@ -14,7 +14,7 @@ import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, SlowPaceIcon, WhyInfoIcon } from '../../src/components/ui/SayloIcons';
+import { AudioWaveIcon, CloseIcon, SlowPaceIcon, WhyInfoIcon } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { getCardRetrievability, isCardDue } from '../../src/engine/fsrs';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
@@ -323,22 +323,40 @@ export default function VaultScreen() {
           </View>
         ) : null}
 
-        {/* Minimalist Offline TF-IDF + Norvig Search Input */}
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search offline phrases (try 'cofee' or 'gate')..."
-          placeholderTextColor={palette.inkMuted}
-          accessibilityLabel="Search offline phrases"
-          style={[
-            styles.searchField,
-            {
-              backgroundColor: palette.surfaceAlt,
-              color: palette.ink,
-              fontSize: type.body,
-            },
-          ]}
-        />
+        {/* Minimalist Offline TF-IDF + Norvig Search Input with 1-tap Clear */}
+        <View style={[styles.searchFieldWrap, { backgroundColor: palette.surfaceAlt }]}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search offline phrases (try 'cofee' or 'hotel')..."
+            placeholderTextColor={palette.inkMuted}
+            accessibilityLabel="Search offline phrases"
+            style={[
+              styles.searchField,
+              {
+                color: palette.ink,
+                fontSize: type.body,
+              },
+            ]}
+          />
+          {query.length > 0 ? (
+            <Pressable
+              onPress={() => {
+                playTapPop();
+                setQuery('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search query"
+              style={({ pressed }) => [
+                styles.clearSearchBtn,
+                { backgroundColor: palette.surface, opacity: pressed ? 0.75 : 1 },
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+              ]}
+            >
+              <CloseIcon size={14} color={palette.inkMuted} />
+            </Pressable>
+          ) : null}
+        </View>
 
         {correctedQuery ? (
           <View style={[styles.typoNote, { backgroundColor: palette.accentSoft }]}>
@@ -530,11 +548,24 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 4,
   },
-  searchField: {
-    minHeight: 48,
+  searchFieldWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 16,
+    paddingRight: 8,
+  },
+  searchField: {
+    flex: 1,
+    minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 12,
+  },
+  clearSearchBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   typoNote: {
     borderRadius: 12,
