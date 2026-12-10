@@ -42,7 +42,8 @@ interface CompletedTurnLog {
   speakerLine: string;
   userLine: string;
   wasExact: boolean;
-  typoNote: string | null;
+  feedbackNote: string | null;
+  partnerReaction: string | null;
 }
 
 export default function LiveSceneScreen() {
@@ -96,10 +97,10 @@ export default function LiveSceneScreen() {
             Scene not found
           </Text>
           <ActionButton
-            label="Back to Stage"
-            onPress={() => router.replace('/(tabs)')}
+            label="Back to Scenes"
+            onPress={() => router.replace('/(tabs)/scenes')}
             palette={palette}
-            variant="accent"
+            variant="primary"
             style={{ marginTop: 16 }}
           />
         </View>
@@ -125,7 +126,8 @@ export default function LiveSceneScreen() {
   const advanceConversation = async (
     finalUserLine: string,
     wasExact: boolean,
-    typoNote: string | null
+    feedbackNote: string | null,
+    partnerReaction: string | null
   ) => {
     const nextHistory: CompletedTurnLog[] = [
       ...history,
@@ -135,7 +137,8 @@ export default function LiveSceneScreen() {
         speakerLine: currentTurn.speakerLine,
         userLine: finalUserLine,
         wasExact,
-        typoNote,
+        feedbackNote,
+        partnerReaction,
       },
     ];
     setHistory(nextHistory);
@@ -193,10 +196,12 @@ export default function LiveSceneScreen() {
     });
 
     if (isCorrect) {
+      const noteParts = [result.typoHint, result.extraPoliteBonus].filter(Boolean);
       await advanceConversation(
         currentDraftText,
         true,
-        result.status === 'TYPO_ACCEPTED' ? result.typoHint : null
+        noteParts.length > 0 ? noteParts.join(' ') : null,
+        result.partnerReaction
       );
     } else {
       setSoftCorrection(result);
@@ -290,15 +295,15 @@ export default function LiveSceneScreen() {
 
           <View style={{ marginTop: 22, gap: 10 }}>
             <ActionButton
-              label="Back to Stage"
-              onPress={() => router.replace('/(tabs)')}
+              label="Back to Scenes"
+              onPress={() => router.replace('/(tabs)/scenes')}
               palette={palette}
-              variant="accent"
+              variant="primary"
               fontSize={type.body}
             />
             <ActionButton
-              label="Open Vault"
-              onPress={() => router.replace('/(tabs)/vault')}
+              label="Back to Mastery Path"
+              onPress={() => router.replace('/(tabs)')}
               palette={palette}
               variant="outline"
               fontSize={type.body}
@@ -320,7 +325,7 @@ export default function LiveSceneScreen() {
           <Pressable
             onPress={() => {
               void stopSpeaking();
-              router.replace('/(tabs)');
+              router.replace('/(tabs)/scenes');
             }}
             accessibilityRole="button"
             accessibilityLabel="Leave scene"
@@ -393,12 +398,23 @@ export default function LiveSceneScreen() {
                 <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600' }}>
                   {item.userLine}
                 </Text>
-                {item.typoNote ? (
-                  <Text style={{ color: palette.accent, fontSize: 11.5, marginTop: 3, fontWeight: '600' }}>
-                    {item.typoNote}
+                {item.feedbackNote ? (
+                  <Text style={{ color: palette.primaryInk, fontSize: 12, marginTop: 4, fontWeight: '600' }}>
+                    {item.feedbackNote}
                   </Text>
                 ) : null}
               </View>
+
+              {item.partnerReaction ? (
+                <View style={[styles.partnerBubble, { backgroundColor: palette.primarySoft }]}>
+                  <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '700' }}>
+                    {item.speakerName}
+                  </Text>
+                  <Text style={{ color: palette.primarySoftText, fontSize: type.bodySmall, marginTop: 2 }}>
+                    {item.partnerReaction}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ))}
 
@@ -479,7 +495,7 @@ export default function LiveSceneScreen() {
                 palette={palette}
                 size="compact"
                 mood="curious"
-                message={`Almost! Native phrasing: "${currentTurn.expectedReply}"`}
+                message={softCorrection.specificFeedback}
               />
 
               <View style={styles.coachActions}>
@@ -498,6 +514,7 @@ export default function LiveSceneScreen() {
                     void advanceConversation(
                       currentTurn.expectedReply,
                       false,
+                      null,
                       null
                     )
                   }
@@ -730,7 +747,7 @@ export default function LiveSceneScreen() {
             onPress={() => void handleSendReply()}
             disabled={currentDraftText.length === 0}
             palette={palette}
-            variant="accent"
+            variant="primary"
             fontSize={type.body}
           />
         </View>

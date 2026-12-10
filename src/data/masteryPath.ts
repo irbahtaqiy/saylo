@@ -1,0 +1,539 @@
+import type { CefrLevel, ExerciseType } from '../types/saylo';
+
+export interface StepPracticeItem {
+  id: string;
+  mode: ExerciseType;
+  prompt: string;
+  spokenText: string;
+  expectedAnswer: string;
+  acceptedVariants: string[];
+  wordBank?: string[];
+  options?: string[];
+  hint: string;
+  cardIds: string[];
+}
+
+export interface MasteryStep {
+  id: string;
+  stepNumber: number;
+  level: CefrLevel;
+  title: string;
+  subtitle: string;
+  achievementName: string;
+  estimatedMinutes: number;
+  xpReward: number;
+  grammarTipId: string;
+  conceptSummary: string;
+  keyTakeaways: string[];
+  practiceItems: StepPracticeItem[];
+}
+
+export interface LevelTrackGoal {
+  level: CefrLevel;
+  label: string;
+  goalTitle: string;
+  goalDescription: string;
+}
+
+export const LEVEL_TRACK_GOALS: Record<CefrLevel, LevelTrackGoal> = {
+  A1: {
+    level: 'A1',
+    label: 'Beginner (A1)',
+    goalTitle: 'Build Clean English Sentences from Zero',
+    goalDescription:
+      'Master core words, articles (a/an/the), linking verbs (am/is/are), polite requests, and past tense step by step.',
+  },
+  A2: {
+    level: 'A2',
+    label: 'Elementary (A2)',
+    goalTitle: 'Speak Smoothly in Travel & Daily Life',
+    goalDescription:
+      'Master exact location prepositions (at/on/in), mandatory subject "It", and polite indirect questions.',
+  },
+  B1: {
+    level: 'B1',
+    label: 'Intermediate (B1)',
+    goalTitle: 'Sound Natural at Work & With Friends',
+    goalDescription:
+      'Master Present Perfect duration (for/since), diplomatic workplace English, clean relative clauses, and phrasal verbs.',
+  },
+};
+
+export const MASTERY_STEPS: MasteryStep[] = [
+  // A1 Beginner Path (5 Sequential Milestones)
+  {
+    id: 'step-a1-1',
+    stepNumber: 1,
+    level: 'A1',
+    title: 'Core Words & Articles (a / an / the)',
+    subtitle: 'Understand basic nouns and when to put a, an, or the before them',
+    achievementName: 'Word Foundation',
+    estimatedMinutes: 3,
+    xpReward: 30,
+    grammarTipId: 'articles_a_an_the',
+    conceptSummary:
+      'In English, single countable nouns rarely stand alone. Use "a" before consonant sounds (a latte), "an" before vowel sounds (an iced coffee), and "the" when both speakers know the exact item.',
+    keyTakeaways: [
+      'a + consonant sound -> a table, a ticket',
+      'an + vowel sound (a, e, i, o, u) -> an oat latte, an iced coffee',
+      'the -> one specific thing both people see (the check, the window)',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-1-p1',
+        mode: 'listen_choose',
+        prompt: 'Listen and choose the sentence with the right article:',
+        spokenText: 'One oat latte to go, please.',
+        expectedAnswer: 'One oat latte to go, please.',
+        acceptedVariants: ['One oat latte to go please'],
+        options: [
+          'One oat latte to go, please.',
+          'An coffee hot to go, please.',
+          'A iced latte to go, please.',
+        ],
+        hint: 'Listen for "One oat latte to go, please."',
+        cardIds: ['cafe-to-go'],
+      },
+      {
+        id: 'a1-1-p2',
+        mode: 'word_bank',
+        prompt: 'Build the polite sentence using "the" for a specific item:',
+        spokenText: 'Excuse me, could we get the check?',
+        expectedAnswer: 'Excuse me, could we get the check?',
+        acceptedVariants: ['Excuse me could we get the check', 'Could we get the check'],
+        wordBank: ['Excuse', 'me', 'could', 'we', 'get', 'the', 'check', 'a'],
+        hint: 'Both you and the waiter know which bill -> "the check".',
+        cardIds: ['cafe-check-please'],
+      },
+      {
+        id: 'a1-1-p3',
+        mode: 'type_translate',
+        prompt: 'Type cleanly in English: "Could I have an iced coffee, please?" (extra polite words welcome)',
+        spokenText: 'Could I have an iced coffee, please?',
+        expectedAnswer: 'Could I have an iced coffee, please?',
+        acceptedVariants: ['Could I have an iced coffee please', 'Can I have an iced coffee please'],
+        hint: '"iced" starts with a vowel sound, so use "an iced coffee".',
+        cardIds: ['cafe-could-i-have'],
+      },
+    ],
+  },
+  {
+    id: 'step-a1-2',
+    stepNumber: 2,
+    level: 'A1',
+    title: 'Sentence Glue: am / is / are',
+    subtitle: 'Connect subjects and adjectives properly without skipping the verb',
+    achievementName: 'Sentence Builder',
+    estimatedMinutes: 3,
+    xpReward: 30,
+    grammarTipId: 'copula_be',
+    conceptSummary:
+      'Every English sentence needs a verb. When describing a thing or person with an adjective (hot, free, ready), place "am" (I), "is" (he/she/it/singular), or "are" (you/we/they) in the middle.',
+    keyTakeaways: [
+      'I am ready -> never "I ready"',
+      'The coffee is hot -> never "The coffee hot"',
+      'Questions flip it to the front -> "Is the table free?"',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-2-p1',
+        mode: 'word_bank',
+        prompt: 'Ask if the seat next to the window is available:',
+        spokenText: 'Is the table by the window free?',
+        expectedAnswer: 'Is the table by the window free?',
+        acceptedVariants: ['Is the table by the window free'],
+        wordBank: ['Is', 'the', 'table', 'by', 'the', 'window', 'free', 'are'],
+        hint: '"The table" is singular -> start the question with "Is".',
+        cardIds: ['cafe-seat-window'],
+      },
+      {
+        id: 'a1-2-p2',
+        mode: 'type_translate',
+        prompt: 'Write the full English sentence: "The coffee is hot today."',
+        spokenText: 'The coffee is hot today.',
+        expectedAnswer: 'The coffee is hot today.',
+        acceptedVariants: ['The coffee is hot today', 'Coffee is hot today'],
+        hint: 'Place "is" right between "The coffee" and "hot".',
+        cardIds: ['cafe-warm-hot'],
+      },
+      {
+        id: 'a1-2-p3',
+        mode: 'shadow_speak',
+        prompt: 'Hear the stress on "is", then say it aloud:',
+        spokenText: 'Careful, the tea is hot.',
+        expectedAnswer: 'Careful, the tea is hot.',
+        acceptedVariants: ['Careful the tea is hot'],
+        hint: 'Keep a clear short pause after "Careful".',
+        cardIds: ['cafe-warm-hot'],
+      },
+    ],
+  },
+  {
+    id: 'step-a1-3',
+    stepNumber: 3,
+    level: 'A1',
+    title: 'Polite Everyday Requests',
+    subtitle: 'Ask naturally with "Could I have..." and "I would like..."',
+    achievementName: 'Polite Speaker',
+    estimatedMinutes: 3,
+    xpReward: 35,
+    grammarTipId: 'polite_could',
+    conceptSummary:
+      'Direct translations like "I want coffee" or "Give me water" sound abrupt in English. Switching to "Could I have..." or "I would like..." instantly makes you sound warm and fluent.',
+    keyTakeaways: [
+      'Could I have + [item], please? -> polite everywhere',
+      'I would like (or I\'d like) + [item] -> calm & friendly',
+      'Contractions like "I\'d like" mean the exact same as "I would like"',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-3-p1',
+        mode: 'word_bank',
+        prompt: 'Order politely instead of saying "Give me iced coffee":',
+        spokenText: 'Could I have an iced coffee, please?',
+        expectedAnswer: 'Could I have an iced coffee, please?',
+        acceptedVariants: ['Could I have an iced coffee please'],
+        wordBank: ['Could', 'I', 'have', 'an', 'iced', 'coffee', 'please', 'want'],
+        hint: 'Start with "Could I have".',
+        cardIds: ['cafe-could-i-have'],
+      },
+      {
+        id: 'a1-3-p2',
+        mode: 'type_translate',
+        prompt: 'Type politely: "I would like a latte with oat milk." ("I\'d like" also works)',
+        spokenText: 'I would like a latte with oat milk.',
+        expectedAnswer: 'I would like a latte with oat milk.',
+        acceptedVariants: ["I'd like a latte with oat milk", 'I would like a latte with oat milk'],
+        hint: 'Contractions and minor typos are handled automatically.',
+        cardIds: ['cafe-oat-milk'],
+      },
+    ],
+  },
+  {
+    id: 'step-a1-4',
+    stepNumber: 4,
+    level: 'A1',
+    title: 'Daily Schedules & Third-Person "-s"',
+    subtitle: 'Add "-s" to present verbs when talking about he, she, or a single thing',
+    achievementName: 'Habit Master',
+    estimatedMinutes: 3,
+    xpReward: 35,
+    grammarTipId: 'third_person_s',
+    conceptSummary:
+      'For I / you / we / they, the verb stays simple ("I leave at nine"). For he / she / it or one singular noun (the bus, the train), add "-s" ("The bus leaves at nine").',
+    keyTakeaways: [
+      'I leave / You leave / They leave -> no -s',
+      'He leaves / She leaves / The bus leaves -> add -s',
+      'Listen closely to the crisp /z/ sound at the end of "leaves"',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-4-p1',
+        mode: 'type_translate',
+        prompt: 'Complete and type the schedule: "The next bus [leave -> ?] at nine."',
+        spokenText: 'The next bus leaves at nine.',
+        expectedAnswer: 'The next bus leaves at nine.',
+        acceptedVariants: ['The next bus leaves at 9', 'The bus leaves at nine'],
+        hint: '"The next bus" is singular, so "leave" becomes "leaves".',
+        cardIds: ['plaza-leaves-at'],
+      },
+      {
+        id: 'a1-4-p2',
+        mode: 'shadow_speak',
+        prompt: 'Pronounce the crisp ending of "leaves" aloud:',
+        spokenText: 'The next bus leaves at nine.',
+        expectedAnswer: 'The next bus leaves at nine.',
+        acceptedVariants: ['The next bus leaves at 9'],
+        hint: 'Notice how "leaves at" links smoothly together.',
+        cardIds: ['plaza-leaves-at'],
+      },
+    ],
+  },
+  {
+    id: 'step-a1-5',
+    stepNumber: 5,
+    level: 'A1',
+    title: 'Past Tense: Talking About Yesterday',
+    subtitle: 'Change irregular verbs cleanly (go -> went, buy -> bought)',
+    achievementName: 'Time Traveler',
+    estimatedMinutes: 4,
+    xpReward: 40,
+    grammarTipId: 'past_simple_irregular',
+    conceptSummary:
+      'In English, adding "yesterday" is not enough. The verb itself changes form to show the past. Memorize high-frequency irregular shifts like go -> went and buy -> bought.',
+    keyTakeaways: [
+      'go -> went ("Yesterday I went to the night market.")',
+      'buy -> bought ("She bought fresh fruit.")',
+      'One past form works for every subject: I went, she went, they went',
+    ],
+    practiceItems: [
+      {
+        id: 'a1-5-p1',
+        mode: 'word_bank',
+        prompt: 'Share where you went yesterday:',
+        spokenText: 'Yesterday I went to the night market.',
+        expectedAnswer: 'Yesterday I went to the night market.',
+        acceptedVariants: ['Yesterday I went to the night market', 'I went to the night market yesterday'],
+        wordBank: ['Yesterday', 'I', 'went', 'to', 'the', 'night', 'market', 'go'],
+        hint: 'Choose "went", not "go".',
+        cardIds: ['plaza-went-yesterday'],
+      },
+      {
+        id: 'a1-5-p2',
+        mode: 'type_translate',
+        prompt: 'Type in the past tense: "She [buy -> ?] fresh fruit near the station."',
+        spokenText: 'She bought fresh fruit near the station.',
+        expectedAnswer: 'She bought fresh fruit near the station.',
+        acceptedVariants: ['She bought fresh fruit near the station'],
+        hint: 'Past tense of "buy" is "bought".',
+        cardIds: ['plaza-bought'],
+      },
+    ],
+  },
+
+  // A2 Elementary Path (3 Sequential Milestones)
+  {
+    id: 'step-a2-1',
+    stepNumber: 1,
+    level: 'A2',
+    title: 'Location Prepositions: at / on / in',
+    subtitle: 'Pinpoint corners, streets, and cities accurately',
+    achievementName: 'City Navigator',
+    estimatedMinutes: 3,
+    xpReward: 35,
+    grammarTipId: 'directions_prepositions',
+    conceptSummary:
+      'English splits location into three levels of zoom: "at" for an exact spot (at the corner), "on" for streets and surfaces (on the left), and "in" for enclosed areas or cities (in Jakarta).',
+    keyTakeaways: [
+      'at -> exact point (at the corner, at gate twelve)',
+      'on -> street or side (on your right, on Main Street)',
+      'across from -> directly on the opposite side',
+    ],
+    practiceItems: [
+      {
+        id: 'a2-1-p1',
+        mode: 'word_bank',
+        prompt: 'Give clear directions to an exact corner:',
+        spokenText: 'Turn left at the corner.',
+        expectedAnswer: 'Turn left at the corner.',
+        acceptedVariants: ['Turn left at the corner'],
+        wordBank: ['Turn', 'left', 'at', 'the', 'corner', 'in'],
+        hint: 'Use "at" for a specific point.',
+        cardIds: ['plaza-turn-left'],
+      },
+      {
+        id: 'a2-1-p2',
+        mode: 'type_translate',
+        prompt: 'Type cleanly: "The library is across from the park."',
+        spokenText: 'The library is across from the park.',
+        expectedAnswer: 'The library is across from the park.',
+        acceptedVariants: ['The library is across from the park'],
+        hint: 'Remember both "is" and "across from".',
+        cardIds: ['plaza-across-from'],
+      },
+    ],
+  },
+  {
+    id: 'step-a2-2',
+    stepNumber: 2,
+    level: 'A2',
+    title: 'Mandatory Subject "It"',
+    subtitle: 'Talk about schedules, weather, and flight status cleanly',
+    achievementName: 'Clear Reporter',
+    estimatedMinutes: 3,
+    xpReward: 35,
+    grammarTipId: 'dummy_subject_it',
+    conceptSummary:
+      'Even when no person is acting (weather, clock time, flight delays), English still requires a subject before the verb. Always start with "It is..." or "It\'s...".',
+    keyTakeaways: [
+      'It is delayed by twenty minutes -> never "Is delayed"',
+      'It is raining -> never "Is raining"',
+      'Contraction "It\'s" is natural in spoken English',
+    ],
+    practiceItems: [
+      {
+        id: 'a2-2-p1',
+        mode: 'type_translate',
+        prompt: 'Report the flight status: "It is delayed by twenty minutes."',
+        spokenText: 'It is delayed by twenty minutes.',
+        expectedAnswer: 'It is delayed by twenty minutes.',
+        acceptedVariants: ["It's delayed by twenty minutes", 'It is delayed by 20 minutes'],
+        hint: 'Start with "It is" or "It\'s".',
+        cardIds: ['airport-delayed'],
+      },
+    ],
+  },
+  {
+    id: 'step-a2-3',
+    stepNumber: 3,
+    level: 'A2',
+    title: 'Polite Indirect Questions',
+    subtitle: 'Keep normal word order after "Could you tell me..."',
+    achievementName: 'Smooth Traveler',
+    estimatedMinutes: 3,
+    xpReward: 40,
+    grammarTipId: 'indirect_questions',
+    conceptSummary:
+      'Direct question: "Where is the gate?" Polite indirect question: "Could you tell me where the gate is?" Notice how the verb moves back to normal statement order at the end.',
+    keyTakeaways: [
+      'Direct -> Where IS the gate?',
+      'Polite indirect -> Could you tell me where the gate IS?',
+      'Works for "Do you know where..." and "Can you tell me what..."',
+    ],
+    practiceItems: [
+      {
+        id: 'a2-3-p1',
+        mode: 'word_bank',
+        prompt: 'Ask an airport agent politely where the gate is:',
+        spokenText: 'Could you tell me where the gate is?',
+        expectedAnswer: 'Could you tell me where the gate is?',
+        acceptedVariants: ['Could you tell me where the gate is'],
+        wordBank: ['Could', 'you', 'tell', 'me', 'where', 'the', 'gate', 'is'],
+        hint: 'End with "the gate is", not "is the gate".',
+        cardIds: ['airport-where-gate-is'],
+      },
+      {
+        id: 'a2-3-p2',
+        mode: 'shadow_speak',
+        prompt: 'Practice asking with smooth rising politeness:',
+        spokenText: 'Could you tell me where the gate is?',
+        expectedAnswer: 'Could you tell me where the gate is?',
+        acceptedVariants: ['Could you tell me where the gate is'],
+        hint: 'Link "Could you" smoothly.',
+        cardIds: ['airport-where-gate-is'],
+      },
+    ],
+  },
+
+  // B1 Intermediate Path (3 Sequential Milestones)
+  {
+    id: 'step-b1-1',
+    stepNumber: 1,
+    level: 'B1',
+    title: 'Present Perfect Duration (for / since)',
+    subtitle: 'Connect past actions that are still true right now',
+    achievementName: 'Timeline Pro',
+    estimatedMinutes: 4,
+    xpReward: 40,
+    grammarTipId: 'present_perfect_for_since',
+    conceptSummary:
+      'When something started in the past and continues today, use "have/has + past participle". Pair "for" with a length of time (for three years) and "since" with a start point (since last year).',
+    keyTakeaways: [
+      'I have worked here FOR three years (duration)',
+      'She has led the team SINCE last year (starting point)',
+      'Never use simple present ("I work here since...")',
+    ],
+    practiceItems: [
+      {
+        id: 'b1-1-p1',
+        mode: 'word_bank',
+        prompt: 'Describe ongoing work experience accurately:',
+        spokenText: 'I have worked here for three years.',
+        expectedAnswer: 'I have worked here for three years.',
+        acceptedVariants: ['I have worked here for three years', "I've worked here for three years"],
+        wordBank: ['I', 'have', 'worked', 'here', 'for', 'three', 'years', 'since'],
+        hint: '"three years" is a duration -> use "for".',
+        cardIds: ['studio-have-worked'],
+      },
+      {
+        id: 'b1-1-p2',
+        mode: 'type_translate',
+        prompt: 'Type using "since": "She has led the design team since last year."',
+        spokenText: 'She has led the design team since last year.',
+        expectedAnswer: 'She has led the design team since last year.',
+        acceptedVariants: ['She has led the design team since last year'],
+        hint: '"last year" is a starting point -> use "since".',
+        cardIds: ['studio-since-last-year'],
+      },
+    ],
+  },
+  {
+    id: 'step-b1-2',
+    stepNumber: 2,
+    level: 'B1',
+    title: 'Diplomatic Meetings & Soft Disagreement',
+    subtitle: 'Push back respectfully and close with clear action items',
+    achievementName: 'Calm Leader',
+    estimatedMinutes: 4,
+    xpReward: 40,
+    grammarTipId: 'soft_disagreement',
+    conceptSummary:
+      'In global English meetings, acknowledging your teammate first ("I see your point") before offering an alternative ("though we need more time") builds trust and keeps dialogue productive.',
+    keyTakeaways: [
+      'Acknowledge first -> "I see your point..."',
+      'Bridge gently -> "...though we need more time."',
+      'Close with ownership -> "I will follow up with the notes."',
+    ],
+    practiceItems: [
+      {
+        id: 'b1-2-p1',
+        mode: 'type_translate',
+        prompt: 'Type the polite meeting pushback: "I see your point, though we need more time."',
+        spokenText: 'I see your point, though we need more time.',
+        expectedAnswer: 'I see your point, though we need more time.',
+        acceptedVariants: ['I see your point though we need more time', 'I see your point, but we need more time'],
+        hint: 'Start with "I see your point".',
+        cardIds: ['studio-see-your-point'],
+      },
+      {
+        id: 'b1-2-p2',
+        mode: 'type_translate',
+        prompt: 'Type your follow-up promise: "I will follow up with the notes this afternoon."',
+        spokenText: 'I will follow up with the notes this afternoon.',
+        expectedAnswer: 'I will follow up with the notes this afternoon.',
+        acceptedVariants: ["I'll follow up with the notes this afternoon"],
+        hint: '"I\'ll" is accepted automatically too.',
+        cardIds: ['studio-follow-up'],
+      },
+    ],
+  },
+  {
+    id: 'step-b1-3',
+    stepNumber: 3,
+    level: 'B1',
+    title: 'Clean Relative Clauses & Phrasal Verbs',
+    subtitle: 'Drop redundant pronouns and speak casually like a native',
+    achievementName: 'Native Flow',
+    estimatedMinutes: 4,
+    xpReward: 45,
+    grammarTipId: 'relative_clause_clean',
+    conceptSummary:
+      'When "that" already links back to the noun ("The series that I watched"), never repeat "it" afterward. Combine this with two-word phrasal verbs like "figure out" and "hang out".',
+    keyTakeaways: [
+      'The series that I watched was brilliant -> never "watched it"',
+      'figure out -> understand or solve',
+      'hang out / catch up -> natural everyday friend speech',
+    ],
+    practiceItems: [
+      {
+        id: 'b1-3-p1',
+        mode: 'word_bank',
+        prompt: 'Build the clean relative clause with no extra pronoun:',
+        spokenText: 'The series that I watched last night was brilliant.',
+        expectedAnswer: 'The series that I watched last night was brilliant.',
+        acceptedVariants: ['The series I watched last night was brilliant'],
+        wordBank: ['The', 'series', 'that', 'I', 'watched', 'last', 'night', 'was', 'brilliant', 'it'],
+        hint: 'Leave out the decoy tile "it".',
+        cardIds: ['cinema-that-i-watched'],
+      },
+      {
+        id: 'b1-3-p2',
+        mode: 'type_translate',
+        prompt: 'Type naturally: "I could not figure out the ending." ("couldn\'t" works too)',
+        spokenText: 'I could not figure out the ending.',
+        expectedAnswer: 'I could not figure out the ending.',
+        acceptedVariants: ["I couldn't figure out the ending"],
+        hint: 'Use the phrasal verb "figure out".',
+        cardIds: ['cinema-figure-out'],
+      },
+    ],
+  },
+];
+
+export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
+  return MASTERY_STEPS.filter((s) => s.level === level);
+}
+
+export function findMasteryStepById(stepId: string): MasteryStep | null {
+  return MASTERY_STEPS.find((s) => s.id === stepId) ?? null;
+}

@@ -6,6 +6,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
 import { CheckMarkIcon } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
+import { MASTERY_STEPS } from '../../src/data/masteryPath';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { AgeGroup, FontScale, NativeLanguage } from '../../src/types/saylo';
@@ -84,6 +85,70 @@ export default function ProfileScreen() {
           <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
             {practicedWords} phrases practiced, {profile.currentStreak}d active streak
           </Text>
+        </View>
+
+        {/* Mastery Milestones Shelf */}
+        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
+          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
+            Mastery achievements
+          </Text>
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 2 }}>
+            {MASTERY_STEPS.filter((s) => lessonProgress[s.id]?.status === 'completed').length} of {MASTERY_STEPS.length} milestones unlocked
+          </Text>
+
+          <View style={styles.passportGrid}>
+            {MASTERY_STEPS.map((st) => {
+              const achieved = lessonProgress[st.id]?.status === 'completed';
+              return (
+                <Pressable
+                  key={st.id}
+                  onPress={() => router.push(`/step/${st.id}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.stampTile,
+                    {
+                      backgroundColor: achieved ? palette.accentSoft : palette.surfaceAlt,
+                      borderColor: achieved ? palette.accentPop : 'transparent',
+                      borderWidth: 1.5,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <View style={styles.stampRowTop}>
+                    <Text
+                      style={{
+                        color: achieved ? palette.accentSoftText : palette.ink,
+                        fontSize: 13.5,
+                        fontWeight: '700',
+                        flex: 1,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {st.achievementName}
+                    </Text>
+                    {achieved ? (
+                      <CheckMarkIcon size={14} color={palette.accentPop} />
+                    ) : (
+                      <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '700' }}>
+                        {st.level}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    style={{
+                      color: achieved ? palette.accent : palette.inkMuted,
+                      fontSize: 11.5,
+                      marginTop: 4,
+                    }}
+                    numberOfLines={1}
+                  >
+                    Step {st.stepNumber}: {achieved ? 'Unlocked' : st.title}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Real-World Readiness Passport (Stamped Scenes) */}

@@ -135,7 +135,7 @@ export default function VaultScreen() {
                 backgroundColor: recallOpen
                   ? palette.surfaceAlt
                   : dueCards.length > 0
-                  ? palette.accent
+                  ? palette.primary
                   : palette.primarySoft,
                 opacity: pressed ? 0.85 : 1,
               },
@@ -147,7 +147,7 @@ export default function VaultScreen() {
                 color: recallOpen
                   ? palette.ink
                   : dueCards.length > 0
-                  ? palette.accentText
+                  ? palette.primaryText
                   : palette.primarySoftText,
                 fontSize: 13,
                 fontWeight: '700',
@@ -265,7 +265,7 @@ export default function VaultScreen() {
                       { g: 1, label: 'Again', variant: 'danger' },
                       { g: 2, label: 'Hard', variant: 'outline' },
                       { g: 3, label: 'Good', variant: 'primary' },
-                      { g: 4, label: 'Easy', variant: 'accent' },
+                      { g: 4, label: 'Easy', variant: 'sky' },
                     ] as const
                   ).map((btn) => (
                     <ActionButton

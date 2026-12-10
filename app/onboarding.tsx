@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { AmbientAuraBackground } from '../src/components/ui/AmbientAuraBackground';
 import { SloCompanion } from '../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../src/components/ui/Primitives';
 import { ThemeToggleIcon } from '../src/components/ui/SayloIcons';
@@ -128,18 +128,8 @@ export default function OnboardingScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.welcomeWrap}>
-          {/* Seamless atmospheric Sky Blue wash */}
-          <View style={styles.skyBackdrop} pointerEvents="none">
-            <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 400 420">
-              <Defs>
-                <LinearGradient id="welcomeSky" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor={palette.skyGradTop} />
-                  <Stop offset="100%" stopColor={palette.skyGradBottom} />
-                </LinearGradient>
-              </Defs>
-              <Rect x="0" y="0" width="400" height="420" fill="url(#welcomeSky)" />
-            </Svg>
-          </View>
+          {/* Pure White canvas illuminated by ethereal #D63694 Hot Pink + Sky Blue blur blooms */}
+          <AmbientAuraBackground palette={palette} height={420} />
 
           <View style={styles.welcomeTop}>
             <Text style={{ color: palette.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.6 }}>
@@ -187,10 +177,10 @@ export default function OnboardingScreen() {
                 letterSpacing: -0.7,
                 textAlign: 'center',
                 lineHeight: 37,
-                marginTop: 14,
+                marginTop: 10,
               }}
             >
-              Rehearse real English before you need it.
+              Learn English step by step, free forever.
             </Text>
             <Text
               style={{
@@ -199,10 +189,10 @@ export default function OnboardingScreen() {
                 lineHeight: 23,
                 textAlign: 'center',
                 marginTop: 10,
-                maxWidth: 310,
+                maxWidth: 315,
               }}
             >
-              Step into 2-minute live scenes. Speak, type, or build replies offline, free forever.
+              Clear concepts, real milestones, and offline live scenes shaped to your level.
             </Text>
           </View>
 
@@ -211,7 +201,7 @@ export default function OnboardingScreen() {
               label="Begin setup"
               onPress={() => setStep(1)}
               palette={palette}
-              variant="accent"
+              variant="primary"
               fontSize={16}
             />
             <Text
@@ -547,7 +537,7 @@ export default function OnboardingScreen() {
                 onPress={() => void finishOnboarding(false)}
                 disabled={submitting}
                 palette={palette}
-                variant="accent"
+                variant="primary"
                 fontSize={type.body}
                 style={{ flex: 1.5 }}
               />

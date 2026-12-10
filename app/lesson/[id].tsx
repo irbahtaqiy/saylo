@@ -153,12 +153,16 @@ export default function LessonPlayerScreen() {
       result = {
         status: pairMismatches > 2 ? 'TYPO_ACCEPTED' : 'EXACT',
         matchedAnswer: 'All pairs matched',
+        userEcho: 'All pairs matched',
         typoCount: pairMismatches,
         diffTokens: [],
         typoHint:
           pairMismatches > 0
             ? `Completed with ${pairMismatches} retry attempt(s).`
             : null,
+        specificFeedback: 'All pairs matched cleanly.',
+        extraPoliteBonus: null,
+        partnerReaction: null,
       };
     } else {
       if (speechTranscript.trim().length > 0) {
@@ -173,9 +177,13 @@ export default function LessonPlayerScreen() {
         result = {
           status: 'EXACT',
           matchedAnswer: challenge.primaryAnswer,
+          userEcho: challenge.primaryAnswer,
           typoCount: 0,
           diffTokens: [],
           typoHint: 'Guided shadowing completed.',
+          specificFeedback: 'Guided shadowing completed cleanly.',
+          extraPoliteBonus: null,
+          partnerReaction: null,
         };
       }
     }
@@ -531,13 +539,7 @@ export default function LessonPlayerScreen() {
                   palette={palette}
                   size="compact"
                   mood={sloMood}
-                  message={
-                    checkedResult.status === 'EXACT'
-                      ? 'Spot on! Clean, natural English.'
-                      : checkedResult.status === 'TYPO_ACCEPTED'
-                      ? checkedResult.typoHint ?? 'Accepted with a minor typo.'
-                      : `Not quite yet. Expected: "${challenge.primaryAnswer}"`
-                  }
+                  message={checkedResult.specificFeedback}
                 />
 
                 <ActionButton

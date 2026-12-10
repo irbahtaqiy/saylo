@@ -15,7 +15,7 @@ interface ActionButtonProps {
   onPress: () => void;
   palette: SayloPalette;
   fontSize?: number;
-  variant?: 'primary' | 'accent' | 'secondary' | 'outline' | 'danger';
+  variant?: 'primary' | 'sky' | 'secondary' | 'outline' | 'danger';
   disabled?: boolean;
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -36,8 +36,8 @@ export function ActionButton({
   const bg =
     variant === 'primary'
       ? palette.primary
-      : variant === 'accent'
-      ? palette.accent
+      : variant === 'sky'
+      ? palette.primaryBright
       : variant === 'secondary'
       ? palette.primarySoft
       : variant === 'danger'
@@ -47,28 +47,23 @@ export function ActionButton({
   const fg =
     variant === 'primary'
       ? palette.primaryText
-      : variant === 'accent'
-      ? palette.accentText
+      : variant === 'sky'
+      ? '#082032'
       : variant === 'secondary'
       ? palette.primarySoftText
       : variant === 'danger'
       ? palette.dangerText
       : palette.ink;
 
-  const borderColor =
-    variant === 'outline'
-      ? palette.borderSubtle
-      : bg;
+  const borderColor = variant === 'outline' ? palette.borderSubtle : bg;
 
   const shadowStyle =
-    !disabled && Platform.OS === 'web' && (variant === 'primary' || variant === 'accent')
+    !disabled && Platform.OS === 'web' && (variant === 'primary' || variant === 'sky')
       ? ({
           boxShadow:
-            variant === 'accent'
-              ? '0 10px 26px rgba(216, 20, 112, 0.28)'
-              : palette.mode === 'dark'
-              ? '0 8px 20px rgba(92, 200, 255, 0.22)'
-              : '0 8px 22px rgba(2, 119, 189, 0.18)',
+            palette.mode === 'dark'
+              ? '0 10px 24px rgba(56, 189, 248, 0.20)'
+              : '0 10px 24px rgba(10, 25, 41, 0.14)',
         } as unknown as ViewStyle)
       : null;
 
@@ -85,7 +80,7 @@ export function ActionButton({
           backgroundColor: bg,
           borderColor,
           borderWidth: variant === 'outline' ? 1.25 : 0,
-          opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+          opacity: disabled ? 0.44 : pressed ? 0.88 : 1,
           transform: [{ scale: pressed && !disabled ? 0.985 : 1 }],
         },
         shadowStyle,
@@ -131,19 +126,11 @@ export function SelectChip({
         styles.chipBase,
         {
           backgroundColor: selected ? palette.primarySoft : palette.surface,
-          borderColor: selected ? palette.primaryBright : 'transparent',
-          borderWidth: 2,
+          borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+          borderWidth: selected ? 2 : 1,
           opacity: pressed ? 0.88 : 1,
         },
-        Platform.OS === 'web'
-          ? ({
-              cursor: 'pointer',
-              boxShadow:
-                palette.mode === 'dark'
-                  ? '0 4px 12px rgba(0,0,0,0.22)'
-                  : '0 4px 14px rgba(15, 76, 129, 0.05)',
-            } as unknown as ViewStyle)
-          : null,
+        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
         style,
       ]}
     >
@@ -162,8 +149,8 @@ export function SelectChip({
           style={[
             styles.radioDot,
             {
-              borderColor: selected ? palette.primary : palette.borderControl,
-              backgroundColor: selected ? palette.primary : 'transparent',
+              borderColor: selected ? palette.primaryInk : palette.borderControl,
+              backgroundColor: selected ? palette.primaryInk : 'transparent',
             },
           ]}
         />
@@ -216,9 +203,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   chipBase: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
+    minHeight: 50,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
     borderRadius: RADII.input,
     justifyContent: 'center',
   },

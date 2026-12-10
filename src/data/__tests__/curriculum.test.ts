@@ -6,6 +6,7 @@ import {
 } from '../curriculum';
 import { GRAMMAR_TIPS } from '../grammarTips';
 import { LIVE_SCENES } from '../scenes';
+import { MASTERY_STEPS } from '../masteryPath';
 
 describe('Curriculum, Live Scenes & Grammar Integrity', () => {
   it('links every challenge to valid grammar tips and SRS cards', () => {
@@ -59,6 +60,22 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
       for (const turn of scene.turns) {
         expect(validTipIds.has(turn.grammarTipId)).toBe(true);
         for (const cid of turn.cardIds) {
+          expect(validCardIds.has(cid)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('links every Step-by-Step Mastery milestone to valid grammar tips and cards', () => {
+    const validCardIds = new Set(INITIAL_SRS_CARDS.map((c) => c.cardId));
+    const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
+
+    expect(MASTERY_STEPS.length).toBe(11);
+    for (const st of MASTERY_STEPS) {
+      expect(validTipIds.has(st.grammarTipId)).toBe(true);
+      expect(st.practiceItems.length).toBeGreaterThanOrEqual(1);
+      for (const item of st.practiceItems) {
+        for (const cid of item.cardIds) {
           expect(validCardIds.has(cid)).toBe(true);
         }
       }

@@ -22,10 +22,9 @@ export default function RootLayout() {
     void hydrate();
   }, [hydrate]);
 
-  // Load crisp geometric sans on web and theme native browser surfaces from Saylo palette.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    document.title = 'Saylo. | Free Offline English Studio';
+    document.title = 'Saylo. | Free Offline English Mastery';
 
     if (!document.getElementById('saylo-font-link')) {
       const link = document.createElement('link');
@@ -42,7 +41,7 @@ export default function RootLayout() {
     styleEl.textContent = `
       html, body, #root {
         height: 100%;
-        background: ${palette.mode === 'dark' ? '#050B12' : '#E5F3FF'};
+        background: ${palette.mode === 'dark' ? '#040A12' : '#EBF4FC'};
         margin: 0;
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         -webkit-font-smoothing: antialiased;
@@ -50,10 +49,17 @@ export default function RootLayout() {
       * { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
       ::selection { background: ${palette.accentSoft}; color: ${palette.accentSoftText}; }
       input, textarea { caret-color: ${palette.accentPop}; }
-      :focus-visible { outline: 2px solid ${palette.accent}; outline-offset: 2px; border-radius: 10px; }
+      :focus-visible { outline: 2px solid ${palette.primaryInk}; outline-offset: 2px; border-radius: 10px; }
+      @keyframes sloFloat {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-7px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition-duration: 0.01ms !important; }
+      }
     `;
     if (!existing) document.head.appendChild(styleEl);
-  }, [palette.mode, palette.accent, palette.accentPop, palette.accentSoft, palette.accentSoftText]);
+  }, [palette.mode, palette.primaryInk, palette.accentPop, palette.accentSoft, palette.accentSoftText]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -84,12 +90,7 @@ export default function RootLayout() {
             >
               {loadError}
             </Text>
-            <ActionButton
-              label="Try again"
-              onPress={() => void hydrate()}
-              palette={palette}
-              variant="accent"
-            />
+            <ActionButton label="Try again" onPress={() => void hydrate()} palette={palette} />
           </View>
         </MobileFrame>
       </SafeAreaProvider>
@@ -123,6 +124,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="step/[id]" />
           <Stack.Screen name="scene/[id]" />
           <Stack.Screen name="lesson/[id]" />
         </Stack>

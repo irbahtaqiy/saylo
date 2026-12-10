@@ -4,6 +4,7 @@ import { Tabs, useRouter } from 'expo-router';
 import {
   BookSearchIcon,
   IslandIcon,
+  LanternIcon,
   ProfileIcon,
 } from '../../src/components/ui/SayloIcons';
 import { isCardDue } from '../../src/engine/fsrs';
@@ -12,13 +13,17 @@ import { getPalette } from '../../src/theme/tokens';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const TAB_ROUTES: Record<string, '/(tabs)' | '/(tabs)/vault' | '/(tabs)/profile'> = {
+const TAB_ROUTES: Record<
+  string,
+  '/(tabs)' | '/(tabs)/scenes' | '/(tabs)/vault' | '/(tabs)/profile'
+> = {
   index: '/(tabs)',
+  scenes: '/(tabs)/scenes',
   vault: '/(tabs)/vault',
   profile: '/(tabs)/profile',
 };
 
-function MinimalFloatingDock({ state, descriptors }: TabBarProps) {
+function FloatingDock({ state, descriptors }: TabBarProps) {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
   const srsCards = useSayloStore((s) => s.srsCards);
@@ -35,15 +40,17 @@ function MinimalFloatingDock({ state, descriptors }: TabBarProps) {
         style={[
           styles.dockPill,
           {
-            backgroundColor: palette.surface,
+            backgroundColor: palette.surfaceGlass,
             borderColor: palette.borderSubtle,
           },
           Platform.OS === 'web'
             ? ({
+                backdropFilter: 'blur(18px)',
+                WebkitBackdropFilter: 'blur(18px)',
                 boxShadow:
                   palette.mode === 'dark'
                     ? '0 14px 36px rgba(0, 0, 0, 0.45)'
-                    : '0 14px 36px rgba(10, 42, 74, 0.11)',
+                    : '0 14px 34px rgba(10, 25, 41, 0.10)',
               } as unknown as ViewStyle)
             : styles.nativeShadow,
         ]}
@@ -80,11 +87,13 @@ function MinimalFloatingDock({ state, descriptors }: TabBarProps) {
             >
               <View style={styles.iconBox}>
                 {route.name === 'index' ? (
-                  <IslandIcon size={20} color={iconColor} />
+                  <IslandIcon size={19} color={iconColor} />
+                ) : route.name === 'scenes' ? (
+                  <LanternIcon size={19} color={iconColor} />
                 ) : route.name === 'vault' ? (
-                  <BookSearchIcon size={20} color={iconColor} />
+                  <BookSearchIcon size={19} color={iconColor} />
                 ) : (
-                  <ProfileIcon size={20} color={iconColor} />
+                  <ProfileIcon size={19} color={iconColor} />
                 )}
                 {route.name === 'vault' && dueCount > 0 ? (
                   <View
@@ -95,9 +104,9 @@ function MinimalFloatingDock({ state, descriptors }: TabBarProps) {
               <Text
                 style={{
                   color: iconColor,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: isFocused ? '700' : '600',
-                  marginLeft: 6,
+                  marginTop: 2,
                 }}
               >
                 {label}
@@ -113,10 +122,11 @@ function MinimalFloatingDock({ state, descriptors }: TabBarProps) {
 export default function TabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <MinimalFloatingDock {...props} />}
+      tabBar={(props) => <FloatingDock {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Stage' }} />
+      <Tabs.Screen name="index" options={{ title: 'Path' }} />
+      <Tabs.Screen name="scenes" options={{ title: 'Scenes' }} />
       <Tabs.Screen name="vault" options={{ title: 'Vault' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
     </Tabs>
@@ -126,36 +136,35 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   dockOuter: {
     position: 'absolute',
-    left: 22,
-    right: 22,
-    bottom: 16,
+    left: 16,
+    right: 16,
+    bottom: 14,
     alignItems: 'center',
   },
   dockPill: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 28,
+    borderRadius: 26,
     borderWidth: 1,
-    padding: 6,
+    padding: 5,
     gap: 4,
   },
   dockItem: {
     flex: 1,
-    minHeight: 46,
-    borderRadius: 22,
-    flexDirection: 'row',
+    minHeight: 50,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   iconBox: {
     position: 'relative',
   },
   dueDot: {
     position: 'absolute',
-    top: -3,
-    right: -4,
+    top: -2,
+    right: -5,
     width: 7,
     height: 7,
     borderRadius: 3.5,
