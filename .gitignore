@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local reference clones & temporary verification bundles
+references/
+_verify_dist/
+

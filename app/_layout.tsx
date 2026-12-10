@@ -1,0 +1,141 @@
+import React, { useEffect } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MobileFrame } from '../src/components/ui/MobileFrame';
+import { ActionButton } from '../src/components/ui/Primitives';
+import { useSayloStore } from '../src/store/useSayloStore';
+import { getPalette } from '../src/theme/tokens';
+
+export default function RootLayout() {
+  const hydrated = useSayloStore((s) => s.hydrated);
+  const loadError = useSayloStore((s) => s.loadError);
+  const profile = useSayloStore((s) => s.profile);
+  const hydrate = useSayloStore((s) => s.hydrate);
+  const router = useRouter();
+  const segments = useSegments();
+
+  const palette = getPalette(profile.themeMode);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  // Load crisp geometric sans on web and theme native browser surfaces from Saylo palette.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.title = 'Saylo. | Free Offline English Studio';
+
+    if (!document.getElementById('saylo-font-link')) {
+      const link = document.createElement('link');
+      link.id = 'saylo-font-link';
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+      document.head.appendChild(link);
+    }
+
+    const existing = document.getElementById('saylo-a11y-focus');
+    const styleEl = existing ?? document.createElement('style');
+    styleEl.id = 'saylo-a11y-focus';
+    styleEl.textContent = `
+      html, body, #root {
+        height: 100%;
+        background: ${palette.mode === 'dark' ? '#050B12' : '#E5F3FF'};
+        margin: 0;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      * { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      ::selection { background: ${palette.accentSoft}; color: ${palette.accentSoftText}; }
+      input, textarea { caret-color: ${palette.accentPop}; }
+      :focus-visible { outline: 2px solid ${palette.accent}; outline-offset: 2px; border-radius: 10px; }
+    `;
+    if (!existing) document.head.appendChild(styleEl);
+  }, [palette.mode, palette.accent, palette.accentPop, palette.accentSoft, palette.accentSoftText]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const currentRoot = segments[0];
+    if (!profile.onboardingCompleted && currentRoot !== 'onboarding') {
+      router.replace('/onboarding');
+    } else if (profile.onboardingCompleted && !currentRoot) {
+      router.replace('/(tabs)');
+    }
+  }, [hydrated, profile.onboardingCompleted, segments, router]);
+
+  if (loadError) {
+    return (
+      <SafeAreaProvider>
+        <MobileFrame palette={palette}>
+          <View style={[styles.center, { backgroundColor: palette.canvas }]}>
+            <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '700' }}>
+              Could not open offline storage
+            </Text>
+            <Text
+              style={{
+                color: palette.inkMuted,
+                fontSize: 15,
+                marginTop: 8,
+                marginBottom: 18,
+                textAlign: 'center',
+              }}
+            >
+              {loadError}
+            </Text>
+            <ActionButton
+              label="Try again"
+              onPress={() => void hydrate()}
+              palette={palette}
+              variant="accent"
+            />
+          </View>
+        </MobileFrame>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!hydrated) {
+    return (
+      <SafeAreaProvider>
+        <MobileFrame palette={palette}>
+          <View style={[styles.center, { backgroundColor: palette.canvas }]}>
+            <ActivityIndicator size="large" color={palette.primaryInk} />
+            <Text style={{ color: palette.inkMuted, fontSize: 14.5, marginTop: 12, fontWeight: '600' }}>
+              Opening Saylo...
+            </Text>
+          </View>
+        </MobileFrame>
+      </SafeAreaProvider>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={palette.mode === 'dark' ? 'light' : 'dark'} />
+      <MobileFrame palette={palette}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: palette.canvas },
+          }}
+        >
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="scene/[id]" />
+          <Stack.Screen name="lesson/[id]" />
+        </Stack>
+      </MobileFrame>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 28,
+  },
+});

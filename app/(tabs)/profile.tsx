@@ -1,0 +1,376 @@
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
+import { CheckMarkIcon } from '../../src/components/ui/SayloIcons';
+import { LIVE_SCENES } from '../../src/data/scenes';
+import { useSayloStore } from '../../src/store/useSayloStore';
+import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
+import type { AgeGroup, FontScale, NativeLanguage } from '../../src/types/saylo';
+
+const LANG_OPTIONS: { id: NativeLanguage; label: string }[] = [
+  { id: 'id', label: 'Indonesia' },
+  { id: 'ja', label: 'Japan' },
+  { id: 'es', label: 'Spanish' },
+  { id: 'pt', label: 'Portuguese' },
+  { id: 'vi', label: 'Vietnamese' },
+  { id: 'global', label: 'Global' },
+];
+
+const AGE_OPTIONS: { id: AgeGroup; label: string }[] = [
+  { id: 'under_18', label: 'Under 18' },
+  { id: '18_35', label: '18-35' },
+  { id: '36_55', label: '36-55' },
+  { id: '55_plus', label: '55+' },
+];
+
+const SCALE_OPTIONS: { id: FontScale; label: string }[] = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'large', label: 'Large' },
+  { id: 'extra_large', label: 'Extra' },
+];
+
+export default function ProfileScreen() {
+  const router = useRouter();
+  const profile = useSayloStore((s) => s.profile);
+  const lessonProgress = useSayloStore((s) => s.lessonProgress);
+  const srsCards = useSayloStore((s) => s.srsCards);
+  const updateProfile = useSayloStore((s) => s.updateProfile);
+  const resetAllData = useSayloStore((s) => s.resetAllData);
+
+  const palette = getPalette(profile.themeMode);
+  const type = getTypography(profile.fontScale);
+
+  const [nameDraft, setNameDraft] = useState(profile.displayName);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const practicedWords = srsCards.filter((c) => c.reps > 0).length;
+
+  const handleSaveName = async () => {
+    const clean = nameDraft.trim() || 'Sailor';
+    setNameDraft(clean);
+    await updateProfile({ displayName: clean });
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2000);
+  };
+
+  const handleConfirmReset = async () => {
+    await resetAllData();
+    setConfirmReset(false);
+    router.replace('/onboarding');
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Minimal Identity Header */}
+        <View style={styles.heroHeader}>
+          <SloCompanion
+            cards={srsCards}
+            palette={palette}
+            size="medium"
+            mood="happy"
+            showOrbit={false}
+          />
+          <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800', letterSpacing: -0.5 }}>
+            {profile.displayName}
+          </Text>
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
+            {practicedWords} phrases practiced, {profile.currentStreak}d active streak
+          </Text>
+        </View>
+
+        {/* Real-World Readiness Passport (Stamped Scenes) */}
+        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
+          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
+            Real-world scenes
+          </Text>
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 2 }}>
+            Tap any scene to step in and earn its stamp.
+          </Text>
+
+          <View style={styles.passportGrid}>
+            {LIVE_SCENES.map((scene) => {
+              const stamped =
+                lessonProgress[`scene-${scene.id}`]?.status === 'completed';
+              return (
+                <Pressable
+                  key={scene.id}
+                  onPress={() => router.push(`/scene/${scene.id}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.stampTile,
+                    {
+                      backgroundColor: stamped ? palette.primarySoft : palette.surfaceAlt,
+                      borderColor: stamped ? palette.primaryBright : 'transparent',
+                      borderWidth: 1.5,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <View style={styles.stampRowTop}>
+                    <Text
+                      style={{
+                        color: stamped ? palette.primarySoftText : palette.ink,
+                        fontSize: 14,
+                        fontWeight: '700',
+                      }}
+                    >
+                      {scene.shortTab}
+                    </Text>
+                    {stamped ? (
+                      <CheckMarkIcon size={15} color={palette.accentPop} />
+                    ) : (
+                      <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                        {scene.cefr}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    style={{
+                      color: stamped ? palette.primaryInk : palette.inkMuted,
+                      fontSize: 12,
+                      marginTop: 4,
+                    }}
+                  >
+                    {stamped ? 'Stamped' : 'Not yet'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Display & Comfort */}
+        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
+          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
+            Display and comfort
+          </Text>
+
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 12 }}>
+            Appearance
+          </Text>
+          <View style={styles.chipGrid}>
+            <SelectChip
+              label="Daylight"
+              selected={profile.themeMode === 'light'}
+              onPress={() => void updateProfile({ themeMode: 'light' })}
+              palette={palette}
+              fontSize={14}
+              style={{ flex: 1 }}
+            />
+            <SelectChip
+              label="Night sky"
+              selected={profile.themeMode === 'dark'}
+              onPress={() => void updateProfile({ themeMode: 'dark' })}
+              palette={palette}
+              fontSize={14}
+              style={{ flex: 1 }}
+            />
+          </View>
+
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
+            Reading size
+          </Text>
+          <View style={styles.chipGrid}>
+            {SCALE_OPTIONS.map((opt) => (
+              <SelectChip
+                key={opt.id}
+                label={opt.label}
+                selected={profile.fontScale === opt.id}
+                onPress={() => void updateProfile({ fontScale: opt.id })}
+                palette={palette}
+                fontSize={13.5}
+                style={{ flex: 1 }}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* About You Personalization */}
+        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
+          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
+            About you
+          </Text>
+
+          <Text
+            nativeID="profile-name-label"
+            style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 12 }}
+          >
+            Display name
+          </Text>
+          <View style={styles.nameRow}>
+            <TextInput
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              accessibilityLabel="Display name"
+              accessibilityLabelledBy="profile-name-label"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surfaceAlt,
+                  color: palette.ink,
+                  fontSize: type.body,
+                },
+              ]}
+            />
+            <ActionButton
+              label={savedNotice ? 'Saved' : 'Save'}
+              onPress={() => void handleSaveName()}
+              palette={palette}
+              variant="primary"
+              fontSize={14}
+              style={{ minWidth: 84 }}
+            />
+          </View>
+
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
+            Grammar explanation language
+          </Text>
+          <View style={styles.chipGrid}>
+            {LANG_OPTIONS.map((lang) => (
+              <SelectChip
+                key={lang.id}
+                label={lang.label}
+                selected={profile.nativeLanguage === lang.id}
+                onPress={() => void updateProfile({ nativeLanguage: lang.id })}
+                palette={palette}
+                fontSize={13.5}
+                style={{ minWidth: 100, flexGrow: 1 }}
+              />
+            ))}
+          </View>
+
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
+            Generation tone
+          </Text>
+          <View style={styles.chipGrid}>
+            {AGE_OPTIONS.map((age) => (
+              <SelectChip
+                key={age.id}
+                label={age.label}
+                selected={profile.ageGroup === age.id}
+                onPress={() => void updateProfile({ ageGroup: age.id })}
+                palette={palette}
+                fontSize={13.5}
+                style={{ flex: 1, minWidth: 74 }}
+              />
+            ))}
+          </View>
+
+          <ActionButton
+            label="Re-run About You setup"
+            onPress={() => router.push('/onboarding')}
+            palette={palette}
+            variant="secondary"
+            fontSize={type.bodySmall}
+            style={{ marginTop: 16 }}
+          />
+        </View>
+
+        {/* Local Device Storage */}
+        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
+          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
+            Offline storage
+          </Text>
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 4 }}>
+            100% private on this device. Free forever with zero subscriptions.
+          </Text>
+
+          {!confirmReset ? (
+            <ActionButton
+              label="Reset local data"
+              onPress={() => setConfirmReset(true)}
+              palette={palette}
+              variant="outline"
+              fontSize={type.bodySmall}
+              style={{ marginTop: 12 }}
+            />
+          ) : (
+            <View style={styles.confirmRow}>
+              <ActionButton
+                label="Cancel"
+                onPress={() => setConfirmReset(false)}
+                palette={palette}
+                variant="outline"
+                fontSize={type.bodySmall}
+                style={{ flex: 1 }}
+              />
+              <ActionButton
+                label="Confirm reset"
+                onPress={() => void handleConfirmReset()}
+                palette={palette}
+                variant="danger"
+                fontSize={type.bodySmall}
+                style={{ flex: 1.3 }}
+              />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  scrollContent: {
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 112,
+  },
+  heroHeader: {
+    alignItems: 'center',
+    paddingBottom: 20,
+  },
+  section: {
+    borderTopWidth: 1,
+    paddingVertical: 20,
+  },
+  passportGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 12,
+  },
+  stampTile: {
+    width: '47.5%',
+    borderRadius: 16,
+    padding: 14,
+  },
+  stampRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADII.input,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+});

@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computeRetrievability,
+  inferImplicitGrade,
+  scheduleFsrsCard,
+} from '../fsrs';
+import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
+import { OfflineVocabSearchEngine } from '../search';
+import {
+  getSloEvolutionStage,
+  rankLandmarksForLearner,
+  recommendFontScaleForAge,
+  resolveCefrFromPlacement,
+} from '../personalizer';
+import {
+  computeLandmarkVisualState,
+  computeSloWordOrbit,
+  isoProject,
+  isoUnproject,
+  sortForPaintersAlgorithm,
+} from '../isometric';
+import type { IslandLandmark, SrsCard } from '../../types/saylo';
+
+const BASE_TIME = 1_700_000_000_000;
+const DAY_MS = 86_400_000;
+
+function makeCard(overrides: Partial<SrsCard> = {}): SrsCard {
+  return {
+    cardId: 'card-1',
+    unitId: 'cafe',
+    term: 'Could I have',
+    meaning: 'Polite way to ask for something',
+    exampleSentence: 'Could I have an iced coffee, please?',
+    grammarTag: 'polite_request',
+    difficulty: 5.0,
+    stability: 0.4,
+    reps: 0,
+    lapses: 0,
+    state: 'new',
+    lastReviewedAt: null,
+    dueAt: BASE_TIME,
+    ...overrides,
+  };
+}
+
+describe('Engine 1: Custom FSRS Spaced Repetition', () => {
+  it('decays retrievability smoothly over elapsed days', () => {
+    const r0 = computeRetrievability(0, 5);
+    const rAtS = computeRetrievability(5, 5);
+    const rLate = computeRetrievability(20, 5);
+    expect(r0).toBe(1);
+    expect(rAtS).toBeCloseTo(0.9, 5);
+    expect(rLate).toBeLessThan(rAtS);
+  });
+
+  it('grows interval on Good recall and resets to relearning on lapse', () => {
+    const first = scheduleFsrsCard(makeCard(), 3, BASE_TIME);
+    expect(first.card.reps).toBe(1);
+    expect(first.intervalDays).toBeGreaterThanOrEqual(1);
+
+    const second = scheduleFsrsCard(
+      first.card,
+      3,
+      BASE_TIME + first.intervalDays * DAY_MS
+    );
+    expect(second.card.stability).toBeGreaterThan(first.card.stability);
+
+    const lapsed = scheduleFsrsCard(
+      second.card,
+      1,
+      BASE_TIME + (first.intervalDays + 2) * DAY_MS
+    );
+    expect(lapsed.card.state).toBe('relearning');
+    expect(lapsed.card.lapses).toBe(1);
+    expect(lapsed.card.stability).toBeLessThan(second.card.stability);
+  });
+
+  it('infers implicit FSRS grades from lesson telemetry', () => {
+    expect(
+      inferImplicitGrade({
+        correct: false,
+        usedHint: false,
+        hadTypo: false,
+        responseTimeMs: 2000,
+      })
+    ).toBe(1);
+    expect(
+      inferImplicitGrade({
+        correct: true,
+        usedHint: true,
+        hadTypo: false,
+        responseTimeMs: 2000,
+      })
+    ).toBe(2);
+    expect(
+      inferImplicitGrade({
+        correct: true,
+        usedHint: false,
+        hadTypo: false,
+        responseTimeMs: 5000,
+      })
+    ).toBe(3);
+    expect(
+      inferImplicitGrade({
+        correct: true,
+        usedHint: false,
+        hadTypo: false,
+        responseTimeMs: 1800,
+      })
+    ).toBe(4);
+  });
+});
+
+describe('Engine 2: Damerau-Levenshtein Typo-Tolerant Grader', () => {
+  it('treats adjacent character transpositions as distance 1', () => {
+    expect(damerauLevenshtein('cofefe', 'coffee')).toBe(1);
+    expect(damerauLevenshtein('teh', 'the')).toBe(1);
+  });
+
+  it('normalizes contractions and punctuation cleanly', () => {
+    expect(normalizeText("I'm ready!")).toBe('i am ready');
+    const result = gradeAnswer("I'm going to the station.", 'I am going to the station');
+    expect(result.status).toBe('EXACT');
+  });
+
+  it('accepts minor typos in longer words with a helpful hint', () => {
+    const result = gradeAnswer(
+      'Could I have an iced cofee please',
+      'Could I have an iced coffee, please?'
+    );
+    expect(result.status).toBe('TYPO_ACCEPTED');
+    expect(result.typoCount).toBe(1);
+    expect(result.typoHint).toContain('cofee');
+  });
+
+  it('protects short grammar words from false typo forgiveness', () => {
+    const result = gradeAnswer('She are my friend', 'She is my friend');
+    expect(result.status).toBe('WRONG');
+    expect(result.specificFeedback).toContain('She are my friend');
+  });
+
+  it('accepts longer natural replies with polite additions and minor typos', () => {
+    const result = gradeAnswer(
+      'the coffe is hot today. have a good day',
+      'The coffee is hot today.'
+    );
+    expect(result.status).toBe('TYPO_ACCEPTED');
+    expect(result.typoHint).toContain('coffe');
+    expect(result.extraPoliteBonus).toContain('have a good day');
+    expect(result.partnerReaction).toBeTruthy();
+  });
+
+  it('diagnoses exact missing linking verb from what the learner actually typed', () => {
+    const result = gradeAnswer('the coffee hot today', 'The coffee is hot today.');
+    expect(result.status).toBe('WRONG');
+    expect(result.specificFeedback).toContain('the coffee hot today');
+    expect(result.specificFeedback).toContain('"is"');
+  });
+});
+
+describe('Engine 3: Offline TF-IDF + Norvig Search Engine', () => {
+  it('ranks title matches higher and auto-corrects 1-edit query typos', () => {
+    const engine = new OfflineVocabSearchEngine([
+      {
+        id: 'boarding',
+        title: 'boarding pass',
+        body: 'Document needed to enter the airplane at the airport gate.',
+        tags: ['travel'],
+      },
+      {
+        id: 'coffee',
+        title: 'iced coffee',
+        body: 'Cold brewed coffee ordered politely at a morning cafe.',
+        tags: ['cafe'],
+      },
+    ]);
+
+    const exact = engine.search('boarding');
+    expect(exact.hits[0]?.id).toBe('boarding');
+    expect(exact.correctedQuery).toBeNull();
+
+    const typo = engine.search('cofee');
+    expect(typo.correctedQuery).toBe('coffee');
+    expect(typo.hits[0]?.id).toBe('coffee');
+  });
+});
+
+describe('Engine 4: Content-Based Personalizer', () => {
+  it('prioritizes landmarks matching learner goals and CEFR fit', () => {
+    const landmarks: IslandLandmark[] = [
+      {
+        id: 'cafe',
+        name: 'Morning Cafe',
+        subtitle: 'Basics',
+        cefr: 'A1',
+        gridCol: 1,
+        gridRow: 1,
+        goalTags: ['everyday'],
+        buildingType: 'cafe',
+        lessons: [],
+      },
+      {
+        id: 'studio',
+        name: 'Work Studio',
+        subtitle: 'Career',
+        cefr: 'B1',
+        gridCol: 2,
+        gridRow: 2,
+        goalTags: ['career'],
+        buildingType: 'studio',
+        lessons: [],
+      },
+    ];
+
+    const ranked = rankLandmarksForLearner(
+      landmarks,
+      { goals: ['career'], cefrLevel: 'B1' },
+      [],
+      BASE_TIME
+    );
+    expect(ranked[0].id).toBe('studio');
+    expect(recommendFontScaleForAge('55_plus')).toBe('large');
+    expect(resolveCefrFromPlacement(3)).toBe('B1');
+    expect(getSloEvolutionStage(25).label).toBe('Explorer');
+  });
+});
+
+describe('Engine 5: Isometric Projection & Slo Word Orbit', () => {
+  it('round-trips grid coordinates through isoProject and isoUnproject', () => {
+    const pt = isoProject(2, 3);
+    const back = isoUnproject(pt.x, pt.y);
+    expect(back).toEqual({ col: 2, row: 3 });
+  });
+
+  it('sorts landmarks back-to-front using Painters Algorithm', () => {
+    const sorted = sortForPaintersAlgorithm([
+      { id: 'front', gridCol: 2, gridRow: 2 },
+      { id: 'back', gridCol: 0, gridRow: 1 },
+      { id: 'mid', gridCol: 1, gridRow: 1 },
+    ]);
+    expect(sorted.map((s) => s.id)).toEqual(['back', 'mid', 'front']);
+  });
+
+  it('computes landmark state transitions and collision-free Slo word orbit', () => {
+    const landmark: IslandLandmark = {
+      id: 'cafe',
+      name: 'Morning Cafe',
+      subtitle: 'Basics',
+      cefr: 'A1',
+      gridCol: 1,
+      gridRow: 1,
+      goalTags: ['everyday'],
+      buildingType: 'cafe',
+      lessons: [
+        {
+          id: 'l1',
+          unitId: 'cafe',
+          title: 'L1',
+          summary: 'S1',
+          estimatedMinutes: 3,
+          xpReward: 20,
+          challenges: [],
+        },
+      ],
+    };
+
+    const lit = computeLandmarkVisualState(
+      landmark,
+      {
+        l1: {
+          lessonId: 'l1',
+          unitId: 'cafe',
+          status: 'completed',
+          bestAccuracy: 1,
+          attempts: 1,
+          completedAt: BASE_TIME,
+          updatedAt: BASE_TIME,
+        },
+      },
+      [makeCard({ reps: 1, lastReviewedAt: BASE_TIME, dueAt: BASE_TIME + 3 * DAY_MS })],
+      BASE_TIME + DAY_MS
+    );
+    expect(lit.state).toBe('lit');
+
+    const dimmed = computeLandmarkVisualState(
+      landmark,
+      {
+        l1: {
+          lessonId: 'l1',
+          unitId: 'cafe',
+          status: 'completed',
+          bestAccuracy: 1,
+          attempts: 1,
+          completedAt: BASE_TIME,
+          updatedAt: BASE_TIME,
+        },
+      },
+      [makeCard({ reps: 1, lastReviewedAt: BASE_TIME, dueAt: BASE_TIME + DAY_MS })],
+      BASE_TIME + 2 * DAY_MS
+    );
+    expect(dimmed.state).toBe('dimmed');
+
+    const orbit = computeSloWordOrbit(
+      [
+        makeCard({ cardId: 'c1', term: 'coffee', reps: 2, lastReviewedAt: BASE_TIME, dueAt: BASE_TIME + 5 * DAY_MS }),
+        makeCard({ cardId: 'c2', term: 'please', reps: 1, lastReviewedAt: BASE_TIME - DAY_MS, dueAt: BASE_TIME }),
+      ],
+      BASE_TIME + DAY_MS,
+      120,
+      100
+    );
+    expect(orbit).toHaveLength(2);
+    expect(orbit[0].x).not.toBe(orbit[1].x);
+    expect(orbit[1].fading).toBe(true);
+  });
+});

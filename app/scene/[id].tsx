@@ -1,0 +1,915 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
+import { ActionButton } from '../../src/components/ui/Primitives';
+import {
+  AudioWaveIcon,
+  CheckMarkIcon,
+  CloseIcon,
+  MicIcon,
+  SlowPaceIcon,
+  WhyInfoIcon,
+} from '../../src/components/ui/SayloIcons';
+import { findSceneById } from '../../src/data/scenes';
+import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
+import {
+  isLiveSpeechRecognitionSupported,
+  speakEnglish,
+  startSpeechCapture,
+  stopSpeaking,
+} from '../../src/services/speech';
+import { useSayloStore } from '../../src/store/useSayloStore';
+import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
+
+type ReplyMode = 'build' | 'type' | 'speak';
+
+interface CompletedTurnLog {
+  turnId: string;
+  speakerName: string;
+  speakerLine: string;
+  userLine: string;
+  wasExact: boolean;
+  typoNote: string | null;
+}
+
+export default function LiveSceneScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const sceneId = typeof params.id === 'string' ? params.id : '';
+
+  const profile = useSayloStore((s) => s.profile);
+  const srsCards = useSayloStore((s) => s.srsCards);
+  const recordChallengeAttempt = useSayloStore((s) => s.recordChallengeAttempt);
+  const completeLesson = useSayloStore((s) => s.completeLesson);
+
+  const palette = getPalette(profile.themeMode);
+  const type = getTypography(profile.fontScale);
+
+  const scene = useMemo(() => findSceneById(sceneId), [sceneId]);
+
+  const [turnIndex, setTurnIndex] = useState(0);
+  const [replyMode, setReplyMode] = useState<ReplyMode>('build');
+  const [selectedWordIndices, setSelectedWordIndices] = useState<number[]>([]);
+  const [typedReply, setTypedReply] = useState('');
+  const [spokenTranscript, setSpokenTranscript] = useState('');
+  const [shadowConfirmed, setShadowConfirmed] = useState(false);
+  const [listeningMic, setListeningMic] = useState(false);
+  const [micNote, setMicNote] = useState<string | null>(null);
+
+  const [usedHint, setUsedHint] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
+  const [softCorrection, setSoftCorrection] = useState<GradeResult | null>(null);
+  const [history, setHistory] = useState<CompletedTurnLog[]>([]);
+  const [cleanTurns, setCleanTurns] = useState(0);
+  const [sceneStamped, setSceneStamped] = useState(false);
+
+  const turnStartRef = useRef<number>(Date.now());
+  const stopMicRef = useRef<(() => void) | null>(null);
+  const supportsMic = isLiveSpeechRecognitionSupported();
+
+  useEffect(() => {
+    turnStartRef.current = Date.now();
+    return () => {
+      void stopSpeaking();
+      stopMicRef.current?.();
+    };
+  }, [turnIndex]);
+
+  if (!scene) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+        <View style={styles.missingCenter}>
+          <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800' }}>
+            Scene not found
+          </Text>
+          <ActionButton
+            label="Back to Stage"
+            onPress={() => router.replace('/(tabs)')}
+            palette={palette}
+            variant="accent"
+            style={{ marginTop: 16 }}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const currentTurn = scene.turns[turnIndex];
+  const totalTurns = scene.turns.length;
+
+  const currentDraftText = (() => {
+    if (replyMode === 'build') {
+      return selectedWordIndices
+        .map((idx) => currentTurn.wordTiles[idx] ?? '')
+        .join(' ')
+        .trim();
+    }
+    if (replyMode === 'type') return typedReply.trim();
+    if (spokenTranscript.trim().length > 0) return spokenTranscript.trim();
+    return shadowConfirmed ? currentTurn.expectedReply : '';
+  })();
+
+  const advanceConversation = async (
+    finalUserLine: string,
+    wasExact: boolean,
+    typoNote: string | null
+  ) => {
+    const nextHistory: CompletedTurnLog[] = [
+      ...history,
+      {
+        turnId: currentTurn.id,
+        speakerName: currentTurn.speakerName,
+        speakerLine: currentTurn.speakerLine,
+        userLine: finalUserLine,
+        wasExact,
+        typoNote,
+      },
+    ];
+    setHistory(nextHistory);
+
+    const nextClean = wasExact ? cleanTurns + 1 : cleanTurns;
+    setCleanTurns(nextClean);
+
+    if (turnIndex + 1 < totalTurns) {
+      setTurnIndex((i) => i + 1);
+      setSelectedWordIndices([]);
+      setTypedReply('');
+      setSpokenTranscript('');
+      setShadowConfirmed(false);
+      setUsedHint(false);
+      setShowWhy(false);
+      setSoftCorrection(null);
+      setMicNote(null);
+      return;
+    }
+
+    await completeLesson({
+      lessonId: `scene-${scene.id}`,
+      unitId: scene.id,
+      accuracy: totalTurns > 0 ? nextClean / totalTurns : 1,
+      xpReward: scene.xpReward,
+      minutes: scene.estimatedMinutes,
+    });
+    setSceneStamped(true);
+  };
+
+  const handleSendReply = async () => {
+    if (currentDraftText.length === 0) return;
+    const responseTimeMs = Date.now() - turnStartRef.current;
+
+    const result = gradeAnswer(
+      currentDraftText,
+      currentTurn.expectedReply,
+      currentTurn.acceptedVariants
+    );
+    const isCorrect = result.status !== 'WRONG';
+
+    await recordChallengeAttempt({
+      lessonId: `scene-${scene.id}`,
+      challengeId: currentTurn.id,
+      cardIds: currentTurn.cardIds,
+      grammarTipId: currentTurn.grammarTipId,
+      userAnswer: currentDraftText,
+      expectedAnswer: currentTurn.expectedReply,
+      telemetry: {
+        correct: isCorrect,
+        usedHint,
+        hadTypo: result.status === 'TYPO_ACCEPTED',
+        responseTimeMs,
+      },
+    });
+
+    if (isCorrect) {
+      await advanceConversation(
+        currentDraftText,
+        true,
+        result.status === 'TYPO_ACCEPTED' ? result.typoHint : null
+      );
+    } else {
+      setSoftCorrection(result);
+      setShowWhy(true);
+    }
+  };
+
+  const toggleMic = () => {
+    if (listeningMic) {
+      stopMicRef.current?.();
+      setListeningMic(false);
+      return;
+    }
+    setMicNote(null);
+    setListeningMic(true);
+    stopMicRef.current = startSpeechCapture({
+      onTranscript: (text) => {
+        setSpokenTranscript(text);
+        setListeningMic(false);
+      },
+      onError: (msg) => {
+        setMicNote(msg);
+        setListeningMic(false);
+      },
+      onEnd: () => setListeningMic(false),
+    });
+  };
+
+  // Flighty-inspired Stamped Real-World Pass upon finishing the 3-turn dialogue.
+  if (sceneStamped) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+        <ScrollView contentContainerStyle={styles.stampScroll}>
+          <View style={styles.stampTopRow}>
+            <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '600' }}>
+              {scene.locationLabel}
+            </Text>
+            <View style={[styles.hotPinkStamp, { borderColor: palette.accentPop }]}>
+              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>
+                STAMPED
+              </Text>
+            </View>
+          </View>
+
+          <Text
+            style={{
+              color: palette.ink,
+              fontSize: type.display,
+              fontWeight: '800',
+              letterSpacing: -0.6,
+              marginTop: 10,
+            }}
+          >
+            You handled {scene.shortTab}.
+          </Text>
+          <Text style={{ color: palette.inkMuted, fontSize: type.body, marginTop: 6 }}>
+            These lines are now saved offline in your Vault and orbiting Slo.
+          </Text>
+
+          <View style={{ marginVertical: 10 }}>
+            <SloCompanion
+              cards={srsCards}
+              palette={palette}
+              size="medium"
+              mood="happy"
+              showOrbit
+            />
+          </View>
+
+          <View style={[styles.receiptBox, { backgroundColor: palette.surfaceAlt }]}>
+            <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>
+              Lines you rehearsed
+            </Text>
+            {history.map((item, idx) => (
+              <View
+                key={item.turnId}
+                style={[
+                  styles.receiptRow,
+                  idx < history.length - 1
+                    ? { borderBottomWidth: 1, borderBottomColor: palette.borderSubtle }
+                    : null,
+                ]}
+              >
+                <CheckMarkIcon size={16} color={palette.primaryInk} />
+                <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600', flex: 1 }}>
+                  "{item.userLine}"
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={{ marginTop: 22, gap: 10 }}>
+            <ActionButton
+              label="Back to Stage"
+              onPress={() => router.replace('/(tabs)')}
+              palette={palette}
+              variant="accent"
+              fontSize={type.body}
+            />
+            <ActionButton
+              label="Open Vault"
+              onPress={() => router.replace('/(tabs)/vault')}
+              palette={palette}
+              variant="outline"
+              fontSize={type.body}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Serene Top Bar + 3-Segment Hairline Turn Indicator */}
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={() => {
+              void stopSpeaking();
+              router.replace('/(tabs)');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Leave scene"
+            style={({ pressed }) => [
+              styles.closeCircle,
+              { backgroundColor: palette.surfaceAlt, opacity: pressed ? 0.78 : 1 },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <CloseIcon size={18} color={palette.ink} />
+          </Pressable>
+
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>
+              {scene.partnerRole}
+            </Text>
+            <View style={styles.turnSegments}>
+              {scene.turns.map((t, i) => (
+                <View
+                  key={t.id}
+                  style={[
+                    styles.turnSeg,
+                    {
+                      backgroundColor:
+                        i < turnIndex
+                          ? palette.primaryBright
+                          : i === turnIndex
+                          ? palette.accentPop
+                          : palette.surfaceAlt,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
+
+          <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '700' }}>
+            {turnIndex + 1}/{totalTurns}
+          </Text>
+        </View>
+
+        {/* Live Dialogue Stream */}
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.chatScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Previous Completed Turns */}
+          {history.map((item) => (
+            <View key={item.turnId} style={styles.turnPair}>
+              <View style={[styles.partnerBubble, { backgroundColor: palette.surfaceAlt }]}>
+                <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700' }}>
+                  {item.speakerName}
+                </Text>
+                <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, marginTop: 2 }}>
+                  {item.speakerLine}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.userBubble,
+                  {
+                    backgroundColor: palette.canvas,
+                    borderColor: palette.borderSubtle,
+                  },
+                ]}
+              >
+                <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600' }}>
+                  {item.userLine}
+                </Text>
+                {item.typoNote ? (
+                  <Text style={{ color: palette.accent, fontSize: 11.5, marginTop: 3, fontWeight: '600' }}>
+                    {item.typoNote}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ))}
+
+          {/* Active Partner Turn */}
+          <View style={[styles.activePartnerCard, { backgroundColor: palette.surfaceAlt }]}>
+            <View style={styles.partnerTopRow}>
+              <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                {currentTurn.speakerName} says
+              </Text>
+              <View style={styles.partnerAudioBtns}>
+                <Pressable
+                  onPress={() => void speakEnglish(currentTurn.speakerLine)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hear partner line"
+                  style={[styles.tinyAudioBtn, { backgroundColor: palette.surface }]}
+                >
+                  <AudioWaveIcon size={15} color={palette.primaryInk} />
+                </Pressable>
+                <Pressable
+                  onPress={() => void speakEnglish(currentTurn.speakerLine, { slow: true })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hear partner line slowly"
+                  style={[styles.tinyAudioBtn, { backgroundColor: palette.surface }]}
+                >
+                  <SlowPaceIcon size={15} color={palette.inkMuted} />
+                </Pressable>
+              </View>
+            </View>
+
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: type.h2,
+                fontWeight: '700',
+                lineHeight: type.h2 * 1.35,
+                marginTop: 6,
+              }}
+            >
+              "{currentTurn.speakerLine}"
+            </Text>
+          </View>
+
+          {/* Calm Goal Cue for Your Turn */}
+          <View style={styles.cueBlock}>
+            <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700' }}>
+              Your reply: {currentTurn.goalInstruction}
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
+              {currentTurn.situationCue}
+            </Text>
+
+            {!usedHint ? (
+              <Pressable
+                onPress={() => setUsedHint(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.inlineHintLink,
+                  { opacity: pressed ? 0.65 : 1 },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                  Show hint
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={{ color: palette.primaryInk, fontSize: 13.5, fontWeight: '600', marginTop: 6 }}>
+                Hint: {currentTurn.hint}
+              </Text>
+            )}
+          </View>
+
+          {/* Gentle Inline Scaffolding on Mistake (Zero harsh red X modal) */}
+          {softCorrection ? (
+            <View style={[styles.gentleCoachCard, { backgroundColor: palette.accentSoft }]}>
+              <SloCompanion
+                cards={[]}
+                palette={palette}
+                size="compact"
+                mood="curious"
+                message={`Almost! Native phrasing: "${currentTurn.expectedReply}"`}
+              />
+
+              <View style={styles.coachActions}>
+                <ActionButton
+                  label={showWhy ? 'Hide Why' : 'Why?'}
+                  onPress={() => setShowWhy((v) => !v)}
+                  palette={palette}
+                  variant="outline"
+                  fontSize={13.5}
+                  icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
+                  style={{ flex: 1 }}
+                />
+                <ActionButton
+                  label="Use & continue"
+                  onPress={() =>
+                    void advanceConversation(
+                      currentTurn.expectedReply,
+                      false,
+                      null
+                    )
+                  }
+                  palette={palette}
+                  variant="primary"
+                  fontSize={13.5}
+                  style={{ flex: 1.4 }}
+                />
+              </View>
+
+              {showWhy ? (
+                <WhyGrammarCard
+                  tipId={currentTurn.grammarTipId}
+                  nativeLanguage={profile.nativeLanguage}
+                  palette={palette}
+                  bodyFontSize={type.body}
+                  smallFontSize={type.bodySmall}
+                />
+              ) : null}
+            </View>
+          ) : null}
+        </ScrollView>
+
+        {/* Thumb-Zone 3-Mode Composer (Build | Type | Speak) + Unexpected Hot Pink Send */}
+        <View
+          style={[
+            styles.composerDock,
+            {
+              backgroundColor: palette.surface,
+              borderTopColor: palette.borderSubtle,
+            },
+          ]}
+        >
+          <View style={[styles.modeStrip, { backgroundColor: palette.surfaceAlt }]}>
+            {(
+              [
+                { id: 'build', label: 'Build' },
+                { id: 'type', label: 'Type' },
+                { id: 'speak', label: 'Speak' },
+              ] as const
+            ).map((m) => {
+              const active = replyMode === m.id;
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => {
+                    setReplyMode(m.id);
+                    setSoftCorrection(null);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[
+                    styles.modeBtn,
+                    { backgroundColor: active ? palette.surface : 'transparent' },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? palette.ink : palette.inkMuted,
+                      fontSize: 13,
+                      fontWeight: active ? '700' : '600',
+                    }}
+                  >
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {replyMode === 'build' ? (
+            <View style={{ gap: 10 }}>
+              <View style={[styles.trayBox, { backgroundColor: palette.surfaceAlt }]}>
+                {selectedWordIndices.length === 0 ? (
+                  <Text style={{ color: palette.inkMuted, fontSize: 13.5 }}>
+                    Tap words below to compose your reply
+                  </Text>
+                ) : (
+                  <View style={styles.tileWrap}>
+                    {selectedWordIndices.map((idx) => (
+                      <Pressable
+                        key={`sel-${idx}`}
+                        onPress={() =>
+                          setSelectedWordIndices((prev) =>
+                            prev.filter((i) => i !== idx)
+                          )
+                        }
+                        style={[styles.wordChip, { backgroundColor: palette.primary }]}
+                      >
+                        <Text style={{ color: palette.primaryText, fontSize: 14, fontWeight: '700' }}>
+                          {currentTurn.wordTiles[idx]}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.tileWrap}>
+                {currentTurn.wordTiles.map((word, idx) => {
+                  const used = selectedWordIndices.includes(idx);
+                  return (
+                    <Pressable
+                      key={`opt-${idx}-${word}`}
+                      disabled={used}
+                      onPress={() => {
+                        setSoftCorrection(null);
+                        setSelectedWordIndices((prev) => [...prev, idx]);
+                      }}
+                      style={[
+                        styles.wordChip,
+                        {
+                          backgroundColor: used ? palette.surfaceAlt : palette.canvas,
+                          borderColor: palette.borderSubtle,
+                          borderWidth: 1,
+                          opacity: used ? 0.35 : 1,
+                        },
+                        Platform.OS === 'web' && !used
+                          ? ({ cursor: 'pointer' } as ViewStyle)
+                          : null,
+                      ]}
+                    >
+                      <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '600' }}>
+                        {word}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {replyMode === 'type' ? (
+            <View style={{ gap: 6 }}>
+              <TextInput
+                value={typedReply}
+                onChangeText={(txt) => {
+                  setSoftCorrection(null);
+                  setTypedReply(txt);
+                }}
+                onSubmitEditing={() => void handleSendReply()}
+                placeholder="Type your English reply (typos forgiven)..."
+                placeholderTextColor={palette.inkMuted}
+                accessibilityLabel="Type your English reply"
+                style={[
+                  styles.typeInput,
+                  {
+                    backgroundColor: palette.surfaceAlt,
+                    color: palette.ink,
+                    fontSize: type.body,
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
+
+          {replyMode === 'speak' ? (
+            <View style={{ gap: 8 }}>
+              <View style={[styles.speakPreview, { backgroundColor: palette.surfaceAlt }]}>
+                <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600' }}>
+                  Say aloud:
+                </Text>
+                <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700', marginTop: 2 }}>
+                  "{currentTurn.expectedReply}"
+                </Text>
+              </View>
+              <View style={styles.speakBtnRow}>
+                <ActionButton
+                  label="Hear model"
+                  onPress={() => void speakEnglish(currentTurn.expectedReply)}
+                  palette={palette}
+                  variant="secondary"
+                  fontSize={13.5}
+                  icon={<AudioWaveIcon size={16} color={palette.primarySoftText} />}
+                  style={{ flex: 1 }}
+                />
+                {supportsMic ? (
+                  <ActionButton
+                    label={listeningMic ? 'Listening...' : 'Mic'}
+                    onPress={toggleMic}
+                    palette={palette}
+                    variant={listeningMic ? 'danger' : 'outline'}
+                    fontSize={13.5}
+                    icon={
+                      <MicIcon
+                        size={16}
+                        color={listeningMic ? palette.dangerText : palette.ink}
+                      />
+                    }
+                    style={{ flex: 1 }}
+                  />
+                ) : (
+                  <ActionButton
+                    label={shadowConfirmed ? 'Ready' : 'I said it aloud'}
+                    onPress={() => setShadowConfirmed(true)}
+                    palette={palette}
+                    variant={shadowConfirmed ? 'primary' : 'outline'}
+                    fontSize={13.5}
+                    style={{ flex: 1.2 }}
+                  />
+                )}
+              </View>
+              {spokenTranscript ? (
+                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '600' }}>
+                  Heard: "{spokenTranscript}"
+                </Text>
+              ) : null}
+              {micNote ? (
+                <Text style={{ color: palette.inkMuted, fontSize: 12.5 }}>{micNote}</Text>
+              ) : null}
+              {supportsMic && !spokenTranscript ? (
+                <Pressable
+                  onPress={() => setShadowConfirmed(true)}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '600' }}>
+                    {shadowConfirmed
+                      ? 'Offline shadowing marked ready'
+                      : 'Or practice offline without mic'}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Unexpected Electric Hot Pink Send Trigger */}
+          <ActionButton
+            label="Send reply"
+            onPress={() => void handleSendReply()}
+            disabled={currentDraftText.length === 0}
+            palette={palette}
+            variant="accent"
+            fontSize={type.body}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  missingCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  closeCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  turnSegments: {
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 6,
+  },
+  turnSeg: {
+    flex: 1,
+    height: 3.5,
+    borderRadius: 2,
+  },
+  chatScroll: {
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  turnPair: {
+    gap: 8,
+  },
+  partnerBubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '86%',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  userBubble: {
+    alignSelf: 'flex-end',
+    maxWidth: '86%',
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  activePartnerCard: {
+    borderRadius: 22,
+    padding: 18,
+  },
+  partnerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  partnerAudioBtns: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  tinyAudioBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cueBlock: {
+    paddingHorizontal: 4,
+  },
+  inlineHintLink: {
+    marginTop: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
+  },
+  gentleCoachCard: {
+    borderRadius: 20,
+    padding: 14,
+    gap: 10,
+  },
+  coachActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  composerDock: {
+    borderTopWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 16,
+    gap: 12,
+  },
+  modeStrip: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  modeBtn: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trayBox: {
+    minHeight: 54,
+    borderRadius: 16,
+    padding: 10,
+    justifyContent: 'center',
+  },
+  tileWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  wordChip: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  typeInput: {
+    minHeight: 50,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  speakPreview: {
+    borderRadius: 14,
+    padding: 12,
+  },
+  speakBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stampScroll: {
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 36,
+  },
+  stampTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  hotPinkStamp: {
+    borderWidth: 1.8,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  receiptBox: {
+    borderRadius: 20,
+    padding: 16,
+  },
+  receiptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+  },
+});
