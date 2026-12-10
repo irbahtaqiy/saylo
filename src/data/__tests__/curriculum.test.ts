@@ -71,7 +71,7 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
     const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
 
     expect(MASTERY_STEPS.length).toBe(14);
-    expect(INITIAL_SRS_CARDS.length).toBe(40);
+    expect(INITIAL_SRS_CARDS.length).toBe(42);
     expect(Object.keys(GRAMMAR_TIPS).length).toBe(15);
     for (const st of MASTERY_STEPS) {
       expect(validTipIds.has(st.grammarTipId)).toBe(true);

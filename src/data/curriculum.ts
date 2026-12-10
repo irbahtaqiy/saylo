@@ -415,6 +415,24 @@ export const INITIAL_SRS_CARDS: Omit<
     phonetic: '/ˈɡoʊɪŋ tuː pɪk ʌp/',
     grammarTag: 'future_going_to',
   },
+  {
+    cardId: 'cafe-oat-milk',
+    unitId: 'cafe',
+    term: 'with oat milk',
+    meaning: 'Customize a coffee or tea order politely with dairy-free milk',
+    exampleSentence: 'Could I have a latte with oat milk, please?',
+    phonetic: '/wɪð oʊt mɪlk/',
+    grammarTag: 'polite_could',
+  },
+  {
+    cardId: 'hotel-wifi-password',
+    unitId: 'hotel',
+    term: 'the Wi-Fi password',
+    meaning: 'Ask for the specific internet password at a cafe or hotel',
+    exampleSentence: 'Excuse me, what is the Wi-Fi password here?',
+    phonetic: '/ðə ˈwaɪfaɪ ˈpæswɜːrd/',
+    grammarTag: 'articles_a_an_the',
+  },
 ];
 
 export const ISLAND_LANDMARKS: IslandLandmark[] = [
