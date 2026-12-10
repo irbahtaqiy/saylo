@@ -1,20 +1,21 @@
 # Saylo Design System (DESIGN.md)
 
-## Product Mechanism & Anti-Duolingo Architecture
-- **What Saylo Does:** Real-life English rehearsal studio. Instead of chapters, unit trees, hearts, and XP dashboards, learners enter **5 Live 3-Turn Conversations** (*Cafe*, *Street*, *Airport*, *Work*, *Cinema*) and rehearse speaking, typing, or building natural replies back-and-forth with a local partner, 100% free and offline.
-- **3-Surface Minimalist Topology:**
-  1. **Stage (`/`)**: One serene full-screen editorial Moment Card with a whisper-clean scene selector strip, live opening audio waveform, sculpted Hot Pink **Slo**, and ONE unmistakable Hot Pink primary trigger (`Step into scene`).
-  2. **Live Dialogue Stage (`/scene/[id]`)**: Turn-by-turn conversational canvas with 1-tap mode switch (`Speak` / `Type` / `Build`), inline typo-tolerant Damerau-Levenshtein feedback, L1-aware **"Why?"** micro-notes, and a minimalist **Scene Pass Stamp** on completion.
-  3. **Vault (`/vault`) + You (`/profile`)**: Unified offline TF-IDF + Norvig auto-correcting phrasebook with inline FSRS recall strip, plus a clean Swiss-ruled Stamped Scenes passport & reading comfort panel.
+## Product Mechanism & Step-by-Step Mastery Architecture
+- **What Saylo Does:** 100% free, zero-subscription, offline-first English mastery app built for all generations and countries.
+- **Primary Menu — Mastery Path (`/(tabs)`):** Structured step-by-step roadmap tailored to Beginner (`A1`), Builder (`A2`), and Fluent (`B1`) tracks. Every milestone teaches the core concept first in a Concept Micro-Guide (with tappable pronunciation takeaways and L1-aware grammar notes), then runs smart interactive drills (`Build`, `Listen`, `Type`, `Speak`) that actually read natural replies, forgive typos, show word-by-word diff pills, and award unlockable Achievements.
+- **Secondary Practice — Live Scenes (`/(tabs)/scenes`, `/scene/[id]`):** 5 Real-World 3-Turn Conversations (*Cafe*, *Street*, *Airport*, *Work*, *Cinema*) with natural partner reactions and Stamped Scene Passes.
+- **Vault (`/(tabs)/vault`) & You (`/(tabs)/profile`):** Unified offline TF-IDF + Peter Norvig auto-correcting phrasebook with inline FSRS spaced-recall drills, Achievements shelf, Stamped Scenes passport, theme/reading-size/sound toggles, and About You personalization.
 
-## 65-25-10 Unexpected Signature Palette (WCAG AA/AAA Verified)
-- **65% Stark Pure White (`#FFFFFF`)**: Gallery-clean canvas, zero grey-card clutter, radical whitespace.
-- **25% Airy Sky Blue (`#D8F0FF` sky atmosphere, `#E8F5FF` quiet surfaces, `#5CC8FF` sky waves & secondary controls, `#026AA2` calm links)**: Calm, open-air structure.
-- **10% Unexpected Electric Hot Pink (`#D81470` accessible action fill with `#FFFFFF` at 5.05:1+, `#FF2A8F` visual sparks)**: Reserved strictly as Saylo's unmistakable surprise signature:
-  - The crisp period in `Saylo.`
-  - The 2px underline beneath the active scene tab
-  - The sculpted Hot Pink **Slo** mascot floating in the pale Sky Blue wash
-  - The single primary action CTA per screen (`Step into scene` / `Send reply`)
+## Mascot — 3D Slo the Sky-Axolotl (`assets/mascot/slo.png`)
+- **Character Design:** Bespoke 3D designer-vinyl sky-axolotl with a pearlescent blush-white clay body, glossy `#D63694` hot-pink feathery axolotl gill frills & tail trim, `#38BDF8` sky-blue sailor scarf, crisp white origami paper-boat hat, starlight eyes, and friendly waving paw.
+- **Interactive Presence:** Floats with subtle levitation inside a luminous `#D63694` + `#38BDF8` radial halo surrounded by mastered FSRS words. Tapping Slo bounces with a marimba pop and speaks a live English micro-tip aloud.
 
-## Typography
-- **Web Display & UI Face:** `Plus Jakarta Sans` (loaded cleanly with instant `System` offline fallback), tight `-0.03em` tracking on headings, zero tracked ALL-CAPS eyebrow labels.
+## Pure White + Blurred Sky Blue & `#D63694` Hot Pink Aura Palette (WCAG AA/AAA Verified)
+- **Canvas & Surfaces:** Pure crisp white (`#FFFFFF`) canvas with airy sky-tinted secondary surfaces (`#F0F8FF`) and frosted glass cards (`rgba(255, 255, 255, 0.82)`).
+- **Atmosphere:** Ethereal blurred Sky Blue (`#38BDF8` / `#0EA5E9`) and signature `#D63694` Hot Pink ambient radial blooms behind Slo and frosted goal cards.
+- **Signature Restraint:** Hot Pink (`#D63694`) lives organically in the ambient aura, 3D Slo's gill frills, the wordmark period (`Saylo.`), active tab underlines, and milestone sparks — NEVER dominating action buttons.
+- **Harmonious Primary CTAs:** Luminous Azure-Sky gradient (`#0277BD` -> `#0369A1` with `#FFFFFF` ink in Light Mode, `>= 4.80:1` WCAG AA verified; `#38BDF8` -> `#5CC8FF` with `#051928` ink in Dark Mode).
+
+## Typography & Tactile Motion
+- **Display & UI Face:** `Plus Jakarta Sans` (loaded cleanly with instant system fallback), tight heading tracking, scalable across `Standard`, `Large`, and `Extra` for all generations.
+- **Tactile Feedback:** Zero-dependency Web Audio marimba chimes (`tap pop`, `success chime`, `gentle retry`, `achievement fanfare`) with 1-tap mute toggle, word-by-word visual grading pills, and `SparkBurst` milestone celebrations respecting `prefers-reduced-motion`.

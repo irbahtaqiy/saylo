@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
 interface IconProps {
   size?: number;
@@ -188,6 +188,55 @@ export function ThemeToggleIcon({
         stroke={color}
         strokeWidth={1.9}
         strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+export function SoundToggleIcon({
+  size = 18,
+  color,
+  muted,
+}: IconProps & { muted: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M11 5L6 9H3V15H6L11 19V5Z"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinejoin="round"
+      />
+      {muted ? (
+        <G>
+          <Line x1="15.5" y1="9.5" x2="20.5" y2="14.5" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+          <Line x1="20.5" y1="9.5" x2="15.5" y2="14.5" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+        </G>
+      ) : (
+        <G>
+          <Path
+            d="M15.2 8.8C16.6 10.2 16.6 13.8 15.2 15.2"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M18.3 6.2C20.8 8.7 20.8 15.3 18.3 17.8"
+            stroke={color}
+            strokeWidth={1.9}
+            strokeLinecap="round"
+          />
+        </G>
+      )}
+    </Svg>
+  );
+}
+
+export function SparkStarIcon({ size = 16, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3L14.3 9.7L21 12L14.3 14.3L12 21L9.7 14.3L3 12L9.7 9.7L12 3Z"
+        fill={color}
       />
     </Svg>
   );

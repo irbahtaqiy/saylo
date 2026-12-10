@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
+import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
   AudioWaveIcon,
@@ -23,8 +24,15 @@ import {
   SlowPaceIcon,
   WhyInfoIcon,
 } from '../../src/components/ui/SayloIcons';
+import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { findSceneById } from '../../src/data/scenes';
-import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
+import { gradeAnswer, type DiffToken, type GradeResult } from '../../src/engine/grader';
+import {
+  playAchievementFanfare,
+  playGentleRetry,
+  playSuccessChime,
+  playTapPop,
+} from '../../src/services/sound';
 import {
   isLiveSpeechRecognitionSupported,
   speakEnglish,
@@ -44,6 +52,7 @@ interface CompletedTurnLog {
   wasExact: boolean;
   feedbackNote: string | null;
   partnerReaction: string | null;
+  diffTokens?: DiffToken[];
 }
 
 export default function LiveSceneScreen() {
@@ -127,7 +136,8 @@ export default function LiveSceneScreen() {
     finalUserLine: string,
     wasExact: boolean,
     feedbackNote: string | null,
-    partnerReaction: string | null
+    partnerReaction: string | null,
+    diffTokens?: DiffToken[]
   ) => {
     const nextHistory: CompletedTurnLog[] = [
       ...history,
@@ -139,6 +149,7 @@ export default function LiveSceneScreen() {
         wasExact,
         feedbackNote,
         partnerReaction,
+        diffTokens,
       },
     ];
     setHistory(nextHistory);
@@ -166,6 +177,7 @@ export default function LiveSceneScreen() {
       xpReward: scene.xpReward,
       minutes: scene.estimatedMinutes,
     });
+    playAchievementFanfare();
     setSceneStamped(true);
   };
 
@@ -196,14 +208,20 @@ export default function LiveSceneScreen() {
     });
 
     if (isCorrect) {
+      playSuccessChime();
+      if (result.partnerReaction) {
+        void speakEnglish(result.partnerReaction);
+      }
       const noteParts = [result.typoHint, result.extraPoliteBonus].filter(Boolean);
       await advanceConversation(
         currentDraftText,
         true,
         noteParts.length > 0 ? noteParts.join(' ') : null,
-        result.partnerReaction
+        result.partnerReaction,
+        result.status === 'TYPO_ACCEPTED' ? result.diffTokens : undefined
       );
     } else {
+      playGentleRetry();
       setSoftCorrection(result);
       setShowWhy(true);
     }
@@ -261,7 +279,8 @@ export default function LiveSceneScreen() {
             These lines are now saved offline in your Vault and orbiting Slo.
           </Text>
 
-          <View style={{ marginVertical: 10 }}>
+          <View style={{ marginVertical: 10, position: 'relative' }}>
+            <SparkBurst active />
             <SloCompanion
               cards={srsCards}
               palette={palette}
@@ -403,6 +422,9 @@ export default function LiveSceneScreen() {
                     {item.feedbackNote}
                   </Text>
                 ) : null}
+                {item.diffTokens && item.diffTokens.length > 0 ? (
+                  <WordDiffStrip tokens={item.diffTokens} palette={palette} fontSize={12} />
+                ) : null}
               </View>
 
               {item.partnerReaction ? (
@@ -498,6 +520,10 @@ export default function LiveSceneScreen() {
                 message={softCorrection.specificFeedback}
               />
 
+              {softCorrection.diffTokens.length > 0 ? (
+                <WordDiffStrip tokens={softCorrection.diffTokens} palette={palette} />
+              ) : null}
+
               <View style={styles.coachActions}>
                 <ActionButton
                   label={showWhy ? 'Hide Why' : 'Why?'}
@@ -561,6 +587,7 @@ export default function LiveSceneScreen() {
                 <Pressable
                   key={m.id}
                   onPress={() => {
+                    playTapPop();
                     setReplyMode(m.id);
                     setSoftCorrection(null);
                   }}
@@ -622,6 +649,7 @@ export default function LiveSceneScreen() {
                       key={`opt-${idx}-${word}`}
                       disabled={used}
                       onPress={() => {
+                        playTapPop();
                         setSoftCorrection(null);
                         setSelectedWordIndices((prev) => [...prev, idx]);
                       }}

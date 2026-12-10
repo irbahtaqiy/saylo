@@ -16,6 +16,7 @@ import { AudioWaveIcon, SlowPaceIcon, WhyInfoIcon } from '../../src/components/u
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { getCardRetrievability, isCardDue } from '../../src/engine/fsrs';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
+import { playGentleRetry, playSuccessChime, playTapPop } from '../../src/services/sound';
 import { speakEnglish } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -98,6 +99,13 @@ export default function VaultScreen() {
 
   const handleGrade = async (grade: FsrsGrade) => {
     if (!activeRecallCard) return;
+    if (grade >= 3) {
+      playSuccessChime();
+    } else if (grade === 1) {
+      playGentleRetry();
+    } else {
+      playTapPop();
+    }
     await reviewSrsCard(activeRecallCard.cardId, grade);
     setRevealed(false);
     setShowWhy(false);

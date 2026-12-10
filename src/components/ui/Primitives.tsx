@@ -8,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { playTapPop } from '../../services/sound';
 import { RADII, type SayloPalette } from '../../theme/tokens';
 
 interface ActionButtonProps {
@@ -57,19 +58,36 @@ export function ActionButton({
 
   const borderColor = variant === 'outline' ? palette.borderSubtle : bg;
 
-  const shadowStyle =
-    !disabled && Platform.OS === 'web' && (variant === 'primary' || variant === 'sky')
-      ? ({
-          boxShadow:
-            palette.mode === 'dark'
-              ? '0 10px 24px rgba(56, 189, 248, 0.20)'
-              : '0 10px 24px rgba(10, 25, 41, 0.14)',
-        } as unknown as ViewStyle)
+  const webFinishStyle =
+    !disabled && Platform.OS === 'web'
+      ? variant === 'primary'
+        ? ({
+            backgroundImage:
+              palette.mode === 'dark'
+                ? `linear-gradient(135deg, ${palette.primary} 0%, ${palette.primaryDeep} 100%)`
+                : `linear-gradient(135deg, ${palette.primary} 0%, ${palette.primaryDeep} 100%)`,
+            boxShadow:
+              palette.mode === 'dark'
+                ? '0 10px 26px rgba(56, 189, 248, 0.28)'
+                : '0 10px 26px rgba(2, 119, 189, 0.26)',
+            transition: 'transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease',
+          } as unknown as ViewStyle)
+        : variant === 'sky'
+        ? ({
+            boxShadow: '0 8px 20px rgba(56, 189, 248, 0.24)',
+            transition: 'transform 140ms ease, opacity 140ms ease',
+          } as unknown as ViewStyle)
+        : ({
+            transition: 'transform 140ms ease, opacity 140ms ease',
+          } as unknown as ViewStyle)
       : null;
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playTapPop();
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -80,10 +98,10 @@ export function ActionButton({
           backgroundColor: bg,
           borderColor,
           borderWidth: variant === 'outline' ? 1.25 : 0,
-          opacity: disabled ? 0.44 : pressed ? 0.88 : 1,
-          transform: [{ scale: pressed && !disabled ? 0.985 : 1 }],
+          opacity: disabled ? 0.44 : pressed ? 0.9 : 1,
+          transform: [{ scale: pressed && !disabled ? 0.975 : 1 }],
         },
-        shadowStyle,
+        webFinishStyle,
         Platform.OS === 'web'
           ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as ViewStyle)
           : null,
@@ -119,7 +137,10 @@ export function SelectChip({
 }: SelectChipProps) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playTapPop();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={({ pressed }) => [
@@ -129,8 +150,17 @@ export function SelectChip({
           borderColor: selected ? palette.primaryBright : palette.borderSubtle,
           borderWidth: selected ? 2 : 1,
           opacity: pressed ? 0.88 : 1,
+          transform: [{ scale: pressed ? 0.988 : 1 }],
         },
-        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+        Platform.OS === 'web'
+          ? ({
+              cursor: 'pointer',
+              transition: 'transform 120ms ease, border-color 140ms ease, background-color 140ms ease',
+              boxShadow: selected
+                ? '0 6px 18px rgba(56, 189, 248, 0.16)'
+                : '0 2px 8px rgba(11, 31, 51, 0.03)',
+            } as unknown as ViewStyle)
+          : null,
         style,
       ]}
     >

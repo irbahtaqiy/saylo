@@ -13,17 +13,49 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
+import {
+  AudioWaveIcon,
+  CheckMarkIcon,
+  SlowPaceIcon,
+  SoundToggleIcon,
+  SparkStarIcon,
+  ThemeToggleIcon,
+} from '../../src/components/ui/SayloIcons';
 import {
   getStepsForLevel,
   LEVEL_TRACK_GOALS,
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
+import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
+import { speakEnglish } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel } from '../../src/types/saylo';
 
 const TRACK_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1'];
+
+const SLO_QUICK_TIPS: { quote: string; spoken: string; note: string }[] = [
+  {
+    quote: 'Could I have an iced coffee, please?',
+    spoken: 'Could I have an iced coffee, please?',
+    note: 'Polite request with "an" before vowel sound.',
+  },
+  {
+    quote: 'The coffee is hot today.',
+    spoken: 'The coffee is hot today.',
+    note: 'Always link subject and adjective with am, is, or are.',
+  },
+  {
+    quote: 'I went to the cafe yesterday.',
+    spoken: 'I went to the cafe yesterday.',
+    note: 'Use irregular past "went" instead of "goed".',
+  },
+  {
+    quote: 'She works near the station.',
+    spoken: 'She works near the station.',
+    note: 'Remember -s on verbs after he, she, or it.',
+  },
+];
 
 export default function MasteryPathHomeScreen() {
   const router = useRouter();
@@ -36,6 +68,9 @@ export default function MasteryPathHomeScreen() {
   const type = getTypography(profile.fontScale);
 
   const [activeTrack, setActiveTrack] = useState<CefrLevel>(profile.cefrLevel);
+  const [soundMuted, setSoundMutedState] = useState(isSoundMuted());
+  const [tipIndex, setTipIndex] = useState<number | null>(null);
+  const [speakingWarmup, setSpeakingWarmup] = useState(false);
 
   const trackMeta = LEVEL_TRACK_GOALS[activeTrack];
   const steps = useMemo(() => getStepsForLevel(activeTrack), [activeTrack]);
@@ -58,17 +93,43 @@ export default function MasteryPathHomeScreen() {
   const progressPct =
     steps.length > 0 ? Math.round((completedInTrack / steps.length) * 100) : 0;
 
+  const warmupItem = nextStep.practiceItems[0];
+  const activeSloTip = tipIndex !== null ? SLO_QUICK_TIPS[tipIndex] : null;
+
+  const handleToggleSound = () => {
+    const nextMuted = !soundMuted;
+    setSoundMuted(nextMuted);
+    setSoundMutedState(nextMuted);
+    if (!nextMuted) playTapPop();
+  };
+
+  const handleTapSlo = () => {
+    const nextIdx = tipIndex === null ? 0 : (tipIndex + 1) % SLO_QUICK_TIPS.length;
+    setTipIndex(nextIdx);
+    void speakEnglish(SLO_QUICK_TIPS[nextIdx].spoken);
+  };
+
+  const handlePlayWarmup = (slow: boolean) => {
+    if (!warmupItem) return;
+    playTapPop();
+    setSpeakingWarmup(true);
+    void speakEnglish(warmupItem.spokenText, {
+      slow,
+      onDone: () => setSpeakingWarmup(false),
+    });
+  };
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Ethereal Pure White + Blurred #D63694 Hot Pink & Sky Blue Atmosphere */}
+        {/* Pure White Canvas bathed in Sky Blue & #D63694 Hot Pink blurred ambient aura */}
         <View style={styles.heroWrap}>
-          <AmbientAuraBackground palette={palette} height={410} />
+          <AmbientAuraBackground palette={palette} height={450} />
 
-          {/* Minimal Top Bar */}
+          {/* Clean Top Bar: Wordmark + Achievement Pill + Sound & Theme Controls */}
           <View style={styles.topRow}>
             <Text
               style={{
@@ -82,27 +143,53 @@ export default function MasteryPathHomeScreen() {
             </Text>
 
             <View style={styles.topRight}>
-              <View
-                style={[
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  router.push('/(tabs)/profile');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${totalAchievements} of ${MASTERY_STEPS.length} milestones achieved`}
+                style={({ pressed }) => [
                   styles.milestonePill,
                   {
                     backgroundColor: palette.surfaceGlass,
                     borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.8 : 1,
                   },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <View style={[styles.pinkSparkDot, { backgroundColor: palette.accentPop }]} />
+                <SparkStarIcon size={13} color={palette.accentPop} />
                 <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
-                  {totalAchievements}/{MASTERY_STEPS.length} achieved
+                  {totalAchievements}/{MASTERY_STEPS.length}
                 </Text>
-              </View>
+              </Pressable>
 
               <Pressable
-                onPress={() =>
+                onPress={handleToggleSound}
+                accessibilityRole="button"
+                accessibilityLabel={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+                style={({ pressed }) => [
+                  styles.iconCircle,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <SoundToggleIcon size={17} color={palette.ink} muted={soundMuted} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  playTapPop();
                   void updateProfile({
                     themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                  })
-                }
+                  });
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
                 style={({ pressed }) => [
@@ -124,19 +211,77 @@ export default function MasteryPathHomeScreen() {
             </View>
           </View>
 
-          {/* BIG Prominent Floating Hot Pink Slo Centerpiece */}
+          {/* Interactive 3D Slo the Sky-Axolotl Centerpiece */}
           <View style={styles.sloSpotlight}>
             <SloCompanion
               cards={srsCards}
               palette={palette}
               size="hero"
-              mood={completedInTrack > 0 ? 'happy' : 'encourage'}
+              mood={tipIndex !== null ? 'curious' : completedInTrack > 0 ? 'happy' : 'encourage'}
               showOrbit
-              onPress={() => router.push(`/step/${nextStep.id}`)}
+              onPress={handleTapSlo}
             />
+
+            {activeSloTip ? (
+              <View
+                style={[
+                  styles.sloSpeechCard,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                  },
+                  Platform.OS === 'web'
+                    ? ({
+                        backdropFilter: 'blur(14px)',
+                        WebkitBackdropFilter: 'blur(14px)',
+                        boxShadow: '0 8px 24px rgba(2, 119, 189, 0.10)',
+                      } as unknown as ViewStyle)
+                    : null,
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '700' }}>
+                    "{activeSloTip.quote}"
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 2 }}>
+                    {activeSloTip.note}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    void speakEnglish(activeSloTip.spoken);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Hear Slo phrase again"
+                  style={[styles.tinyHearBtn, { backgroundColor: palette.primarySoft }]}
+                >
+                  <AudioWaveIcon size={15} color={palette.primaryInk} />
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPress={handleTapSlo}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.tapSloHint,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <AudioWaveIcon size={13} color={palette.primaryInk} />
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
+                  Tap Slo for a quick spoken tip
+                </Text>
+              </Pressable>
+            )}
           </View>
 
-          {/* Frosted Glass Goal Card letting the #D63694 Pink + Sky Blue Aura breathe behind it */}
+          {/* Frosted Glass Goal Card letting the Sky Blue + #D63694 Aura breathe behind it */}
           <View style={styles.padded}>
             <View
               style={[
@@ -147,24 +292,27 @@ export default function MasteryPathHomeScreen() {
                 },
                 Platform.OS === 'web'
                   ? ({
-                      backdropFilter: 'blur(16px)',
-                      WebkitBackdropFilter: 'blur(16px)',
+                      backdropFilter: 'blur(18px)',
+                      WebkitBackdropFilter: 'blur(18px)',
                       boxShadow:
                         palette.mode === 'dark'
-                          ? '0 16px 38px rgba(0,0,0,0.34)'
-                          : '0 16px 38px rgba(10, 25, 41, 0.08)',
+                          ? '0 18px 40px rgba(0, 0, 0, 0.36)'
+                          : '0 18px 40px rgba(2, 119, 189, 0.10)',
                     } as unknown as ViewStyle)
                   : styles.nativeShadow,
               ]}
             >
-              {/* Level Track Selector (Beginner A1 / Elementary A2 / Intermediate B1) */}
+              {/* Level Track Selector */}
               <View style={[styles.levelTrackRow, { backgroundColor: palette.surfaceAlt }]}>
                 {TRACK_LEVELS.map((lvl) => {
                   const selected = activeTrack === lvl;
                   return (
                     <Pressable
                       key={lvl}
-                      onPress={() => setActiveTrack(lvl)}
+                      onPress={() => {
+                        playTapPop();
+                        setActiveTrack(lvl);
+                      }}
                       accessibilityRole="tab"
                       accessibilityState={{ selected }}
                       style={[
@@ -172,12 +320,15 @@ export default function MasteryPathHomeScreen() {
                         {
                           backgroundColor: selected ? palette.surface : 'transparent',
                         },
+                        selected && Platform.OS === 'web'
+                          ? ({ boxShadow: '0 2px 8px rgba(2, 119, 189, 0.10)' } as unknown as ViewStyle)
+                          : null,
                         Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                       ]}
                     >
                       <Text
                         style={{
-                          color: selected ? palette.ink : palette.inkMuted,
+                          color: selected ? palette.primaryInk : palette.inkMuted,
                           fontSize: 12.5,
                           fontWeight: selected ? '800' : '600',
                         }}
@@ -226,13 +377,13 @@ export default function MasteryPathHomeScreen() {
                     styles.progressFill,
                     {
                       backgroundColor: palette.primaryBright,
-                      width: `${Math.max(6, progressPct)}%`,
+                      width: `${Math.max(8, progressPct)}%`,
                     },
                   ]}
                 />
               </View>
 
-              {/* Crisp Midnight-Ink / Sky CTA (Not Hot Pink — Pink lives in Slo & the Aura!) */}
+              {/* Harmonious Luminous Azure-Sky CTA */}
               <ActionButton
                 label={
                   completedInTrack === steps.length
@@ -249,6 +400,86 @@ export default function MasteryPathHomeScreen() {
           </View>
         </View>
 
+        {/* Instant 1-Tap Listen & Shadow Warm-Up Card */}
+        {warmupItem ? (
+          <View style={styles.warmupWrap}>
+            <View
+              style={[
+                styles.warmupCard,
+                {
+                  backgroundColor: palette.surfaceAlt,
+                  borderColor: palette.borderSubtle,
+                },
+              ]}
+            >
+              <View style={styles.warmupTop}>
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                  Quick listen warm-up
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '600' }}>
+                  Step {nextStep.stepNumber}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  color: palette.ink,
+                  fontSize: type.body + 0.5,
+                  fontWeight: '700',
+                  marginTop: 5,
+                }}
+              >
+                "{warmupItem.spokenText}"
+              </Text>
+              <View style={styles.warmupBtns}>
+                <Pressable
+                  onPress={() => handlePlayWarmup(false)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.warmupPill,
+                    { backgroundColor: palette.surface, opacity: pressed ? 0.78 : 1 },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <AudioWaveIcon size={15} color={palette.primaryInk} />
+                  <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                    {speakingWarmup ? 'Playing...' : 'Hear'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => handlePlayWarmup(true)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.warmupPill,
+                    { backgroundColor: palette.surface, opacity: pressed ? 0.78 : 1 },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <SlowPaceIcon size={15} color={palette.inkMuted} />
+                  <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700' }}>
+                    0.7x slow
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    router.push(`/step/${nextStep.id}`);
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.warmupPill,
+                    { backgroundColor: palette.primarySoft, opacity: pressed ? 0.78 : 1 },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text style={{ color: palette.primarySoftText, fontSize: 13, fontWeight: '700' }}>
+                    Practice now
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
         {/* Step-by-Step Vertical Learning Roadmap */}
         <View style={styles.roadmapSection}>
           <View style={styles.roadmapHeader}>
@@ -256,7 +487,10 @@ export default function MasteryPathHomeScreen() {
               Step-by-step path
             </Text>
             <Pressable
-              onPress={() => router.push('/(tabs)/scenes')}
+              onPress={() => {
+                playTapPop();
+                router.push('/(tabs)/scenes');
+              }}
               accessibilityRole="button"
               style={({ pressed }) => [
                 { opacity: pressed ? 0.65 : 1, paddingVertical: 4 },
@@ -274,10 +508,10 @@ export default function MasteryPathHomeScreen() {
               const done = lessonProgress[step.id]?.status === 'completed';
               const isCurrent = step.id === nextStep.id && !done;
               const isLast = index === steps.length - 1;
+              const previewRule = step.keyTakeaways[0];
 
               return (
                 <View key={step.id} style={styles.timelineRow}>
-                  {/* Vertical connecting spine + milestone node */}
                   <View style={styles.railCol}>
                     <View
                       style={[
@@ -298,7 +532,7 @@ export default function MasteryPathHomeScreen() {
                       ]}
                     >
                       {done ? (
-                        <CheckMarkIcon size={15} color="#082032" />
+                        <CheckMarkIcon size={15} color="#051928" />
                       ) : (
                         <Text
                           style={{
@@ -325,9 +559,11 @@ export default function MasteryPathHomeScreen() {
                     ) : null}
                   </View>
 
-                  {/* Step Card */}
                   <Pressable
-                    onPress={() => router.push(`/step/${step.id}`)}
+                    onPress={() => {
+                      playTapPop();
+                      router.push(`/step/${step.id}`);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`Step ${step.stepNumber}: ${step.title}`}
                     style={({ pressed }) => [
@@ -338,14 +574,16 @@ export default function MasteryPathHomeScreen() {
                           ? palette.primaryBright
                           : palette.borderSubtle,
                         borderWidth: isCurrent ? 1.75 : 1,
-                        opacity: pressed ? 0.86 : 1,
+                        opacity: pressed ? 0.88 : 1,
+                        transform: [{ scale: pressed ? 0.99 : 1 }],
                       },
                       Platform.OS === 'web'
                         ? ({
                             cursor: 'pointer',
+                            transition: 'transform 130ms ease, box-shadow 140ms ease',
                             boxShadow: isCurrent
-                              ? '0 10px 26px rgba(56, 189, 248, 0.14)'
-                              : '0 4px 14px rgba(10, 25, 41, 0.04)',
+                              ? '0 10px 26px rgba(56, 189, 248, 0.16)'
+                              : '0 4px 14px rgba(2, 119, 189, 0.05)',
                           } as unknown as ViewStyle)
                         : null,
                     ]}
@@ -391,6 +629,21 @@ export default function MasteryPathHomeScreen() {
                     >
                       {step.subtitle}
                     </Text>
+
+                    {previewRule ? (
+                      <View style={[styles.ruleChip, { backgroundColor: palette.surfaceAlt }]}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: palette.primaryInk,
+                            fontSize: 12,
+                            fontWeight: '600',
+                          }}
+                        >
+                          {previewRule}
+                        </Text>
+                      </View>
+                    ) : null}
                   </Pressable>
                 </View>
               );
@@ -433,11 +686,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  pinkSparkDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
   iconCircle: {
     width: 40,
     height: 40,
@@ -447,8 +695,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sloSpotlight: {
-    marginTop: 2,
-    marginBottom: -10,
+    marginTop: 4,
+    marginBottom: 12,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  tapSloHint: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  sloSpeechCard: {
+    marginTop: 6,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  tinyHearBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   padded: {
     paddingHorizontal: 20,
@@ -485,6 +763,34 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  warmupWrap: {
+    paddingHorizontal: 20,
+    marginTop: 14,
+  },
+  warmupCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 15,
+  },
+  warmupTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  warmupBtns: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 11,
+  },
+  warmupPill: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   roadmapSection: {
     paddingHorizontal: 20,
@@ -531,10 +837,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  ruleChip: {
+    marginTop: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
   nativeShadow: {
-    shadowColor: '#0A2A4A',
+    shadowColor: '#0277BD',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 4,
   },

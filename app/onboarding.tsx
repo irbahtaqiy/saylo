@@ -129,7 +129,7 @@ export default function OnboardingScreen() {
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.welcomeWrap}>
           {/* Pure White canvas illuminated by ethereal #D63694 Hot Pink + Sky Blue blur blooms */}
-          <AmbientAuraBackground palette={palette} height={420} />
+          <AmbientAuraBackground palette={palette} height={460} />
 
           <View style={styles.welcomeTop}>
             <Text style={{ color: palette.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.6 }}>
@@ -167,6 +167,7 @@ export default function OnboardingScreen() {
               size="hero"
               mood="happy"
               showOrbit
+              onPress={() => setStep(1)}
             />
 
             <Text

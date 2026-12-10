@@ -7,6 +7,7 @@ import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
 import { CheckMarkIcon } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
+import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { AgeGroup, FontScale, NativeLanguage } from '../../src/types/saylo';
@@ -47,6 +48,7 @@ export default function ProfileScreen() {
   const [nameDraft, setNameDraft] = useState(profile.displayName);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [soundMuted, setSoundMutedState] = useState(isSoundMuted());
 
   const practicedWords = srsCards.filter((c) => c.reps > 0).length;
 
@@ -256,6 +258,35 @@ export default function ProfileScreen() {
                 style={{ flex: 1 }}
               />
             ))}
+          </View>
+
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
+            Tactile sound effects
+          </Text>
+          <View style={styles.chipGrid}>
+            <SelectChip
+              label="Sound on"
+              selected={!soundMuted}
+              onPress={() => {
+                setSoundMuted(false);
+                setSoundMutedState(false);
+                playTapPop();
+              }}
+              palette={palette}
+              fontSize={14}
+              style={{ flex: 1 }}
+            />
+            <SelectChip
+              label="Muted"
+              selected={soundMuted}
+              onPress={() => {
+                setSoundMuted(true);
+                setSoundMutedState(true);
+              }}
+              palette={palette}
+              fontSize={14}
+              style={{ flex: 1 }}
+            />
           </View>
         </View>
 

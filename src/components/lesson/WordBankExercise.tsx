@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { playTapPop } from '../../services/sound';
 import { RADII, type SayloPalette } from '../../theme/tokens';
 
 interface WordBankExerciseProps {
@@ -43,7 +44,10 @@ export function WordBankExercise({
               <Pressable
                 key={`sel-${idx}`}
                 disabled={disabled}
-                onPress={() => onToggleIndex(idx)}
+                onPress={() => {
+                  playTapPop();
+                  onToggleIndex(idx);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove word ${wordBank[idx]}`}
                 style={({ pressed }) => [
@@ -80,7 +84,10 @@ export function WordBankExercise({
             <Pressable
               key={`bank-${index}-${word}`}
               disabled={disabled || isUsed}
-              onPress={() => onToggleIndex(index)}
+              onPress={() => {
+                playTapPop();
+                onToggleIndex(index);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Add word ${word}`}
               accessibilityState={{ disabled: disabled || isUsed }}

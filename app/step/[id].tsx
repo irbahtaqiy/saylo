@@ -17,12 +17,20 @@ import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise
 import { TypingExercise } from '../../src/components/lesson/TypingExercise';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordBankExercise } from '../../src/components/lesson/WordBankExercise';
+import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import { AudioWaveIcon, CheckMarkIcon, CloseIcon, WhyInfoIcon } from '../../src/components/ui/SayloIcons';
+import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { findMasteryStepById, getStepsForLevel } from '../../src/data/masteryPath';
 import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
+import {
+  playAchievementFanfare,
+  playGentleRetry,
+  playSuccessChime,
+  playTapPop,
+} from '../../src/services/sound';
 import { speakEnglish, stopSpeaking } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -139,24 +147,55 @@ export default function MasteryStepScreen() {
 
               <View style={styles.takeawayList}>
                 {step.keyTakeaways.map((point) => (
-                  <View key={point} style={[styles.takeawayPill, { backgroundColor: palette.surfaceAlt }]}>
+                  <Pressable
+                    key={point}
+                    onPress={() => {
+                      playTapPop();
+                      const spokenPart = point.includes('->')
+                        ? point.split('->')[1].trim()
+                        : point;
+                      void speakEnglish(spokenPart);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hear takeaway: ${point}`}
+                    style={({ pressed }) => [
+                      styles.takeawayPill,
+                      {
+                        backgroundColor: palette.surfaceAlt,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
                     <CheckMarkIcon size={15} color={palette.primaryInk} />
                     <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600', flex: 1 }}>
                       {point}
                     </Text>
-                  </View>
+                    <AudioWaveIcon size={14} color={palette.primaryInk} />
+                  </Pressable>
                 ))}
               </View>
 
               <View style={styles.exampleBox}>
-                <View style={[styles.comparePill, { backgroundColor: palette.successSoft }]}>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    void speakEnglish(tip.correctExample);
+                  }}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.comparePill,
+                    { backgroundColor: palette.successSoft, opacity: pressed ? 0.82 : 1 },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
                   <Text style={{ color: palette.successSoftText, fontSize: 12, fontWeight: '700' }}>
-                    Natural
+                    Natural (tap to hear)
                   </Text>
                   <Text style={{ color: palette.successSoftText, fontSize: type.bodySmall + 0.5, fontWeight: '700', marginTop: 2 }}>
                     {tip.correctExample}
                   </Text>
-                </View>
+                </Pressable>
                 <View style={[styles.comparePill, { backgroundColor: palette.dangerSoft }]}>
                   <Text style={{ color: palette.dangerSoftText, fontSize: 12, fontWeight: '700' }}>
                     Avoid
@@ -230,7 +269,8 @@ export default function MasteryStepScreen() {
             {pct}% accuracy, +{step.xpReward} XP saved offline.
           </Text>
 
-          <View style={{ marginVertical: 14 }}>
+          <View style={{ marginVertical: 14, width: '100%', alignItems: 'center', position: 'relative' }}>
+            <SparkBurst active />
             <SloCompanion
               cards={srsCards}
               palette={palette}
@@ -300,8 +340,13 @@ export default function MasteryStepScreen() {
     }
 
     const isCorrect = result.status !== 'WRONG';
-    if (isCorrect) setCorrectCount((c) => c + 1);
-    if (!isCorrect) setShowWhy(true);
+    if (isCorrect) {
+      setCorrectCount((c) => c + 1);
+      playSuccessChime();
+    } else {
+      playGentleRetry();
+      setShowWhy(true);
+    }
     setCheckedResult(result);
 
     await recordChallengeAttempt({
@@ -342,6 +387,7 @@ export default function MasteryStepScreen() {
       xpReward: step.xpReward,
       minutes: step.estimatedMinutes,
     });
+    playAchievementFanfare();
     setPhase('achieved');
   };
 
@@ -459,7 +505,7 @@ export default function MasteryStepScreen() {
             />
           ) : null}
 
-          {/* Smart Specific Feedback quoting what the user actually wrote */}
+          {/* Smart Specific Feedback quoting what the user actually wrote + word-by-word diff pills */}
           {checkedResult ? (
             <View
               style={[
@@ -469,9 +515,11 @@ export default function MasteryStepScreen() {
                     checkedResult.status === 'WRONG'
                       ? palette.accentSoft
                       : palette.successSoft,
+                  position: 'relative',
                 },
               ]}
             >
+              <SparkBurst active={checkedResult.status !== 'WRONG'} />
               <SloCompanion
                 cards={[]}
                 palette={palette}
@@ -480,15 +528,30 @@ export default function MasteryStepScreen() {
                 message={checkedResult.specificFeedback}
               />
 
-              <ActionButton
-                label={showWhy ? 'Hide grammar note' : 'Why does this work?'}
-                onPress={() => setShowWhy((v) => !v)}
-                palette={palette}
-                variant="outline"
-                fontSize={13.5}
-                icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
-                style={{ marginTop: 10 }}
-              />
+              {checkedResult.diffTokens.length > 0 ? (
+                <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
+              ) : null}
+
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <ActionButton
+                  label="Hear"
+                  onPress={() => void speakEnglish(item.expectedAnswer)}
+                  palette={palette}
+                  variant="secondary"
+                  fontSize={13.5}
+                  icon={<AudioWaveIcon size={15} color={palette.primarySoftText} />}
+                  style={{ flex: 0.7 }}
+                />
+                <ActionButton
+                  label={showWhy ? 'Hide note' : 'Why it works'}
+                  onPress={() => setShowWhy((v) => !v)}
+                  palette={palette}
+                  variant="outline"
+                  fontSize={13.5}
+                  icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
+                  style={{ flex: 1.3 }}
+                />
+              </View>
             </View>
           ) : null}
 

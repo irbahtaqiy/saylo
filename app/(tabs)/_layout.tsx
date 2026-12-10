@@ -8,6 +8,7 @@ import {
   ProfileIcon,
 } from '../../src/components/ui/SayloIcons';
 import { isCardDue } from '../../src/engine/fsrs';
+import { playTapPop } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette } from '../../src/theme/tokens';
 
@@ -50,7 +51,7 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
                 boxShadow:
                   palette.mode === 'dark'
                     ? '0 14px 36px rgba(0, 0, 0, 0.45)'
-                    : '0 14px 34px rgba(10, 25, 41, 0.10)',
+                    : '0 14px 34px rgba(2, 119, 189, 0.12)',
               } as unknown as ViewStyle)
             : styles.nativeShadow,
         ]}
@@ -63,6 +64,7 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
 
           const onPress = () => {
             if (!isFocused) {
+              playTapPop();
               router.navigate(TAB_ROUTES[route.name] ?? '/(tabs)');
             }
           };
