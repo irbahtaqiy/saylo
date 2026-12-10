@@ -614,6 +614,47 @@ export const MASTERY_STEPS: MasteryStep[] = [
       },
     ],
   },
+  {
+    id: 'step-b1-4',
+    stepNumber: 4,
+    level: 'B1',
+    title: 'Warm Advice with "should"',
+    subtitle: 'Offer helpful suggestions cleanly without adding "to"',
+    achievementName: 'Trusted Advisor',
+    estimatedMinutes: 3,
+    xpReward: 45,
+    grammarTipId: 'modal_should',
+    conceptSummary:
+      'Modal verbs like "should" connect straight to the base verb with zero "to" in between. Use "You should..." to sound supportive and natural in health, travel, or work chats.',
+    keyTakeaways: [
+      'should + base verb -> You should rest and drink warm water today',
+      'Never add "to" -> avoid "You should to take this tablet"',
+      'Clear timing phrases -> You should take this tablet after meals',
+    ],
+    practiceItems: [
+      {
+        id: 'b1-4-p1',
+        mode: 'word_bank',
+        prompt: 'Give warm dosing advice cleanly without "to":',
+        spokenText: 'You should take this tablet after meals.',
+        expectedAnswer: 'You should take this tablet after meals.',
+        acceptedVariants: ['You should take this tablet after meals'],
+        wordBank: ['You', 'should', 'take', 'this', 'tablet', 'after', 'meals', 'to'],
+        hint: 'Leave out the decoy tile "to".',
+        cardIds: ['pharmacy-after-meals'],
+      },
+      {
+        id: 'b1-4-p2',
+        mode: 'type_translate',
+        prompt: 'Type the friendly advice: "You should rest and drink warm water today."',
+        spokenText: 'You should rest and drink warm water today.',
+        expectedAnswer: 'You should rest and drink warm water today.',
+        acceptedVariants: ['You should rest and drink warm water today'],
+        hint: 'Put "should" directly before "rest".',
+        cardIds: ['pharmacy-should-rest'],
+      },
+    ],
+  },
 ];
 
 export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
