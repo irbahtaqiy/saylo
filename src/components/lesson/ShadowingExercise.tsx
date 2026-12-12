@@ -45,6 +45,7 @@ export function ShadowingExercise({
 }: ShadowingExerciseProps) {
   const [listening, setListening] = useState(false);
   const [playingModel, setPlayingModel] = useState(false);
+  const [slowMode, setSlowMode] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [micNote, setMicNote] = useState<string | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -156,23 +157,41 @@ export function ShadowingExercise({
 
         <View style={styles.audioRow}>
           <ActionButton
-            label={playingModel ? 'Playing...' : 'Hear 1x'}
-            onPress={() => playModel(false)}
+            label={playingModel ? 'Playing...' : slowMode ? 'Listen (0.7x)' : 'Listen'}
+            onPress={() => playModel(slowMode)}
             palette={palette}
             variant="secondary"
             fontSize={smallFontSize}
             icon={<AudioWaveIcon size={16} color={palette.primarySoftText} />}
-            style={styles.flexBtn}
+            style={{ flex: 1, minHeight: 44 }}
           />
-          <ActionButton
-            label="0.7x Slow"
-            onPress={() => playModel(true)}
-            palette={palette}
-            variant="outline"
-            fontSize={smallFontSize}
-            icon={<SlowPaceIcon size={16} color={palette.ink} />}
-            style={styles.flexBtn}
-          />
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              setSlowMode((s) => !s);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle slow playback speed"
+            style={[
+              styles.speedChip,
+              {
+                backgroundColor: slowMode ? palette.primarySoft : palette.surfaceAlt,
+                borderColor: slowMode ? palette.primaryBright : palette.borderSubtle,
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <SlowPaceIcon size={15} color={slowMode ? palette.primaryInk : palette.inkMuted} />
+            <Text
+              style={{
+                color: slowMode ? palette.primaryInk : palette.inkMuted,
+                fontSize: 12.5,
+                fontWeight: '700',
+              }}
+            >
+              0.7x
+            </Text>
+          </Pressable>
         </View>
       </View>
 
@@ -327,19 +346,21 @@ export function ShadowingExercise({
         </Text>
       ) : null}
 
-      {/* Zero-friction offline shadowing fallback */}
-      <ActionButton
-        label={
-          guidedConfirmed
-            ? 'Spoken aloud (Ready)'
-            : 'In a quiet room? Mark spoken aloud'
-        }
+      {/* Quiet unobtrusive offline fallback link */}
+      <Pressable
         onPress={onGuidedConfirm}
         disabled={disabled}
-        palette={palette}
-        variant={guidedConfirmed ? 'secondary' : 'outline'}
-        fontSize={smallFontSize}
-      />
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.quietLink,
+          { opacity: disabled ? 0.4 : pressed ? 0.65 : 1 },
+          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+        ]}
+      >
+        <Text style={{ color: guidedConfirmed ? palette.success : palette.inkMuted, fontSize: 13, fontWeight: '600' }}>
+          {guidedConfirmed ? 'Marked spoken aloud ✓' : 'In a quiet room? Mark spoken aloud'}
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -366,12 +387,22 @@ const styles = StyleSheet.create({
   },
   audioRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     marginTop: 14,
   },
-  flexBtn: {
-    flex: 1,
+  speedChip: {
     minHeight: 44,
+    paddingHorizontal: 13,
+    borderRadius: RADII.button,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  quietLink: {
+    alignSelf: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   orbSection: {
     alignItems: 'center',

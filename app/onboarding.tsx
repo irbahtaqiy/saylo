@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientAuraBackground } from '../src/components/ui/AmbientAuraBackground';
 import { SloCompanion } from '../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../src/components/ui/Primitives';
-import { SparkStarIcon, ThemeToggleIcon } from '../src/components/ui/SayloIcons';
+import { ThemeToggleIcon } from '../src/components/ui/SayloIcons';
 import { PLACEMENT_QUESTIONS } from '../src/data/curriculum';
 import {
   recommendFontScaleForAge,
@@ -190,31 +190,11 @@ export default function OnboardingScreen() {
                 lineHeight: 23,
                 textAlign: 'center',
                 marginTop: 9,
-                maxWidth: 315,
+                maxWidth: 300,
               }}
             >
-              Clear concepts, real milestones, and offline live scenes shaped to your level.
+              Learn, practice, and speak English from A1 to C1, 100% offline.
             </Text>
-
-            <View style={styles.proofRow}>
-              {(['Zero paywalls', 'Speak + Listen', 'A1 to C1'] as const).map((pill) => (
-                <View
-                  key={pill}
-                  style={[
-                    styles.proofPill,
-                    {
-                      backgroundColor: palette.surfaceAlt,
-                      borderColor: palette.borderSubtle,
-                    },
-                  ]}
-                >
-                  <SparkStarIcon size={10} color={palette.accentPop} />
-                  <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
-                    {pill}
-                  </Text>
-                </View>
-              ))}
-            </View>
           </View>
 
           <View style={styles.welcomeFooter}>

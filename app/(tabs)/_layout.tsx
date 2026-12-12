@@ -2,9 +2,7 @@ import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import {
-  BookSearchIcon,
   IslandIcon,
-  LanternIcon,
   MicIcon,
   ProfileIcon,
 } from '../../src/components/ui/SayloIcons';
@@ -15,18 +13,13 @@ import { getPalette } from '../../src/theme/tokens';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const TAB_ROUTES: Record<
-  string,
-  '/(tabs)' | '/(tabs)/speak' | '/(tabs)/scenes' | '/(tabs)/vault' | '/(tabs)/profile'
-> = {
-  index: '/(tabs)',
-  speak: '/(tabs)/speak',
-  scenes: '/(tabs)/scenes',
-  vault: '/(tabs)/vault',
-  profile: '/(tabs)/profile',
-};
+const VISIBLE_TABS = [
+  { name: 'index', label: 'Learn', route: '/(tabs)' as const },
+  { name: 'practice', label: 'Practice', route: '/(tabs)/practice' as const },
+  { name: 'profile', label: 'You', route: '/(tabs)/profile' as const },
+];
 
-function FloatingDock({ state, descriptors }: TabBarProps) {
+function FloatingDock({ state }: TabBarProps) {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
   const srsCards = useSayloStore((s) => s.srsCards);
@@ -36,6 +29,12 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
     const now = Date.now();
     return srsCards.filter((c) => isCardDue(c, now)).length;
   }, [srsCards]);
+
+  const activeRouteName = state.routes[state.index]?.name ?? 'index';
+  const normalizedActive =
+    activeRouteName === 'speak' || activeRouteName === 'scenes' || activeRouteName === 'vault'
+      ? 'practice'
+      : activeRouteName;
 
   return (
     <View pointerEvents="box-none" style={styles.dockOuter}>
@@ -58,28 +57,22 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
             : styles.nativeShadow,
         ]}
       >
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const label =
-            typeof options.title === 'string' ? options.title : route.name;
-          const isFocused = state.index === index;
-
-          const onPress = () => {
-            if (!isFocused) {
-              playTapPop();
-              router.navigate(TAB_ROUTES[route.name] ?? '/(tabs)');
-            }
-          };
-
+        {VISIBLE_TABS.map((tab) => {
+          const isFocused = normalizedActive === tab.name;
           const iconColor = isFocused ? palette.primaryInk : palette.inkMuted;
 
           return (
             <Pressable
-              key={route.key}
-              onPress={onPress}
+              key={tab.name}
+              onPress={() => {
+                if (!isFocused) {
+                  playTapPop();
+                  router.navigate(tab.route);
+                }
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: isFocused }}
-              accessibilityLabel={label}
+              accessibilityLabel={tab.label}
               style={({ pressed }) => [
                 styles.dockItem,
                 {
@@ -90,32 +83,26 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
               ]}
             >
               <View style={styles.iconBox}>
-                {route.name === 'index' ? (
-                  <IslandIcon size={19} color={iconColor} />
-                ) : route.name === 'speak' ? (
-                  <MicIcon size={19} color={iconColor} />
-                ) : route.name === 'scenes' ? (
-                  <LanternIcon size={19} color={iconColor} />
-                ) : route.name === 'vault' ? (
-                  <BookSearchIcon size={19} color={iconColor} />
+                {tab.name === 'index' ? (
+                  <IslandIcon size={20} color={iconColor} />
+                ) : tab.name === 'practice' ? (
+                  <MicIcon size={20} color={iconColor} />
                 ) : (
-                  <ProfileIcon size={19} color={iconColor} />
+                  <ProfileIcon size={20} color={iconColor} />
                 )}
-                {route.name === 'vault' && dueCount > 0 ? (
-                  <View
-                    style={[styles.dueDot, { backgroundColor: palette.accentPop }]}
-                  />
+                {tab.name === 'practice' && dueCount > 0 ? (
+                  <View style={[styles.dueDot, { backgroundColor: palette.accentPop }]} />
                 ) : null}
               </View>
               <Text
                 style={{
                   color: iconColor,
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: isFocused ? '700' : '600',
                   marginTop: 2,
                 }}
               >
-                {label}
+                {tab.label}
               </Text>
             </Pressable>
           );
@@ -131,11 +118,12 @@ export default function TabsLayout() {
       tabBar={(props) => <FloatingDock {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Path' }} />
-      <Tabs.Screen name="speak" options={{ title: 'Speak' }} />
-      <Tabs.Screen name="scenes" options={{ title: 'Scenes' }} />
-      <Tabs.Screen name="vault" options={{ title: 'Vault' }} />
+      <Tabs.Screen name="index" options={{ title: 'Learn' }} />
+      <Tabs.Screen name="practice" options={{ title: 'Practice' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
+      <Tabs.Screen name="speak" options={{ href: null }} />
+      <Tabs.Screen name="scenes" options={{ href: null }} />
+      <Tabs.Screen name="vault" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -143,8 +131,8 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   dockOuter: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 24,
+    right: 24,
     bottom: 14,
     alignItems: 'center',
   },
@@ -152,7 +140,7 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 26,
+    borderRadius: 28,
     borderWidth: 1,
     padding: 5,
     gap: 4,
@@ -160,7 +148,7 @@ const styles = StyleSheet.create({
   dockItem: {
     flex: 1,
     minHeight: 50,
-    borderRadius: 20,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 6,
@@ -177,7 +165,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   nativeShadow: {
-    shadowColor: '#0A2A4A',
+    shadowColor: '#0277BD',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.12,
     shadowRadius: 20,

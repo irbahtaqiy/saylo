@@ -293,16 +293,6 @@ export default function MasteryStepScreen() {
                 </View>
               </View>
 
-              <ActionButton
-                label="Hear natural example"
-                onPress={() => void speakEnglish(tip.correctExample)}
-                palette={palette}
-                variant="secondary"
-                fontSize={14}
-                icon={<AudioWaveIcon size={17} color={palette.primarySoftText} />}
-                style={{ marginTop: 12 }}
-              />
-
               {l1Note ? (
                 <View style={[styles.l1Banner, { backgroundColor: palette.accentSoft }]}>
                   <Text style={{ color: palette.accentSoftText, fontSize: type.bodySmall, lineHeight: 20, fontWeight: '600' }}>
