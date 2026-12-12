@@ -1,7 +1,7 @@
 export type NativeLanguage = 'id' | 'ja' | 'es' | 'pt' | 'vi' | 'global';
 export type AgeGroup = 'under_18' | '18_35' | '36_55' | '55_plus';
 export type LearningGoal = 'everyday' | 'travel' | 'career' | 'school' | 'media';
-export type CefrLevel = 'A1' | 'A2' | 'B1';
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
 export type FontScale = 'standard' | 'large' | 'extra_large';
 export type ThemeMode = 'light' | 'dark';
 
