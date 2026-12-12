@@ -5,6 +5,7 @@ import {
   scheduleFsrsCard,
 } from '../fsrs';
 import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
+import { polishEnglishSentence } from '../polisher';
 import { scorePronunciation } from '../pronunciation';
 import { OfflineVocabSearchEngine } from '../search';
 import {
@@ -171,6 +172,13 @@ describe('Engine 2: Damerau-Levenshtein Typo-Tolerant Grader', () => {
     const partial = scorePronunciation('The coffee hot today', 'The coffee is hot today.');
     expect(partial.words.some((w) => w.status === 'missed' && w.word === 'is')).toBe(true);
     expect(partial.coachTip).toContain('"is"');
+  });
+
+  it('polishes freeform English sentences offline with grammar and polite native rewrites', () => {
+    const res = polishEnglishSentence('Give me a iced coffee');
+    expect(res.corrected).toContain('an iced coffee');
+    expect(res.naturalRewrite).toContain('Could I have');
+    expect(res.fixes.length).toBeGreaterThanOrEqual(2);
   });
 });
 
