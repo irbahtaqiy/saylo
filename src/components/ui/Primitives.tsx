@@ -63,11 +63,10 @@ export function ActionButton({
     !disabled && Platform.OS === 'web'
       ? variant === 'primary'
         ? ({
-            backgroundImage: `linear-gradient(135deg, ${palette.primary} 0%, ${palette.primaryDeep} 100%)`,
             boxShadow:
               palette.mode === 'dark'
-                ? '0 12px 30px rgba(225, 29, 116, 0.36), inset 0 1px 0 rgba(255,255,255,0.28)'
-                : '0 12px 30px rgba(225, 29, 116, 0.28), inset 0 1px 0 rgba(255,255,255,0.26)',
+                ? '0 8px 20px rgba(56, 189, 248, 0.24)'
+                : '0 8px 20px rgba(2, 119, 189, 0.22)',
             transition:
               'transform 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease',
           } as unknown as ViewStyle)

@@ -183,6 +183,14 @@ export default function LearnHomeScreen() {
                     },
                   ]}
                 />
+                <View
+                  style={[
+                    styles.progressPinkTip,
+                    {
+                      backgroundColor: palette.accentPop,
+                    },
+                  ]}
+                />
               </View>
 
               {/* ONE Single Primary Action */}
@@ -348,13 +356,21 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 7,
+    borderRadius: 4,
     overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 4,
+  },
+  progressPinkTip: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginLeft: -4,
   },
   listSection: {
     paddingHorizontal: 20,

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Image,
@@ -9,7 +9,6 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import type { SayloPalette } from '../../theme/tokens';
@@ -27,7 +26,7 @@ interface SloCompanionProps {
   onPress?: () => void;
 }
 
-const SLO_ICONIC_ASSET = require('../../../assets/mascot/slo-iconic.png');
+const SLO_CAT_ASSET = require('../../../assets/mascot/slo-cat.png');
 
 export function SloCompanion({
   palette,
@@ -36,9 +35,6 @@ export function SloCompanion({
   message,
   onPress,
 }: SloCompanionProps) {
-  const uid = useId().replace(/:/g, '');
-  const haloGradId = `sloIconicHalo_${uid}`;
-
   const tapScale = useRef(new Animated.Value(1)).current;
   const prevMoodRef = useRef<SloMood>(mood);
 
@@ -47,7 +43,7 @@ export function SloCompanion({
       prevMoodRef.current = mood;
       Animated.sequence([
         Animated.spring(tapScale, {
-          toValue: 1.09,
+          toValue: 1.08,
           speed: 30,
           bounciness: 14,
           useNativeDriver: true,
@@ -64,11 +60,10 @@ export function SloCompanion({
 
   const isCompact = size === 'compact';
   const isMedium = size === 'medium';
-  const isDark = palette.mode === 'dark';
 
   const moodRotation =
-    mood === 'curious' ? '-6deg' : mood === 'celebrate' ? '4deg' : '0deg';
-  const moodBoost = mood === 'celebrate' ? 1.06 : 1;
+    mood === 'curious' ? '-5deg' : mood === 'celebrate' ? '4deg' : '0deg';
+  const moodBoost = mood === 'celebrate' ? 1.05 : 1;
 
   const handlePress = () => {
     if (!onPress) return;
@@ -76,7 +71,7 @@ export function SloCompanion({
     triggerHaptic('light');
     Animated.sequence([
       Animated.spring(tapScale, {
-        toValue: 1.1,
+        toValue: 1.09,
         speed: 30,
         bounciness: 14,
         useNativeDriver: true,
@@ -98,16 +93,16 @@ export function SloCompanion({
           style={[
             styles.compactAvatar,
             {
-              backgroundColor: isDark ? 'rgba(255, 46, 147, 0.14)' : '#FFF0F7',
-              borderColor: isDark ? 'rgba(255, 46, 147, 0.30)' : '#FBCFE8',
+              backgroundColor: palette.surfaceAlt,
+              borderColor: palette.borderSubtle,
               transform: [{ scale: tapScale }, { rotate: moodRotation }],
             },
           ]}
         >
           <Image
-            source={SLO_ICONIC_ASSET}
+            source={SLO_CAT_ASSET}
             resizeMode="contain"
-            accessibilityLabel={`Slo mascot (${mood})`}
+            accessibilityLabel={`Slo the Sky-Cat mascot (${mood})`}
             style={styles.compactImg}
           />
         </Animated.View>
@@ -130,73 +125,36 @@ export function SloCompanion({
     );
   }
 
-  const stageSize = isMedium ? 132 : 196;
-  const imgSize = isMedium ? 118 : 178;
+  const imgSize = isMedium ? 120 : 178;
 
   return (
     <Pressable
       onPress={handlePress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`Slo mascot (${mood})`}
+      accessibilityLabel={`Slo the Sky-Cat mascot (${mood})`}
       style={({ pressed }) => [
         styles.centerWrap,
         { opacity: pressed && onPress ? 0.92 : 1 },
         Platform.OS === 'web' && onPress ? ({ cursor: 'pointer' } as ViewStyle) : null,
       ]}
     >
-      <View style={[styles.stageBox, { width: stageSize, height: stageSize }]}>
-        <Svg
-          width={stageSize}
-          height={stageSize}
-          viewBox={`0 0 ${stageSize} ${stageSize}`}
-          style={styles.haloSvg}
-        >
-          <Defs>
-            <RadialGradient id={haloGradId} cx="50%" cy="48%" r="50%">
-              <Stop offset="0%" stopColor="#38BDF8" stopOpacity={isDark ? 0.32 : 0.28} />
-              <Stop offset="55%" stopColor="#FF2E93" stopOpacity={isDark ? 0.22 : 0.16} />
-              <Stop offset="100%" stopColor="#FF2E93" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle
-            cx={stageSize / 2}
-            cy={stageSize * 0.48}
-            r={stageSize * 0.48}
-            fill={`url(#${haloGradId})`}
-          />
-          <Ellipse
-            cx={stageSize / 2}
-            cy={stageSize - 7}
-            rx={stageSize * 0.22}
-            ry={5}
-            fill={isDark ? '#000000' : '#0369A1'}
-            opacity={isDark ? 0.45 : 0.14}
-          />
-        </Svg>
-
-        <Animated.View
-          style={[
-            {
-              transform: [
-                { scale: tapScale },
-                { rotate: moodRotation },
-                { scale: moodBoost },
-              ],
-            },
-            Platform.OS === 'web'
-              ? ({ animation: 'sloFloat 4.2s ease-in-out infinite' } as unknown as ViewStyle)
-              : null,
-          ]}
-        >
-          <Image
-            source={SLO_ICONIC_ASSET}
-            resizeMode="contain"
-            accessibilityLabel={`Slo the Sky-Puffin mascot (${mood})`}
-            style={{ width: imgSize, height: imgSize }}
-          />
-        </Animated.View>
-      </View>
+      <Animated.View
+        style={{
+          transform: [
+            { scale: tapScale },
+            { rotate: moodRotation },
+            { scale: moodBoost },
+          ],
+        }}
+      >
+        <Image
+          source={SLO_CAT_ASSET}
+          resizeMode="contain"
+          accessibilityLabel={`Slo the Sky-Cat mascot (${mood})`}
+          style={{ width: imgSize, height: imgSize }}
+        />
+      </Animated.View>
 
       {message ? (
         <Text
@@ -205,7 +163,7 @@ export function SloCompanion({
             fontSize: 13.5,
             fontWeight: '600',
             textAlign: 'center',
-            marginTop: 2,
+            marginTop: 4,
           }}
         >
           {message}
@@ -219,14 +177,6 @@ const styles = StyleSheet.create({
   centerWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  stageBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  haloSvg: {
-    position: 'absolute',
   },
   compactRow: {
     flexDirection: 'row',
@@ -243,8 +193,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   compactImg: {
-    width: 52,
-    height: 52,
+    width: 50,
+    height: 50,
   },
   compactBubble: {
     flex: 1,

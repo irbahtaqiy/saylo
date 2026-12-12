@@ -35,23 +35,23 @@ export interface SayloPalette {
   skyGradBottom: string;
 }
 
-// 60% Crisp Ice-White (#FAFDFE) + 30% Airy Sky Blue (#EFF8FF / #38BDF8) + 10% Luminous Hot Pink (#E11D74 >= 4.54:1 WCAG AA).
+// Crisp Flat Modern Palette (Zero blurry rainbow): Pure White (#FFFFFF) + Solid Sky Blue (#0277BD / #38BDF8) + Sharp Hot Pink (#FF2E93) accent ONLY.
 export const LIGHT_PALETTE: SayloPalette = {
   mode: 'light',
-  canvas: '#FAFDFE',
+  canvas: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceGlass: 'rgba(255, 255, 255, 0.86)',
-  surfaceAlt: '#EFF8FF',
+  surfaceGlass: '#FFFFFF',
+  surfaceAlt: '#F0F9FF',
   ink: '#0F172A',
   inkMuted: '#475569',
-  primary: '#E11D74',
-  primaryDeep: '#D9166F',
+  primary: '#0277BD',
+  primaryDeep: '#0369A1',
   primaryText: '#FFFFFF',
-  primaryInk: '#0369A1',
+  primaryInk: '#0277BD',
   primaryBright: '#38BDF8',
-  primarySoft: '#E6F5FF',
+  primarySoft: '#E0F2FE',
   primarySoftText: '#0369A1',
-  accent: '#D9166F',
+  accent: '#E11D74',
   accentText: '#FFFFFF',
   accentPop: '#FF2E93',
   accentSoft: '#FFF0F7',
@@ -65,23 +65,23 @@ export const LIGHT_PALETTE: SayloPalette = {
   dangerText: '#FFFFFF',
   dangerSoft: '#FFE4E6',
   dangerSoftText: '#881337',
-  borderSubtle: '#DDF0FD',
+  borderSubtle: '#E2EFFA',
   borderControl: '#93C5FD',
-  skyGradTop: '#D8F1FF',
-  skyGradBottom: '#FAFDFE',
+  skyGradTop: '#F0F9FF',
+  skyGradBottom: '#FFFFFF',
 };
 
 export const DARK_PALETTE: SayloPalette = {
   mode: 'dark',
   canvas: '#08101C',
   surface: '#0F1C2E',
-  surfaceGlass: 'rgba(15, 28, 46, 0.84)',
+  surfaceGlass: '#0F1C2E',
   surfaceAlt: '#152740',
   ink: '#F8FAFC',
   inkMuted: '#9DB7D0',
-  primary: '#E11D74',
-  primaryDeep: '#D9166F',
-  primaryText: '#FFFFFF',
+  primary: '#38BDF8',
+  primaryDeep: '#0EA5E9',
+  primaryText: '#051928',
   primaryInk: '#7DD3FC',
   primaryBright: '#38BDF8',
   primarySoft: '#102D48',
@@ -102,7 +102,7 @@ export const DARK_PALETTE: SayloPalette = {
   dangerSoftText: '#FDA4AF',
   borderSubtle: '#1D334E',
   borderControl: '#6482A0',
-  skyGradTop: '#0F2A46',
+  skyGradTop: '#0C1A2B',
   skyGradBottom: '#08101C',
 };
 
