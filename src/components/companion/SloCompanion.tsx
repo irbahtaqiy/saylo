@@ -9,7 +9,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import type { SayloPalette } from '../../theme/tokens';
@@ -27,14 +27,19 @@ interface SloCompanionProps {
   onPress?: () => void;
 }
 
-const INK = '#0F172A';
-const SKY = '#38BDF8';
-const SKY_SHADE = '#0EA5E9';
-const PINK = '#FF2E93';
-const BODY_FILL = '#FFFFFF';
-const BODY_TINT = '#F0F9FF';
+const SKY_MAIN = '#0EA5E9';
+const SKY_LIGHT = '#38BDF8';
+const SKY_DEEP = '#0284C7';
+const PINK_POP = '#FF2E93';
+const FACE_WHITE = '#FFFFFF';
+const VISOR_DARK = '#0B1726';
 
-function SloVectorCharacter({
+/**
+ * Slo — Sleek lineless geometric "Sound-Spirit" mascot.
+ * Designed as a living rounded speech-bubble with crisp expressive pill eyes
+ * and a signature Hot-Pink floating sound spark. Zero outlines, zero AI clutter.
+ */
+function SloSoundSpirit({
   mood,
   isBlinking,
   sizePx,
@@ -43,187 +48,69 @@ function SloVectorCharacter({
   isBlinking: boolean;
   sizePx: number;
 }) {
-  const showSparkles = mood === 'celebrate';
+  const showWaveBars = mood === 'happy' || mood === 'celebrate';
 
   return (
     <Svg
       width={sizePx}
       height={sizePx}
-      viewBox="0 0 160 164"
+      viewBox="0 0 140 136"
       fill="none"
       accessibilityLabel={`Slo mascot (${mood})`}
     >
-      {/* Celebrate minimal geometric sparks */}
-      {showSparkles ? (
+      {/* Signature Hot-Pink floating sound-spark (mirrors the Saylo. dot) */}
+      <Circle cx={116} cy={22} r={10.5} fill={PINK_POP} />
+      <Circle cx={113} cy={19} r={3} fill="#FF85C0" opacity={0.7} />
+
+      {/* Subtle floating mini sound-wave bars on happy / celebrate */}
+      {showWaveBars ? (
         <G>
-          <Circle cx={22} cy={36} r={4.5} fill={PINK} />
-          <Circle cx={140} cy={42} r={4} fill={SKY} />
-          <Path
-            d="M134 22 L134 30 M130 26 L138 26"
-            stroke={PINK}
-            strokeWidth={3.2}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M28 54 L28 60 M25 57 L31 57"
-            stroke={SKY}
-            strokeWidth={3}
-            strokeLinecap="round"
-          />
+          <Rect x={8} y={54} width={5.5} height={18} rx={2.75} fill={SKY_LIGHT} />
+          <Rect x={16} y={47} width={5.5} height={32} rx={2.75} fill={PINK_POP} />
+          <Rect x={125} y={52} width={5.5} height={22} rx={2.75} fill={SKY_LIGHT} />
         </G>
       ) : null}
 
-      {/* Tiny stubby feet */}
-      <Ellipse
-        cx={61}
-        cy={146}
-        rx={11}
-        ry={7.5}
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
-      />
-      <Ellipse
-        cx={99}
-        cy={146}
-        rx={11}
-        ry={7.5}
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
+      {/* Speech-bubble tail (bottom-left) */}
+      <Path
+        d="M36 98 L24 122 C22 126 26 129 30 127 L58 112 Z"
+        fill={SKY_DEEP}
       />
 
-      {/* Left waving nub arm */}
+      {/* Main sleek squircle speech-bubble body */}
+      <Rect x={24} y={24} width={92} height={86} rx={36} fill={SKY_MAIN} />
+
+      {/* Crisp geometric top sheen arc (pure flat highlight, zero blur) */}
       <Path
-        d="M34 98 C20 93, 15 81, 22 74 C28 69, 36 75, 36 85"
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
+        d="M44 33 C56 29 84 29 96 33"
+        stroke={SKY_LIGHT}
+        strokeWidth={5}
         strokeLinecap="round"
-        strokeLinejoin="round"
+        opacity={0.85}
       />
 
-      {/* Right resting nub arm */}
-      <Path
-        d="M126 100 C138 103, 141 114, 134 119 C128 123, 122 117, 123 108"
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {/* Inner midnight visor screen — makes the white pill eyes razor-sharp */}
+      <Rect x={36} y={42} width={68} height={48} rx={22} fill={VISOR_DARK} />
 
-      {/* Small soft round ears (left ear visible, right ear peeks under beanie) */}
-      <Circle
-        cx={46}
-        cy={52}
-        r={12.5}
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
-      />
-      <Circle cx={46} cy={53} r={5.2} fill={PINK} opacity={0.45} />
-      <Circle
-        cx={114}
-        cy={52}
-        r={12.5}
-        fill={BODY_FILL}
-        stroke={INK}
-        strokeWidth={4.2}
-      />
-
-      {/* Main iconic mochi-bean body (Sumikko / Miffy / LINE Friends proportions) */}
-      <Path
-        d="M80 42 C115 42, 132 64, 132 96 C132 128, 113 146, 80 146 C47 146, 28 128, 28 96 C28 64, 45 42, 80 42 Z"
-        fill={BODY_FILL}
-      />
-      {/* Subtle cool-sky lower belly tint (flat, zero AI gradient) */}
-      <Path
-        d="M35 112 C44 134, 60 144, 80 144 C100 144, 116 134, 125 112 C113 124, 98 130, 80 130 C62 130, 47 124, 35 112 Z"
-        fill={BODY_TINT}
-      />
-      {/* Crisp uniform outer ink line */}
-      <Path
-        d="M80 42 C115 42, 132 64, 132 96 C132 128, 113 146, 80 146 C47 146, 28 128, 28 96 C28 64, 45 42, 80 42 Z"
-        fill="none"
-        stroke={INK}
-        strokeWidth={4.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Signature Sky-Blue Beanie + Hot-Pink Pom-Pom (tilted for lively charm) */}
-      <G transform="rotate(10 84 44)">
-        {/* Hot-pink pom-pom */}
-        <Circle
-          cx={84}
-          cy={18}
-          r={9}
-          fill={PINK}
-          stroke={INK}
-          strokeWidth={4}
-        />
-        {/* Sky-blue beanie dome */}
-        <Path
-          d="M52 46 C53 27, 67 21, 84 21 C101 21, 115 27, 116 46 Z"
-          fill={SKY}
-          stroke={INK}
-          strokeWidth={4.2}
-          strokeLinejoin="round"
-        />
-        {/* Beanie folded cuff */}
-        <Rect
-          x={48}
-          y={41}
-          width={72}
-          height={14}
-          rx={7}
-          fill={SKY}
-          stroke={INK}
-          strokeWidth={4.2}
-        />
-        {/* Subtle cuff shadow line + minimal stitch ticks */}
-        <Path
-          d="M64 43 L64 53 M84 43 L84 53 M104 43 L104 53"
-          stroke={SKY_SHADE}
-          strokeWidth={2.6}
-          strokeLinecap="round"
-        />
-      </G>
-
-      {/* Soft hot-pink minimal pill cheeks */}
-      <Ellipse cx={46} cy={97} rx={7} ry={3.8} fill={PINK} opacity={0.32} />
-      <Ellipse cx={114} cy={97} rx={7} ry={3.8} fill={PINK} opacity={0.32} />
-
-      {/* EYES: crisp minimal dots (zero anime sparkles), live blinking & moods */}
+      {/* Expressive pill eyes (WALL-E EVE / Discord Clyde / FaceID precision) */}
       {isBlinking ? (
         <G>
-          <Path
-            d="M55 88 L67 88"
-            stroke={INK}
-            strokeWidth={4.2}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M93 88 L105 88"
-            stroke={INK}
-            strokeWidth={4.2}
-            strokeLinecap="round"
-          />
+          <Rect x={48} y={63} width={14} height={4.5} rx={2.25} fill={FACE_WHITE} />
+          <Rect x={78} y={63} width={14} height={4.5} rx={2.25} fill={FACE_WHITE} />
         </G>
       ) : mood === 'celebrate' || mood === 'happy' ? (
         <G>
           <Path
-            d="M55 90 Q61 81 67 90"
-            stroke={INK}
-            strokeWidth={4.2}
+            d="M48 66 C51 57 59 57 62 66"
+            stroke={FACE_WHITE}
+            strokeWidth={5.2}
             strokeLinecap="round"
             fill="none"
           />
           <Path
-            d="M93 90 Q99 81 105 90"
-            stroke={INK}
-            strokeWidth={4.2}
+            d="M78 66 C81 57 89 57 92 66"
+            stroke={FACE_WHITE}
+            strokeWidth={5.2}
             strokeLinecap="round"
             fill="none"
           />
@@ -231,54 +118,42 @@ function SloVectorCharacter({
       ) : mood === 'encourage' ? (
         <G>
           <Path
-            d="M56 84 L65 88 L56 92"
-            stroke={INK}
-            strokeWidth={4}
+            d="M49 60 L59 64.5 L49 69"
+            stroke={FACE_WHITE}
+            strokeWidth={4.8}
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
           />
-          <Circle cx={99} cy={88} r={4.8} fill={INK} />
+          <Rect x={80} y={55} width={11} height={19} rx={5.5} fill={FACE_WHITE} />
+        </G>
+      ) : mood === 'curious' ? (
+        <G>
+          <Rect x={50} y={57} width={10} height={15} rx={5} fill={FACE_WHITE} />
+          <Rect x={79} y={52} width={12} height={22} rx={6} fill={FACE_WHITE} />
         </G>
       ) : (
         <G>
-          <Circle cx={61} cy={88} r={4.8} fill={INK} />
-          <Circle cx={99} cy={88} r={4.8} fill={INK} />
-          {mood === 'curious' ? (
-            <Path
-              d="M93 77 Q99 73 105 76"
-              stroke={INK}
-              strokeWidth={3.2}
-              strokeLinecap="round"
-              fill="none"
-            />
-          ) : null}
+          <Rect x={50} y={55} width={11} height={19} rx={5.5} fill={FACE_WHITE} />
+          <Rect x={79} y={55} width={11} height={19} rx={5.5} fill={FACE_WHITE} />
         </G>
       )}
 
-      {/* MOUTH: high-placed between eyes (Miffy / LINE Friends charm) */}
+      {/* Minimalist sound-wave smile / Hot-Pink micro accent inside visor */}
       {mood === 'happy' || mood === 'celebrate' ? (
         <Path
-          d="M73 93 Q80 105 87 93 Z"
-          fill={PINK}
-          stroke={INK}
-          strokeWidth={3.6}
-          strokeLinejoin="round"
+          d="M62 76 Q70 83 78 76"
+          stroke={PINK_POP}
+          strokeWidth={4.2}
+          strokeLinecap="round"
+          fill="none"
         />
       ) : mood === 'curious' ? (
-        <Circle
-          cx={80}
-          cy={97}
-          r={4}
-          fill={PINK}
-          fillOpacity={0.35}
-          stroke={INK}
-          strokeWidth={3.4}
-        />
+        <Circle cx={70} cy={78} r={3.5} fill={PINK_POP} />
       ) : (
         <Path
-          d="M74 94 Q80 100 86 94"
-          stroke={INK}
+          d="M64 77 Q70 81 76 77"
+          stroke={SKY_LIGHT}
           strokeWidth={3.8}
           strokeLinecap="round"
           fill="none"
@@ -303,14 +178,14 @@ export function SloCompanion({
   const [isBlinking, setIsBlinking] = useState(false);
   const [tapHappy, setTapHappy] = useState(false);
 
-  // Natural organic eye blink every 3.0–4.8 seconds
+  // Natural rhythmic eye blink
   useEffect(() => {
     let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
     let closeTimeout: ReturnType<typeof setTimeout> | null = null;
     let active = true;
 
     const scheduleBlink = () => {
-      const delay = 2800 + Math.floor(Math.random() * 2000);
+      const delay = 2600 + Math.floor(Math.random() * 2200);
       blinkTimeout = setTimeout(() => {
         if (!active) return;
         setIsBlinking(true);
@@ -318,7 +193,7 @@ export function SloCompanion({
           if (!active) return;
           setIsBlinking(false);
           scheduleBlink();
-        }, 135);
+        }, 125);
       }, delay);
     };
 
@@ -330,7 +205,7 @@ export function SloCompanion({
     };
   }, []);
 
-  // Gentle idle breathing & float (pauses for prefers-reduced-motion)
+  // Subtle floating idle loop (respects reduced motion)
   useEffect(() => {
     const prefersReduced =
       Platform.OS === 'web' &&
@@ -343,7 +218,7 @@ export function SloCompanion({
       return;
     }
 
-    const cycleMs = mood === 'celebrate' ? 1500 : mood === 'happy' ? 2200 : 2900;
+    const cycleMs = mood === 'celebrate' ? 1500 : 2700;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(idleAnim, {
@@ -364,42 +239,42 @@ export function SloCompanion({
     return () => loop.stop();
   }, [idleAnim, mood]);
 
-  const triggerPlayfulHop = () => {
+  const triggerBounce = () => {
     Animated.sequence([
       Animated.parallel([
         Animated.timing(tapScaleX, {
-          toValue: 1.09,
-          duration: 80,
+          toValue: 1.08,
+          duration: 75,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(tapScaleY, {
-          toValue: 0.91,
-          duration: 80,
+          toValue: 0.92,
+          duration: 75,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(tapY, {
-          toValue: 3,
-          duration: 80,
+          toValue: 2,
+          duration: 75,
           useNativeDriver: true,
         }),
       ]),
       Animated.parallel([
         Animated.spring(tapScaleX, {
-          toValue: 0.95,
-          speed: 30,
+          toValue: 0.96,
+          speed: 32,
           bounciness: 10,
           useNativeDriver: true,
         }),
         Animated.spring(tapScaleY, {
-          toValue: 1.07,
-          speed: 30,
+          toValue: 1.06,
+          speed: 32,
           bounciness: 10,
           useNativeDriver: true,
         }),
         Animated.spring(tapY, {
-          toValue: -9,
+          toValue: -7,
           speed: 28,
           bounciness: 12,
           useNativeDriver: true,
@@ -408,19 +283,19 @@ export function SloCompanion({
       Animated.parallel([
         Animated.spring(tapScaleX, {
           toValue: 1,
-          speed: 20,
-          bounciness: 11,
+          speed: 22,
+          bounciness: 10,
           useNativeDriver: true,
         }),
         Animated.spring(tapScaleY, {
           toValue: 1,
-          speed: 20,
-          bounciness: 11,
+          speed: 22,
+          bounciness: 10,
           useNativeDriver: true,
         }),
         Animated.spring(tapY, {
           toValue: 0,
-          speed: 20,
+          speed: 22,
           bounciness: 10,
           useNativeDriver: true,
         }),
@@ -431,7 +306,7 @@ export function SloCompanion({
   useEffect(() => {
     if (prevMoodRef.current !== mood) {
       prevMoodRef.current = mood;
-      triggerPlayfulHop();
+      triggerBounce();
     }
   }, [mood]);
 
@@ -439,7 +314,7 @@ export function SloCompanion({
   const isCompact = size === 'compact';
   const isMedium = size === 'medium';
 
-  const floatDistance = isCompact ? -2 : activeMood === 'celebrate' ? -7 : -4.5;
+  const floatDistance = isCompact ? -2 : activeMood === 'celebrate' ? -6 : -4;
   const idleTranslateY = idleAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, floatDistance],
@@ -448,28 +323,24 @@ export function SloCompanion({
     inputRange: [0, 1],
     outputRange:
       activeMood === 'curious'
-        ? ['-5deg', '-1.5deg']
+        ? ['-5deg', '-2deg']
         : activeMood === 'celebrate'
-        ? ['-3deg', '3.5deg']
-        : ['-1.2deg', '1.6deg'],
-  });
-  const idleBreatheY = idleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.022],
+        ? ['-3deg', '3deg']
+        : ['-1.5deg', '1.5deg'],
   });
   const shadowScale = idleAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.85],
+    outputRange: [1, 0.86],
   });
   const shadowOpacity = idleAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.14, 0.07],
+    outputRange: [0.16, 0.08],
   });
 
   const handlePress = () => {
     playTapPop();
     triggerHaptic('light');
-    triggerPlayfulHop();
+    triggerBounce();
     setTapHappy(true);
     setTimeout(() => setTapHappy(false), 850);
     onPress?.();
@@ -499,10 +370,10 @@ export function SloCompanion({
               },
             ]}
           >
-            <SloVectorCharacter
+            <SloSoundSpirit
               mood={activeMood}
               isBlinking={isBlinking}
-              sizePx={52}
+              sizePx={46}
             />
           </Animated.View>
         </Pressable>
@@ -525,8 +396,8 @@ export function SloCompanion({
     );
   }
 
-  const vectorSize = isMedium ? 124 : 176;
-  const shadowWidth = isMedium ? 64 : 88;
+  const vectorSize = isMedium ? 96 : 126;
+  const shadowWidth = isMedium ? 54 : 72;
 
   return (
     <Pressable
@@ -547,11 +418,10 @@ export function SloCompanion({
             { rotate: idleRotate },
             { scaleX: tapScaleX },
             { scaleY: tapScaleY },
-            { scaleY: idleBreatheY },
           ],
         }}
       >
-        <SloVectorCharacter
+        <SloSoundSpirit
           mood={activeMood}
           isBlinking={isBlinking}
           sizePx={vectorSize}
@@ -594,9 +464,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   groundShadow: {
-    height: 9,
+    height: 7,
     borderRadius: 999,
-    marginTop: -6,
+    marginTop: -4,
   },
   compactRow: {
     flexDirection: 'row',
@@ -604,8 +474,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   compactAvatar: {
-    width: 60,
-    height: 60,
+    width: 56,
+    height: 56,
     borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
