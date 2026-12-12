@@ -268,6 +268,79 @@ export const GRAMMAR_TIPS: Record<string, GrammarTip> = {
       id: 'Frasa idiom seperti "on the same page" (sepemahaman) atau "weigh the pros and cons" (menimbang plus-minus) membuat ucapan bahasa Inggris terdengar sangat natural di level mahir.',
     },
   },
+  present_continuous: {
+    id: 'present_continuous',
+    title: 'Present Continuous (Happening Now)',
+    pattern: 'Subject + am / is / are + verb-ing',
+    coreRule:
+      'Use am/is/are + verb-ing for actions happening right at this moment or fixed near-future arrangements.',
+    correctExample: 'I am waiting near the main entrance right now.',
+    wrongExample: 'I waiting near the main entrance right now.',
+    l1Notes: {
+      id: 'Untuk kejadian yang sedang berlangsung ("sedang menunggu"), jangan lupa "am/is/are" sebelum verb-ing: "I am waiting", bukan "I waiting".',
+      ja: '今まさに起きている動作は be動詞 + 動詞ing を必ずセットで使います。',
+    },
+  },
+  modals_obligation: {
+    id: 'modals_obligation',
+    title: 'Obligation & Necessity (Must / Have to)',
+    pattern: 'Subject + have to / must + base verb',
+    coreRule:
+      'Use "have to" for external rules or schedules and "must" for strong personal necessity. Notice "don\'t have to" means optional, whereas "mustn\'t" means forbidden.',
+    correctExample: 'Passengers have to show their passport at the gate.',
+    wrongExample: 'Passengers must to show their passport at the gate.',
+    l1Notes: {
+      id: 'Hati-hati: "don\'t have to" artinya tidak wajib (boleh saja), sedangkan "must not" artinya dilarang keras. Setelah "must" tidak pakai "to".',
+    },
+  },
+  past_perfect_sequence: {
+    id: 'past_perfect_sequence',
+    title: 'Past Perfect Timeline (Had + V3)',
+    pattern: 'Earlier past: had + past participle -> Later past: past simple',
+    coreRule:
+      'When telling a story with two past events, use "had + V3" to make clear which event happened first.',
+    correctExample: 'The train had already left when we reached the platform.',
+    wrongExample: 'The train already left when we had reached the platform.',
+    l1Notes: {
+      id: 'Jika ada dua kejadian di masa lalu, kejadian yang lebih dulu terjadi memakai "had + V3" (sudah berangkat), baru kejadian kedua memakai past simple (sampai).',
+    },
+  },
+  reported_speech_rules: {
+    id: 'reported_speech_rules',
+    title: 'Reported Speech & Backshifting',
+    pattern: 'He/She said (that) + verb shifted one tense back',
+    coreRule:
+      'When reporting what someone said earlier, shift present tenses to past tenses (is -> was, will -> would, can -> could) and adjust pronouns naturally.',
+    correctExample: 'She said that she would send the report by noon.',
+    wrongExample: 'She said that she will send the report by noon yesterday.',
+    l1Notes: {
+      id: 'Saat menceritakan ulang ucapan orang lain di masa lalu, geser tense satu langkah ke belakang: "will" menjadi "would", "am/is" menjadi "was".',
+    },
+  },
+  negative_inversion: {
+    id: 'negative_inversion',
+    title: 'C1 Negative Inversion for Impact',
+    pattern: 'Not only / Never / Seldom + auxiliary + subject + verb',
+    coreRule:
+      'Starting a sentence with a negative or restrictive adverbial (Not only, Seldom, Rarely, Never) flips the subject and auxiliary like a question for executive emphasis.',
+    correctExample: 'Not only did the team hit the target, but they finished early.',
+    wrongExample: 'Not only the team hit the target, but they finished early.',
+    l1Notes: {
+      id: 'Di level C1, saat kalimat diawali "Not only", "Rarely", atau "Never", susunan setelahnya dibalik seperti kalimat tanya: "Not only did the team...", bukan "Not only the team...".',
+    },
+  },
+  cleft_emphasis: {
+    id: 'cleft_emphasis',
+    title: 'Cleft Sentences for Vocal Focus',
+    pattern: 'What + subject + verb + is/was + focused point',
+    coreRule:
+      'Use "What ... is ..." or "It was ... that ..." to spotlight the exact detail your listener should remember.',
+    correctExample: 'What matters most is keeping our communication clear.',
+    wrongExample: 'What matters most it is keeping our communication clear.',
+    l1Notes: {
+      id: 'Pola "What matters most is..." ("Yang paling penting adalah...") langsung diikuti "is" tanpa menambah subjek "it" lagi.',
+    },
+  },
 };
 
 export function getGrammarTip(tipId: string): GrammarTip {

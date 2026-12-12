@@ -59,6 +59,20 @@ export function playTapPop(): void {
   playTone(540, 0, 0.065, 0.045, 'triangle');
 }
 
+// Harmonic C-major pentatonic pitches for unique tactile dock clicks
+const DOCK_NOTES = [523.25, 659.25, 783.99];
+
+export function playTabChord(tabIndex: number): void {
+  const base = DOCK_NOTES[tabIndex % DOCK_NOTES.length] ?? 523.25;
+  playTone(base, 0, 0.095, 0.055, 'sine');
+  playTone(base * 1.5, 0.035, 0.11, 0.03, 'triangle');
+}
+
+export function playOrbSparkle(): void {
+  playTone(783.99, 0, 0.08, 0.06, 'sine');
+  playTone(1046.5, 0.055, 0.14, 0.065, 'triangle');
+}
+
 export function playSuccessChime(): void {
   playTone(587.33, 0, 0.14, 0.07, 'sine');
   playTone(880.0, 0.09, 0.22, 0.08, 'sine');

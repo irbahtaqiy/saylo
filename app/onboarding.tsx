@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { LuminousBackdrop } from '../src/components/ui/LuminousBackdrop';
 import { SloCompanion } from '../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../src/components/ui/Primitives';
 import { AudioWaveIcon, ThemeToggleIcon } from '../src/components/ui/SayloIcons';
@@ -157,15 +157,8 @@ export default function OnboardingScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.welcomeCanvas}>
-          {/* Single architectural organic sky sweep (Headspace / Gentler Streak restraint) */}
-          <View pointerEvents="none" style={styles.skySweepWrap}>
-            <Svg width="100%" height={240} viewBox="0 0 390 240" preserveAspectRatio="none">
-              <Path
-                d="M 150 0 L 390 0 L 390 198 C 310 215, 220 165, 175 88 C 155 54, 148 24, 150 0 Z"
-                fill={palette.mode === 'dark' ? '#0D1E33' : '#F0F9FF'}
-              />
-            </Svg>
-          </View>
+          {/* Signature Luminous Glowing Hot-Pink + Sky-Blue Aura */}
+          <LuminousBackdrop palette={palette} height={460} variant="hero" />
 
           <View style={styles.welcomeInner}>
             {/* Minimal Breathing Header */}
@@ -245,7 +238,7 @@ export default function OnboardingScreen() {
                   maxWidth: 320,
                 }}
               >
-                Guided A1 to C1 lessons with live pronunciation scoring. Free forever, works offline.
+                50 structured CEFR lessons across 14 units (A1 to C1) with live speaking feedback. Free forever, offline.
               </Text>
 
               {/* Single Cardless Floating Voice Pill (Speak × Endel minimalism) */}
