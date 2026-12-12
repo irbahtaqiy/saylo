@@ -1,7 +1,6 @@
-import React, { useEffect, useId, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import {
   Animated,
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -9,9 +8,16 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
-import { getCardRetrievability, isCardDue } from '../../engine/fsrs';
-import { getSloEvolutionStage } from '../../engine/personalizer';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  LinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import type { SayloPalette } from '../../theme/tokens';
@@ -20,7 +26,7 @@ import type { SrsCard } from '../../types/saylo';
 export type SloMood = 'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate';
 
 interface SloCompanionProps {
-  cards: SrsCard[];
+  cards?: SrsCard[];
   palette: SayloPalette;
   mood?: SloMood;
   size?: 'hero' | 'medium' | 'compact';
@@ -29,43 +35,22 @@ interface SloCompanionProps {
   onPress?: () => void;
 }
 
-const SLO_ASSETS = {
-  wave: require('../../../assets/mascot/slo.png'),
-  curious: require('../../../assets/mascot/slo-curious.png'),
-  celebrate: require('../../../assets/mascot/slo-celebrate.png'),
-} as const;
-
-const STAGE_TITLES: Record<1 | 2 | 3 | 4, string> = {
-  1: 'Drift',
-  2: 'Breeze',
-  3: 'Voyager',
-  4: 'Sky Master',
-};
-
-const ORBIT_SLOTS = [
-  { left: 6, top: 24 },
-  { right: 6, top: 18 },
-  { left: 4, bottom: 32 },
-  { right: 4, bottom: 26 },
-] as const;
-
-function resolveMascotAsset(mood: SloMood) {
-  if (mood === 'curious') return SLO_ASSETS.curious;
-  if (mood === 'celebrate') return SLO_ASSETS.celebrate;
-  return SLO_ASSETS.wave;
-}
-
+// Simple, unmistakable 3-element brand mascot:
+// 1) Rounded sky-white speech-pebble silhouette ("Saylo" = Say + Sail)
+// 2) Signature #D63694 Hot Pink spark-fin crest on top (instant recall at any size)
+// 3) Minimal expressive pill eyes + warm smile adapting cleanly per mood
 export function SloCompanion({
-  cards,
   palette,
   mood = 'calm',
   size = 'hero',
-  showOrbit = true,
   message,
   onPress,
 }: SloCompanionProps) {
   const uid = useId().replace(/:/g, '');
-  const auraGradId = `slo3dAura_${uid}`;
+  const bodyGradId = `sloMinBody_${uid}`;
+  const crestGradId = `sloMinCrest_${uid}`;
+  const haloGradId = `sloMinHalo_${uid}`;
+
   const tapScale = useRef(new Animated.Value(1)).current;
   const prevMoodRef = useRef<SloMood>(mood);
 
@@ -74,7 +59,7 @@ export function SloCompanion({
       prevMoodRef.current = mood;
       Animated.sequence([
         Animated.spring(tapScale, {
-          toValue: 1.06,
+          toValue: 1.07,
           speed: 30,
           bounciness: 12,
           useNativeDriver: true,
@@ -89,43 +74,10 @@ export function SloCompanion({
     }
   }, [mood, tapScale]);
 
-  const nowMs = Date.now();
-  const practicedCount = useMemo(
-    () => cards.filter((c) => c.reps > 0).length,
-    [cards]
-  );
-  const evolution = useMemo(
-    () => getSloEvolutionStage(practicedCount),
-    [practicedCount]
-  );
-  const stageName = STAGE_TITLES[evolution.stage];
-  const activeAsset = resolveMascotAsset(mood);
-
   const isCompact = size === 'compact';
   const isMedium = size === 'medium';
-
-  const floatingWords = useMemo(() => {
-    if (!showOrbit || isCompact) return [];
-    const learned = cards
-      .filter((c) => c.reps > 0)
-      .sort((a, b) => getCardRetrievability(a, nowMs) - getCardRetrievability(b, nowMs))
-      .slice(0, isMedium ? 2 : 4)
-      .map((c) => ({
-        id: c.cardId,
-        term: c.term.length > 12 ? `${c.term.slice(0, 11)}..` : c.term,
-        fading: isCardDue(c, nowMs),
-      }));
-
-    if (learned.length > 0) return learned;
-
-    const starterSeeds = [
-      { id: 'seed-1', term: 'a / an / the', fading: false },
-      { id: 'seed-2', term: 'could I', fading: false },
-      { id: 'seed-3', term: 'is hot', fading: false },
-      { id: 'seed-4', term: 'went', fading: false },
-    ];
-    return isMedium ? starterSeeds.slice(0, 2) : starterSeeds;
-  }, [cards, nowMs, showOrbit, isCompact, isMedium]);
+  const svgDim = isCompact ? 54 : isMedium ? 104 : 156;
+  const isDark = palette.mode === 'dark';
 
   const handlePress = () => {
     if (!onPress) return;
@@ -133,7 +85,7 @@ export function SloCompanion({
     triggerHaptic('light');
     Animated.sequence([
       Animated.spring(tapScale, {
-        toValue: 1.09,
+        toValue: 1.1,
         speed: 30,
         bounciness: 14,
         useNativeDriver: true,
@@ -148,29 +100,121 @@ export function SloCompanion({
     onPress();
   };
 
+  const mascotSvg = (
+    <Svg
+      width={svgDim}
+      height={svgDim}
+      viewBox="0 0 120 120"
+      accessibilityLabel={`Slo mascot (${mood})`}
+    >
+      <Defs>
+        {/* Clean porcelain-white body with subtle sky-blue lower glow */}
+        <LinearGradient id={bodyGradId} x1="20%" y1="0%" x2="80%" y2="100%">
+          <Stop offset="0%" stopColor={isDark ? '#F8FAFC' : '#FFFFFF'} />
+          <Stop offset="72%" stopColor={isDark ? '#E2F1FC' : '#F3FAFF'} />
+          <Stop offset="100%" stopColor={isDark ? '#B9E2FE' : '#D6EEFF'} />
+        </LinearGradient>
+
+        {/* Signature #D63694 Hot Pink top sail-spark crest */}
+        <LinearGradient id={crestGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#FF5BB7" />
+          <Stop offset="100%" stopColor="#D63694" />
+        </LinearGradient>
+
+        {/* Soft ambient sky-pink backdrop glow */}
+        <RadialGradient id={haloGradId} cx="50%" cy="52%" r="50%">
+          <Stop offset="0%" stopColor="#38BDF8" stopOpacity={isDark ? 0.30 : 0.24} />
+          <Stop offset="60%" stopColor="#D63694" stopOpacity={isDark ? 0.18 : 0.14} />
+          <Stop offset="100%" stopColor="#D63694" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+
+      {!isCompact ? <Circle cx={60} cy={62} r={52} fill={`url(#${haloGradId})`} /> : null}
+
+      {/* Soft ground shadow */}
+      <Ellipse
+        cx={60}
+        cy={108}
+        rx={26}
+        ry={4.5}
+        fill={isDark ? '#000000' : '#026AA2'}
+        opacity={isDark ? 0.45 : 0.13}
+      />
+
+      {/* Signature Hot Pink Sail-Spark Crest perched cleanly on top */}
+      <Path
+        d="M57 25 C55 12 66 8 73 16 C77 20 74 28 65 29 Z"
+        fill={`url(#${crestGradId})`}
+      />
+
+      {/* Minimalist Iconic Speech-Pebble Body (clean silhouette with tiny speech-tail bottom-left) */}
+      <Path
+        d="M60 25 C84 25 99 41 99 63 C99 84 84 98 60 98 C50 98 42 96 35 92 L22 97 L27 84 C23 78 21 71 21 63 C21 41 36 25 60 25 Z"
+        fill={`url(#${bodyGradId})`}
+        stroke={isDark ? 'rgba(125, 211, 252, 0.35)' : '#CFE9FC'}
+        strokeWidth={2}
+      />
+
+      {/* Crisp Sky-Blue Accent Dot (little blush cheeks) */}
+      <Ellipse cx={38} cy={70} rx={5.5} ry={3.2} fill="#FF8AD0" opacity={0.48} />
+      <Ellipse cx={82} cy={70} rx={5.5} ry={3.2} fill="#FF8AD0" opacity={0.48} />
+
+      {/* Expressive Minimalist Face (instant mood clarity, zero clutter) */}
+      {mood === 'celebrate' ? (
+        <>
+          <Path
+            d="M41 59 Q47 51 53 59"
+            stroke="#0B1F33"
+            strokeWidth={4}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Path
+            d="M67 59 Q73 51 79 59"
+            stroke="#0B1F33"
+            strokeWidth={4}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Path
+            d="M52 70 Q60 79 68 70"
+            stroke="#0B1F33"
+            strokeWidth={3.5}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      ) : mood === 'curious' ? (
+        <>
+          <Rect x={43} y={51} width={7.5} height={13} rx={3.75} fill="#0B1F33" />
+          <Circle cx={45.5} cy={54.5} r={1.8} fill="#FFFFFF" />
+          <Circle cx={73} cy={58} r={5.4} fill="#0B1F33" />
+          <Circle cx={71.2} cy={56} r={1.8} fill="#FFFFFF" />
+          <Circle cx={60} cy={73} r={2.8} fill="#0B1F33" />
+        </>
+      ) : (
+        <>
+          <Rect x={43} y={51} width={7.5} height={13.5} rx={3.75} fill="#0B1F33" />
+          <Circle cx={45.5} cy={54.5} r={1.8} fill="#FFFFFF" />
+          <Rect x={69.5} y={51} width={7.5} height={13.5} rx={3.75} fill="#0B1F33" />
+          <Circle cx={72} cy={54.5} r={1.8} fill="#FFFFFF" />
+          <Path
+            d="M53.5 71 Q60 76.5 66.5 71"
+            stroke="#0B1F33"
+            strokeWidth={3.2}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      )}
+    </Svg>
+  );
+
   if (isCompact) {
     return (
       <View style={styles.compactRow}>
-        <Animated.View
-          style={[
-            styles.compactAvatarWrap,
-            {
-              backgroundColor:
-                palette.mode === 'dark' ? 'rgba(214, 54, 148, 0.16)' : '#FDF2F8',
-              borderColor:
-                palette.mode === 'dark'
-                  ? 'rgba(240, 98, 181, 0.34)'
-                  : 'rgba(214, 54, 148, 0.22)',
-              transform: [{ scale: tapScale }],
-            },
-          ]}
-        >
-          <Image
-            source={activeAsset}
-            resizeMode="contain"
-            accessibilityLabel={`Slo mascot (${mood})`}
-            style={styles.compactImg}
-          />
+        <Animated.View style={{ transform: [{ scale: tapScale }] }}>
+          {mascotSvg}
         </Animated.View>
         {message ? (
           <View
@@ -191,206 +235,54 @@ export function SloCompanion({
     );
   }
 
-  const stageHeight = isMedium ? 164 : 226;
-  const imgSize = isMedium ? 144 : 206;
-  const haloRadius = isMedium ? 75 : 104;
-
   return (
     <Pressable
       onPress={handlePress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`Slo mascot (${mood}) at ${stageName} stage with ${practicedCount} practiced words`}
+      accessibilityLabel={`Slo mascot (${mood})`}
       style={({ pressed }) => [
-        styles.heroWrap,
-        { opacity: pressed && onPress ? 0.94 : 1 },
+        styles.centerWrap,
+        { opacity: pressed && onPress ? 0.92 : 1 },
         Platform.OS === 'web' && onPress ? ({ cursor: 'pointer' } as ViewStyle) : null,
       ]}
     >
-      <View style={[styles.stageBox, { height: stageHeight }]}>
-        <Svg
-          width={stageHeight + 60}
-          height={stageHeight}
-          viewBox={`0 0 ${stageHeight + 60} ${stageHeight}`}
-          style={styles.haloSvg}
-        >
-          <Defs>
-            <RadialGradient id={auraGradId} cx="50%" cy="46%" r="50%">
-              <Stop
-                offset="0%"
-                stopColor="#D63694"
-                stopOpacity={
-                  mood === 'celebrate'
-                    ? palette.mode === 'dark'
-                      ? 0.42
-                      : 0.30
-                    : palette.mode === 'dark'
-                    ? 0.34
-                    : 0.24
-                }
-              />
-              <Stop
-                offset="52%"
-                stopColor="#38BDF8"
-                stopOpacity={palette.mode === 'dark' ? 0.22 : 0.20}
-              />
-              <Stop offset="100%" stopColor="#38BDF8" stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle
-            cx={(stageHeight + 60) / 2}
-            cy={stageHeight * 0.46}
-            r={haloRadius}
-            fill={`url(#${auraGradId})`}
-          />
-          <Ellipse
-            cx={(stageHeight + 60) / 2}
-            cy={stageHeight - 9}
-            rx={mood === 'celebrate' ? (isMedium ? 28 : 38) : isMedium ? 36 : 48}
-            ry={isMedium ? 5.5 : 7}
-            fill={palette.mode === 'dark' ? '#000000' : '#026AA2'}
-            opacity={palette.mode === 'dark' ? 0.44 : 0.14}
-          />
-        </Svg>
-
-        {floatingWords.map((word, idx) => {
-          const slot = ORBIT_SLOTS[idx % ORBIT_SLOTS.length];
-          return (
-            <View
-              key={word.id}
-              pointerEvents="none"
-              style={[
-                styles.orbitPill,
-                slot,
-                {
-                  backgroundColor: palette.surfaceGlass,
-                  borderColor: word.fading ? palette.accentPop : palette.borderSubtle,
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      backdropFilter: 'blur(10px)',
-                      WebkitBackdropFilter: 'blur(10px)',
-                      boxShadow: '0 4px 14px rgba(2, 119, 189, 0.08)',
-                    } as unknown as ViewStyle)
-                  : null,
-              ]}
-            >
-              {word.fading ? (
-                <View style={[styles.orbitDot, { backgroundColor: palette.accentPop }]} />
-              ) : null}
-              <Text
-                style={{
-                  color: word.fading ? palette.accent : palette.inkMuted,
-                  fontSize: 11,
-                  fontWeight: '700',
-                }}
-              >
-                {word.term}
-              </Text>
-            </View>
-          );
-        })}
-
-        <Animated.View
-          style={[
-            { transform: [{ scale: tapScale }] },
-            Platform.OS === 'web'
-              ? ({ animation: 'sloFloat 4.2s ease-in-out infinite' } as unknown as ViewStyle)
-              : null,
-          ]}
-        >
-          <Image
-            source={activeAsset}
-            resizeMode="contain"
-            accessibilityLabel={`3D Slo the Sky-Axolotl mascot (${mood})`}
-            style={{ width: imgSize, height: imgSize }}
-          />
-        </Animated.View>
-      </View>
-
+      <Animated.View
+        style={[
+          { transform: [{ scale: tapScale }] },
+          Platform.OS === 'web'
+            ? ({ animation: 'sloFloat 4.2s ease-in-out infinite' } as unknown as ViewStyle)
+            : null,
+        ]}
+      >
+        {mascotSvg}
+      </Animated.View>
       {message ? (
-        <View
-          style={[
-            styles.heroMessagePill,
-            {
-              backgroundColor: palette.surfaceGlass,
-              borderColor: palette.borderSubtle,
-            },
-          ]}
+        <Text
+          style={{
+            color: palette.inkMuted,
+            fontSize: 13.5,
+            fontWeight: '600',
+            textAlign: 'center',
+            marginTop: 2,
+          }}
         >
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: 13.5,
-              fontWeight: '600',
-              textAlign: 'center',
-              lineHeight: 19,
-            }}
-          >
-            {message}
-          </Text>
-        </View>
+          {message}
+        </Text>
       ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  heroWrap: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  stageBox: {
-    width: '100%',
-    maxWidth: 356,
+  centerWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-  },
-  haloSvg: {
-    position: 'absolute',
-  },
-  orbitPill: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-    zIndex: 5,
-  },
-  orbitDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  heroMessagePill: {
-    marginTop: 2,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    borderWidth: 1,
-    maxWidth: 320,
   },
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  compactAvatarWrap: {
-    width: 66,
-    height: 66,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  compactImg: {
-    width: 62,
-    height: 62,
   },
   compactBubble: {
     flex: 1,
