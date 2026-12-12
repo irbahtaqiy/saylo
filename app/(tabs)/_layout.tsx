@@ -5,6 +5,7 @@ import {
   BookSearchIcon,
   IslandIcon,
   LanternIcon,
+  MicIcon,
   ProfileIcon,
 } from '../../src/components/ui/SayloIcons';
 import { isCardDue } from '../../src/engine/fsrs';
@@ -16,9 +17,10 @@ type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tab
 
 const TAB_ROUTES: Record<
   string,
-  '/(tabs)' | '/(tabs)/scenes' | '/(tabs)/vault' | '/(tabs)/profile'
+  '/(tabs)' | '/(tabs)/speak' | '/(tabs)/scenes' | '/(tabs)/vault' | '/(tabs)/profile'
 > = {
   index: '/(tabs)',
+  speak: '/(tabs)/speak',
   scenes: '/(tabs)/scenes',
   vault: '/(tabs)/vault',
   profile: '/(tabs)/profile',
@@ -90,6 +92,8 @@ function FloatingDock({ state, descriptors }: TabBarProps) {
               <View style={styles.iconBox}>
                 {route.name === 'index' ? (
                   <IslandIcon size={19} color={iconColor} />
+                ) : route.name === 'speak' ? (
+                  <MicIcon size={19} color={iconColor} />
                 ) : route.name === 'scenes' ? (
                   <LanternIcon size={19} color={iconColor} />
                 ) : route.name === 'vault' ? (
@@ -128,6 +132,7 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: 'Path' }} />
+      <Tabs.Screen name="speak" options={{ title: 'Speak' }} />
       <Tabs.Screen name="scenes" options={{ title: 'Scenes' }} />
       <Tabs.Screen name="vault" options={{ title: 'Vault' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
