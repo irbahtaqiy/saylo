@@ -216,6 +216,58 @@ export const GRAMMAR_TIPS: Record<string, GrammarTip> = {
       vi: 'Sau "should" dùng thẳng động từ nguyên mẫu, không thêm "to".',
     },
   },
+  conditionals_second: {
+    id: 'conditionals_second',
+    title: 'Hypothetical Ideas (Second Conditional)',
+    pattern: 'If + past simple, Subject + would + base verb',
+    coreRule:
+      'Use the past form in the "If" clause to talk about unreal or imagined present/future scenarios, then pair it with "would + base verb". Never put "would" inside the "If" clause.',
+    correctExample: 'If I had more time, I would launch a podcast.',
+    wrongExample: 'If I would have more time, I would launch a podcast.',
+    l1Notes: {
+      id: 'Kata "would" hanya muncul di bagian hasil, jangan taruh di belakang "If". Gunakan verb-2 setelah "If": "If I had..., I would...".',
+      ja: '仮定法過去では If 節に過去形を使い、would は主節だけに置きます。',
+      es: 'Nunca pongas "would" dentro de la cláusula "If": usa pasado simple ("If I had...") y luego "would".',
+    },
+  },
+  passive_natural: {
+    id: 'passive_natural',
+    title: 'Clear Professional Passive Voice',
+    pattern: 'Object + was / were / has been + past participle',
+    coreRule:
+      'Use the passive voice in updates and reports when the result matters more than who performed the action.',
+    correctExample: 'The final proposal was approved yesterday morning.',
+    wrongExample: 'The final proposal approved yesterday morning.',
+    l1Notes: {
+      id: 'Dalam bahasa Inggris, kalimat pasif wajib memakai "be + verb-3": "was approved" (disetujui), bukan hanya "approved".',
+      ja: '受動態は必ず be動詞 + 過去分詞 にします。動作の受け手を主語にして結果を明確に伝えます。',
+    },
+  },
+  nuance_connectors: {
+    id: 'nuance_connectors',
+    title: 'Executive Contrast Connectors',
+    pattern: 'Although + clause, main clause (never add "but")',
+    coreRule:
+      'Connect contrasting ideas cleanly with "Although", "Even though", or "Whereas". When you start a sentence with "Although", never add "but" in the second half.',
+    correctExample: 'Although the timeline is tight, we will deliver on Friday.',
+    wrongExample: 'Although the timeline is tight, but we will deliver on Friday.',
+    l1Notes: {
+      id: 'Dalam bahasa Indonesia sering ada "Walaupun ..., tapi ...". Dalam bahasa Inggris, pilih salah satu: kalau sudah pakai "Although", jangan tambahkan "but".',
+      ja: 'Although と but は同時に使いません。どちらか一つで逆接を表します。',
+    },
+  },
+  idiomatic_fluency: {
+    id: 'idiomatic_fluency',
+    title: 'Near-Native Idiomatic Framing',
+    pattern: 'Natural idiom + concrete point (on the same page / weigh the pros and cons)',
+    coreRule:
+      'Fluent C1 speakers anchor complex arguments with crisp everyday idioms that signal clarity and collaboration without sounding stiff.',
+    correctExample: 'Before we decide, let us weigh the pros and cons together.',
+    wrongExample: 'Before we decide, let us count the goods and bads together.',
+    l1Notes: {
+      id: 'Frasa idiom seperti "on the same page" (sepemahaman) atau "weigh the pros and cons" (menimbang plus-minus) membuat ucapan bahasa Inggris terdengar sangat natural di level mahir.',
+    },
+  },
 };
 
 export function getGrammarTip(tipId: string): GrammarTip {

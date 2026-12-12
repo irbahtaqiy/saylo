@@ -38,24 +38,38 @@ export interface LevelTrackGoal {
 export const LEVEL_TRACK_GOALS: Record<CefrLevel, LevelTrackGoal> = {
   A1: {
     level: 'A1',
-    label: 'Beginner (A1)',
+    label: 'Foundation (A1)',
     goalTitle: 'Build Clean English Sentences from Zero',
     goalDescription:
-      'Master core words, articles (a/an/the), linking verbs (am/is/are), polite requests, and past tense step by step.',
+      'Master core words, articles (a/an/the), linking verbs (am/is/are), polite requests, past tense, and future plans step by step.',
   },
   A2: {
     level: 'A2',
-    label: 'Elementary (A2)',
+    label: 'Builder (A2)',
     goalTitle: 'Speak Smoothly in Travel & Daily Life',
     goalDescription:
-      'Master exact location prepositions (at/on/in), mandatory subject "It", and polite indirect questions.',
+      'Master exact location prepositions (at/on/in), mandatory subject "It", polite indirect questions, and natural comparisons.',
   },
   B1: {
     level: 'B1',
-    label: 'Intermediate (B1)',
+    label: 'Conversational (B1)',
     goalTitle: 'Sound Natural at Work & With Friends',
     goalDescription:
-      'Master Present Perfect duration (for/since), diplomatic workplace English, clean relative clauses, and phrasal verbs.',
+      'Master Present Perfect (for/since), diplomatic workplace speech, clean relative clauses, phrasal verbs, and warm advice.',
+  },
+  B2: {
+    level: 'B2',
+    label: 'Fluent Pro (B2)',
+    goalTitle: 'Express Complex Ideas & Lead Meetings',
+    goalDescription:
+      'Master hypothetical second conditionals, professional passive updates, and persuasive recommendations out loud.',
+  },
+  C1: {
+    level: 'C1',
+    label: 'Near-Native (C1)',
+    goalTitle: 'Speak with Executive Nuance & Idioms',
+    goalDescription:
+      'Master contrast connectors (although/whereas), natural leadership idioms, and confident strategic speaking.',
   },
 };
 
@@ -655,6 +669,236 @@ export const MASTERY_STEPS: MasteryStep[] = [
       },
     ],
   },
+  // B2 Fluent Pro Track (3 Sequential Milestones)
+  {
+    id: 'step-b2-1',
+    stepNumber: 1,
+    level: 'B2',
+    title: 'Hypotheticals ("If + past, would...")',
+    subtitle: 'Discuss imagined ideas and bold possibilities fluently',
+    achievementName: 'Visionary Thinker',
+    estimatedMinutes: 4,
+    xpReward: 50,
+    grammarTipId: 'conditionals_second',
+    conceptSummary:
+      'To imagine an alternative present or future, pair "If + past simple" with "would + base verb". Keep "would" strictly in the result clause, never right after "If".',
+    keyTakeaways: [
+      'If + past simple -> If I had more time, I would launch a podcast',
+      'Polite expert advice -> If you asked me, I would recommend starting small',
+      'Never double "would" -> avoid "If I would have..."',
+    ],
+    practiceItems: [
+      {
+        id: 'b2-1-p1',
+        mode: 'word_bank',
+        prompt: 'Build the clean second conditional sentence:',
+        spokenText: 'If I had more time, I would launch a podcast.',
+        expectedAnswer: 'If I had more time, I would launch a podcast.',
+        acceptedVariants: ['If I had more time I would launch a podcast'],
+        wordBank: ['If', 'I', 'had', 'more', 'time', 'I', 'would', 'launch', 'a', 'podcast'],
+        hint: 'Use past simple "had" after "If", then "would launch".',
+        cardIds: ['b2-if-i-had'],
+      },
+      {
+        id: 'b2-1-p2',
+        mode: 'type_translate',
+        prompt: 'Type the fluent recommendation: "If you asked me, I would recommend starting small."',
+        spokenText: 'If you asked me, I would recommend starting small.',
+        expectedAnswer: 'If you asked me, I would recommend starting small.',
+        acceptedVariants: [
+          'If you asked me I would recommend starting small',
+          "If you asked me, I'd recommend starting small",
+        ],
+        hint: 'Pair "asked" with "would recommend".',
+        cardIds: ['b2-would-recommend'],
+      },
+    ],
+  },
+  {
+    id: 'step-b2-2',
+    stepNumber: 2,
+    level: 'B2',
+    title: 'Professional Passive Updates',
+    subtitle: 'Report approvals and resolved issues with executive clarity',
+    achievementName: 'Clear Reporter',
+    estimatedMinutes: 4,
+    xpReward: 50,
+    grammarTipId: 'passive_natural',
+    conceptSummary:
+      'In work updates, put the outcome first using "was / were / has been + past participle". This keeps reports objective, concise, and immediately clear.',
+    keyTakeaways: [
+      'Past decision -> The final proposal was approved yesterday morning',
+      'Recent fix -> The payment issue has been resolved for all users',
+      'Always keep "be" -> never "The proposal approved yesterday"',
+    ],
+    practiceItems: [
+      {
+        id: 'b2-2-p1',
+        mode: 'word_bank',
+        prompt: 'Build the professional status update:',
+        spokenText: 'The final proposal was approved yesterday morning.',
+        expectedAnswer: 'The final proposal was approved yesterday morning.',
+        acceptedVariants: ['The final proposal was approved yesterday morning'],
+        wordBank: ['The', 'final', 'proposal', 'was', 'approved', 'yesterday', 'morning'],
+        hint: 'Connect "proposal" with "was approved".',
+        cardIds: ['b2-was-approved'],
+      },
+      {
+        id: 'b2-2-p2',
+        mode: 'type_translate',
+        prompt: 'Type the resolved-issue report: "The payment issue has been resolved for all users."',
+        spokenText: 'The payment issue has been resolved for all users.',
+        expectedAnswer: 'The payment issue has been resolved for all users.',
+        acceptedVariants: ['The payment issue has been resolved for all users'],
+        hint: 'Use "has been resolved".',
+        cardIds: ['b2-has-been-resolved'],
+      },
+    ],
+  },
+  {
+    id: 'step-b2-3',
+    stepNumber: 3,
+    level: 'B2',
+    title: 'Persuasive Speaking & Recommendations',
+    subtitle: 'Combine soft framing with concrete recommendations aloud',
+    achievementName: 'Fluent Pro',
+    estimatedMinutes: 4,
+    xpReward: 55,
+    grammarTipId: 'conditionals_second',
+    conceptSummary:
+      'Fluent B2 speakers soften strong opinions with "I would recommend..." and back them with clear results so teams feel respected and convinced.',
+    keyTakeaways: [
+      'Soften authority -> I would recommend starting small',
+      'Acknowledge + pivot -> I see your point, though we need more time',
+      'Report outcome -> The final proposal was approved yesterday morning',
+    ],
+    practiceItems: [
+      {
+        id: 'b2-3-p1',
+        mode: 'listen_choose',
+        prompt: 'Listen and pick the most natural B2 recommendation:',
+        spokenText: 'If you asked me, I would recommend starting small.',
+        expectedAnswer: 'If you asked me, I would recommend starting small.',
+        acceptedVariants: ['If you asked me I would recommend starting small'],
+        options: [
+          'If you asked me, I would recommend starting small.',
+          'If you would ask me, I recommend start small.',
+          'You must starting small right now.',
+        ],
+        hint: 'Listen for "If you asked me, I would recommend..."',
+        cardIds: ['b2-would-recommend'],
+      },
+    ],
+  },
+  // C1 Near-Native Mastery Track (3 Sequential Milestones)
+  {
+    id: 'step-c1-1',
+    stepNumber: 1,
+    level: 'C1',
+    title: 'Executive Contrast ("Although...")',
+    subtitle: 'Balance constraints and commitments in one sharp sentence',
+    achievementName: 'Nuance Master',
+    estimatedMinutes: 4,
+    xpReward: 60,
+    grammarTipId: 'nuance_connectors',
+    conceptSummary:
+      'Start with "Although" to acknowledge a constraint gracefully, then land your main commitment cleanly after the comma without ever inserting "but".',
+    keyTakeaways: [
+      'Although + constraint, commitment -> Although the timeline is tight, we will deliver on Friday',
+      'Never pair "Although" with "but" in the same sentence',
+      'Pause briefly at the comma when speaking aloud for natural emphasis',
+    ],
+    practiceItems: [
+      {
+        id: 'c1-1-p1',
+        mode: 'word_bank',
+        prompt: 'Build the executive contrast sentence without adding "but":',
+        spokenText: 'Although the timeline is tight, we will deliver on Friday.',
+        expectedAnswer: 'Although the timeline is tight, we will deliver on Friday.',
+        acceptedVariants: ['Although the timeline is tight we will deliver on Friday'],
+        wordBank: ['Although', 'the', 'timeline', 'is', 'tight', 'we', 'will', 'deliver', 'on', 'Friday', 'but'],
+        hint: 'Leave out the decoy tile "but".',
+        cardIds: ['c1-although-tight'],
+      },
+    ],
+  },
+  {
+    id: 'step-c1-2',
+    stepNumber: 2,
+    level: 'C1',
+    title: 'Leadership Idioms in Action',
+    subtitle: 'Align teams effortlessly with natural high-fluency expressions',
+    achievementName: 'Idiomatic Voice',
+    estimatedMinutes: 4,
+    xpReward: 60,
+    grammarTipId: 'idiomatic_fluency',
+    conceptSummary:
+      'High-fluency C1 speakers use crisp everyday idioms like "on the same page" and "cut to the chase" to guide discussions naturally without jargon.',
+    keyTakeaways: [
+      'on the same page -> Let us make sure everyone is on the same page before launch',
+      'cut to the chase -> Let us cut to the chase and review the core numbers',
+      'Speak idioms smoothly as a single connected rhythm unit',
+    ],
+    practiceItems: [
+      {
+        id: 'c1-2-p1',
+        mode: 'type_translate',
+        prompt: 'Type the natural alignment line: "Let us make sure everyone is on the same page before launch."',
+        spokenText: 'Let us make sure everyone is on the same page before launch.',
+        expectedAnswer: 'Let us make sure everyone is on the same page before launch.',
+        acceptedVariants: [
+          "Let's make sure everyone is on the same page before launch",
+          'Let us make sure everyone is on the same page before launch',
+        ],
+        hint: 'Include the idiom "on the same page".',
+        cardIds: ['c1-on-the-same-page'],
+      },
+      {
+        id: 'c1-2-p2',
+        mode: 'word_bank',
+        prompt: 'Build the crisp focus phrase:',
+        spokenText: 'Let us cut to the chase and review the core numbers.',
+        expectedAnswer: 'Let us cut to the chase and review the core numbers.',
+        acceptedVariants: ["Let's cut to the chase and review the core numbers"],
+        wordBank: ['Let', 'us', 'cut', 'to', 'the', 'chase', 'and', 'review', 'the', 'core', 'numbers'],
+        hint: '"cut to the chase" means jump directly to the main point.',
+        cardIds: ['c1-cut-to-the-chase'],
+      },
+    ],
+  },
+  {
+    id: 'step-c1-3',
+    stepNumber: 3,
+    level: 'C1',
+    title: 'Strategic Decision & Near-Native Flow',
+    subtitle: 'Weigh trade-offs calmly and speak with full command',
+    achievementName: 'Near-Native Master',
+    estimatedMinutes: 5,
+    xpReward: 75,
+    grammarTipId: 'idiomatic_fluency',
+    conceptSummary:
+      'True mastery means thinking directly in English, framing trade-offs clearly with "weigh the pros and cons", and delivering your point aloud with calm cadence.',
+    keyTakeaways: [
+      'weigh the pros and cons -> Before we decide, let us weigh the pros and cons together',
+      'Combine calm pacing, clear word stress, and natural pauses at commas',
+      'You are ready to converse across daily life, travel, and global leadership',
+    ],
+    practiceItems: [
+      {
+        id: 'c1-3-p1',
+        mode: 'type_translate',
+        prompt: 'Type the C1 decision line: "Before we decide, let us weigh the pros and cons together."',
+        spokenText: 'Before we decide, let us weigh the pros and cons together.',
+        expectedAnswer: 'Before we decide, let us weigh the pros and cons together.',
+        acceptedVariants: [
+          "Before we decide, let's weigh the pros and cons together",
+          'Before we decide let us weigh the pros and cons together',
+        ],
+        hint: 'Use "weigh the pros and cons together".',
+        cardIds: ['c1-pros-and-cons'],
+      },
+    ],
+  },
 ];
 
 export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
@@ -663,4 +907,9 @@ export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
 
 export function findMasteryStepById(stepId: string): MasteryStep | null {
   return MASTERY_STEPS.find((s) => s.id === stepId) ?? null;
+}
+
+export function getStepSpeakSentence(step: MasteryStep): string {
+  const last = step.practiceItems[step.practiceItems.length - 1];
+  return last?.spokenText ?? step.practiceItems[0]?.spokenText ?? step.title;
 }

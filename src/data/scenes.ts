@@ -484,7 +484,7 @@ export function rankScenesForLearner(
   goals: LearningGoal[],
   cefrLevel: CefrLevel
 ): LiveScene[] {
-  const rank: Record<CefrLevel, number> = { A1: 1, A2: 2, B1: 3 };
+  const rank: Record<CefrLevel, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5 };
   const goalSet = new Set(goals);
   return [...scenes].sort((a, b) => {
     const scoreA =
