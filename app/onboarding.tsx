@@ -166,7 +166,7 @@ export default function OnboardingScreen() {
               <Text
                 style={{
                   color: palette.ink,
-                  fontSize: 23,
+                  fontSize: 24,
                   fontWeight: '800',
                   letterSpacing: -0.7,
                   fontFamily: DISPLAY_FONT,
@@ -174,36 +174,68 @@ export default function OnboardingScreen() {
               >
                 Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
               </Text>
-              <Pressable
-                onPress={() =>
-                  void updateProfile({
-                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                  })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-                style={({ pressed }) => [
-                  styles.circleBtn,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    borderWidth: 1,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <ThemeToggleIcon
-                  size={17}
-                  color={palette.ink}
-                  isDark={palette.mode === 'dark'}
-                />
-              </Pressable>
+
+              <View style={styles.topRightRow}>
+                <View
+                  style={[
+                    styles.cefrPill,
+                    {
+                      backgroundColor: palette.surfaceGlass,
+                      borderColor: palette.borderSubtle,
+                    },
+                  ]}
+                >
+                  <View style={[styles.pinkMiniDot, { backgroundColor: palette.accentPop }]} />
+                  <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>
+                    A1–C1 · Free
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() =>
+                    void updateProfile({
+                      themeMode: palette.mode === 'dark' ? 'light' : 'dark',
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
+                  style={({ pressed }) => [
+                    styles.circleBtn,
+                    {
+                      backgroundColor: palette.surfaceGlass,
+                      borderColor: palette.borderSubtle,
+                      borderWidth: 1,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <ThemeToggleIcon
+                    size={17}
+                    color={palette.ink}
+                    isDark={palette.mode === 'dark'}
+                  />
+                </Pressable>
+              </View>
             </View>
 
-            {/* Airy Cardless Center Stage: Slo + Bold Editorial Statement */}
+            {/* Centered Balanced Sculptural Stage */}
             <View style={styles.airyCenter}>
-              <View style={styles.mascotStage}>
+              <View
+                style={[
+                  styles.mascotGlassHalo,
+                  {
+                    backgroundColor:
+                      palette.mode === 'dark'
+                        ? 'rgba(14, 24, 40, 0.55)'
+                        : 'rgba(255, 255, 255, 0.72)',
+                    borderColor:
+                      palette.mode === 'dark'
+                        ? 'rgba(56, 189, 248, 0.2)'
+                        : 'rgba(255, 255, 255, 0.95)',
+                  },
+                ]}
+              >
                 <SloCompanion
                   cards={[]}
                   palette={palette}
@@ -221,27 +253,29 @@ export default function OnboardingScreen() {
                   letterSpacing: -1.3,
                   lineHeight: 43,
                   fontFamily: DISPLAY_FONT,
+                  textAlign: 'center',
                   marginTop: 22,
                 }}
               >
-                Speak English,{'\n'}
-                <Text style={{ color: palette.primary }}>feel natural</Text>
+                Speak English{'\n'}
+                <Text style={{ color: palette.primaryInk }}>naturally</Text>
                 <Text style={{ color: palette.accentPop }}>.</Text>
               </Text>
 
               <Text
                 style={{
                   color: palette.inkMuted,
-                  fontSize: 15.5,
-                  lineHeight: 23,
-                  marginTop: 12,
-                  maxWidth: 320,
+                  fontSize: 15,
+                  lineHeight: 22,
+                  textAlign: 'center',
+                  marginTop: 10,
+                  maxWidth: 310,
                 }}
               >
-                50 structured CEFR lessons across 14 units (A1 to C1) with live speaking feedback. Free forever, offline.
+                50 structured Cambridge CEFR lessons across 14 units with live speaking feedback.
               </Text>
 
-              {/* Single Cardless Floating Voice Pill (Speak × Endel minimalism) */}
+              {/* Single Floating Interactive Voice Pill */}
               <Pressable
                 onPress={playDemoPhrase}
                 accessibilityRole="button"
@@ -249,11 +283,19 @@ export default function OnboardingScreen() {
                 style={({ pressed }) => [
                   styles.voicePill,
                   {
-                    backgroundColor: palette.mode === 'dark' ? palette.surface : '#F8FBFF',
+                    backgroundColor: palette.surface,
                     borderColor: isDemoSpeaking ? palette.accentPop : palette.borderSubtle,
                     opacity: pressed ? 0.86 : 1,
                   },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  Platform.OS === 'web'
+                    ? ({
+                        cursor: 'pointer',
+                        boxShadow:
+                          palette.mode === 'dark'
+                            ? '0 10px 28px rgba(0, 0, 0, 0.32)'
+                            : '0 10px 28px rgba(11, 18, 32, 0.06)',
+                      } as unknown as ViewStyle)
+                    : null,
                 ]}
               >
                 <View style={[styles.voiceDotBtn, { backgroundColor: palette.accentPop }]}>
@@ -263,7 +305,7 @@ export default function OnboardingScreen() {
                   style={{
                     flex: 1,
                     color: palette.ink,
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: '600',
                   }}
                   numberOfLines={1}
@@ -301,7 +343,7 @@ export default function OnboardingScreen() {
                   marginTop: 12,
                 }}
               >
-                20-second setup · No account or subscription
+                100% free & offline · No subscription ever
               </Text>
             </View>
           </View>
@@ -677,18 +719,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  airyCenter: {
-    marginTop: 8,
+  topRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  mascotStage: {
-    alignItems: 'flex-start',
-    marginLeft: -6,
+  cefrPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  pinkMiniDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  airyCenter: {
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  mascotGlassHalo: {
+    width: 204,
+    height: 204,
+    borderRadius: 102,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   voicePill: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    marginTop: 26,
+    marginTop: 22,
     paddingVertical: 6,
     paddingLeft: 6,
     paddingRight: 14,

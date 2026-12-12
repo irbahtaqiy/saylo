@@ -65,8 +65,8 @@ export function ActionButton({
         ? ({
             boxShadow:
               palette.mode === 'dark'
-                ? '0 8px 20px rgba(56, 189, 248, 0.24)'
-                : '0 8px 20px rgba(2, 119, 189, 0.22)',
+                ? '0 10px 26px rgba(248, 250, 252, 0.14)'
+                : '0 10px 26px rgba(11, 18, 32, 0.18)',
             transition:
               'transform 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease',
           } as unknown as ViewStyle)
