@@ -8,15 +8,15 @@ interface AmbientAuraBackgroundProps {
   height?: number;
 }
 
-// Luminous pure-white canvas bathed in balanced blurred Sky Blue (#38BDF8) and signature #D63694 Hot Pink blooms.
+// OKLCH-bridged Sky Blue -> Soft Periwinkle -> Electric Hot Pink luminous mesh (zero muddy mid-tones).
 export function AmbientAuraBackground({
   palette,
-  height = 440,
+  height = 420,
 }: AmbientAuraBackgroundProps) {
   const uid = useId().replace(/:/g, '');
-  const pinkId = `auraPink_${uid}`;
-  const skyId = `auraSky_${uid}`;
-  const cyanId = `auraCyan_${uid}`;
+  const skyId = `meshSky_${uid}`;
+  const bridgeId = `meshBridge_${uid}`;
+  const pinkId = `meshPink_${uid}`;
   const isDark = palette.mode === 'dark';
 
   return (
@@ -26,7 +26,7 @@ export function AmbientAuraBackground({
         styles.wrap,
         { height },
         Platform.OS === 'web'
-          ? ({ filter: 'blur(38px)', WebkitFilter: 'blur(38px)' } as unknown as ViewStyle)
+          ? ({ filter: 'blur(44px)', WebkitFilter: 'blur(44px)' } as unknown as ViewStyle)
           : null,
       ]}
     >
@@ -34,35 +34,34 @@ export function AmbientAuraBackground({
         width="100%"
         height="100%"
         preserveAspectRatio="none"
-        viewBox="0 0 420 440"
+        viewBox="0 0 420 420"
       >
         <Defs>
+          {/* Luminous Sky Blue anchor (hue ~215deg) */}
           <RadialGradient id={skyId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#38BDF8" stopOpacity={isDark ? 0.42 : 0.50} />
-            <Stop offset="55%" stopColor="#7DD3FC" stopOpacity={isDark ? 0.16 : 0.24} />
+            <Stop offset="0%" stopColor="#38BDF8" stopOpacity={isDark ? 0.44 : 0.48} />
+            <Stop offset="55%" stopColor="#7DD3FC" stopOpacity={isDark ? 0.16 : 0.22} />
             <Stop offset="100%" stopColor="#7DD3FC" stopOpacity={0} />
           </RadialGradient>
 
-          <RadialGradient id={pinkId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#FF1E8E" stopOpacity={isDark ? 0.52 : 0.44} />
-            <Stop offset="50%" stopColor="#FF52A8" stopOpacity={isDark ? 0.22 : 0.22} />
-            <Stop offset="100%" stopColor="#FF1E8E" stopOpacity={0} />
+          {/* Soft Periwinkle-Orchid OKLCH bridge (hue ~275deg) so Sky Blue & Hot Pink never muddy */}
+          <RadialGradient id={bridgeId} cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#A78BFA" stopOpacity={isDark ? 0.26 : 0.20} />
+            <Stop offset="60%" stopColor="#C4B5FD" stopOpacity={isDark ? 0.08 : 0.08} />
+            <Stop offset="100%" stopColor="#C4B5FD" stopOpacity={0} />
           </RadialGradient>
 
-          <RadialGradient id={cyanId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#0EA5E9" stopOpacity={isDark ? 0.28 : 0.24} />
-            <Stop offset="100%" stopColor="#0EA5E9" stopOpacity={0} />
+          {/* Vibrant Juicy Electric Hot Pink bloom (hue ~340deg) */}
+          <RadialGradient id={pinkId} cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#FF2E93" stopOpacity={isDark ? 0.48 : 0.38} />
+            <Stop offset="50%" stopColor="#F472B6" stopOpacity={isDark ? 0.18 : 0.18} />
+            <Stop offset="100%" stopColor="#FF2E93" stopOpacity={0} />
           </RadialGradient>
         </Defs>
 
-        {/* Bright Sky Blue glow sweeping from upper-left */}
-        <Circle cx={88} cy={110} r={195} fill={`url(#${skyId})`} />
-
-        {/* Signature #D63694 Hot Pink luminous mist floating upper-right behind Slo */}
-        <Circle cx={335} cy={128} r={185} fill={`url(#${pinkId})`} />
-
-        {/* Subtle mid-horizon azure mist bridging smoothly into pure white */}
-        <Circle cx={200} cy={275} r={175} fill={`url(#${cyanId})`} />
+        <Circle cx={72} cy={95} r={190} fill={`url(#${skyId})`} />
+        <Circle cx={215} cy={130} r={160} fill={`url(#${bridgeId})`} />
+        <Circle cx={350} cy={105} r={185} fill={`url(#${pinkId})`} />
       </Svg>
     </View>
   );
@@ -71,9 +70,9 @@ export function AmbientAuraBackground({
 const styles = StyleSheet.create({
   wrap: {
     position: 'absolute',
-    top: -32,
-    left: -32,
-    right: -32,
+    top: -36,
+    left: -36,
+    right: -36,
     overflow: 'hidden',
   },
 });
