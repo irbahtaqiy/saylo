@@ -14,6 +14,7 @@ import Svg, {
   Ellipse,
   LinearGradient,
   Path,
+  Polygon,
   RadialGradient,
   Rect,
   Stop,
@@ -35,10 +36,8 @@ interface SloCompanionProps {
   onPress?: () => void;
 }
 
-// Simple, unmistakable 3-element brand mascot:
-// 1) Rounded sky-white speech-pebble silhouette ("Saylo" = Say + Sail)
-// 2) Signature #D63694 Hot Pink spark-fin crest on top (instant recall at any size)
-// 3) Minimal expressive pill eyes + warm smile adapting cleanly per mood
+// Iconic minimalist Electric Hot-Pink Origami Sky-Fox ("Slo"):
+// Bold pointy ears, vivid #FF1E8E -> #D81470 gradient, crisp white cheek mask, and #38BDF8 sky-blue star collar.
 export function SloCompanion({
   palette,
   mood = 'calm',
@@ -47,9 +46,9 @@ export function SloCompanion({
   onPress,
 }: SloCompanionProps) {
   const uid = useId().replace(/:/g, '');
-  const bodyGradId = `sloMinBody_${uid}`;
-  const crestGradId = `sloMinCrest_${uid}`;
-  const haloGradId = `sloMinHalo_${uid}`;
+  const furGradId = `sloFoxFur_${uid}`;
+  const earGradId = `sloFoxEar_${uid}`;
+  const haloGradId = `sloFoxHalo_${uid}`;
 
   const tapScale = useRef(new Animated.Value(1)).current;
   const prevMoodRef = useRef<SloMood>(mood);
@@ -59,7 +58,7 @@ export function SloCompanion({
       prevMoodRef.current = mood;
       Animated.sequence([
         Animated.spring(tapScale, {
-          toValue: 1.07,
+          toValue: 1.08,
           speed: 30,
           bounciness: 12,
           useNativeDriver: true,
@@ -76,7 +75,7 @@ export function SloCompanion({
 
   const isCompact = size === 'compact';
   const isMedium = size === 'medium';
-  const svgDim = isCompact ? 54 : isMedium ? 104 : 156;
+  const svgDim = isCompact ? 54 : isMedium ? 106 : 162;
   const isDark = palette.mode === 'dark';
 
   const handlePress = () => {
@@ -105,108 +104,126 @@ export function SloCompanion({
       width={svgDim}
       height={svgDim}
       viewBox="0 0 120 120"
-      accessibilityLabel={`Slo mascot (${mood})`}
+      accessibilityLabel={`Slo the Electric Pink Fox mascot (${mood})`}
     >
       <Defs>
-        {/* Clean porcelain-white body with subtle sky-blue lower glow */}
-        <LinearGradient id={bodyGradId} x1="20%" y1="0%" x2="80%" y2="100%">
-          <Stop offset="0%" stopColor={isDark ? '#F8FAFC' : '#FFFFFF'} />
-          <Stop offset="72%" stopColor={isDark ? '#E2F1FC' : '#F3FAFF'} />
-          <Stop offset="100%" stopColor={isDark ? '#B9E2FE' : '#D6EEFF'} />
+        {/* Vivid electric hot pink body gradient */}
+        <LinearGradient id={furGradId} x1="15%" y1="0%" x2="85%" y2="100%">
+          <Stop offset="0%" stopColor="#FF3B9A" />
+          <Stop offset="55%" stopColor="#FF1E8E" />
+          <Stop offset="100%" stopColor="#C81167" />
         </LinearGradient>
 
-        {/* Signature #D63694 Hot Pink top sail-spark crest */}
-        <LinearGradient id={crestGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor="#FF5BB7" />
-          <Stop offset="100%" stopColor="#D63694" />
+        <LinearGradient id={earGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <Stop offset="0%" stopColor="#FF52A8" />
+          <Stop offset="100%" stopColor="#D81470" />
         </LinearGradient>
 
-        {/* Soft ambient sky-pink backdrop glow */}
-        <RadialGradient id={haloGradId} cx="50%" cy="52%" r="50%">
-          <Stop offset="0%" stopColor="#38BDF8" stopOpacity={isDark ? 0.30 : 0.24} />
-          <Stop offset="60%" stopColor="#D63694" stopOpacity={isDark ? 0.18 : 0.14} />
-          <Stop offset="100%" stopColor="#D63694" stopOpacity={0} />
+        {/* Bright electric pink + sky blue ambient glow */}
+        <RadialGradient id={haloGradId} cx="50%" cy="54%" r="50%">
+          <Stop offset="0%" stopColor="#FF1E8E" stopOpacity={isDark ? 0.42 : 0.30} />
+          <Stop offset="55%" stopColor="#38BDF8" stopOpacity={isDark ? 0.22 : 0.20} />
+          <Stop offset="100%" stopColor="#38BDF8" stopOpacity={0} />
         </RadialGradient>
       </Defs>
 
-      {!isCompact ? <Circle cx={60} cy={62} r={52} fill={`url(#${haloGradId})`} /> : null}
+      {!isCompact ? <Circle cx={60} cy={62} r={54} fill={`url(#${haloGradId})`} /> : null}
 
-      {/* Soft ground shadow */}
+      {/* Soft pink-tinted floating shadow */}
       <Ellipse
         cx={60}
-        cy={108}
-        rx={26}
+        cy={109}
+        rx={25}
         ry={4.5}
-        fill={isDark ? '#000000' : '#026AA2'}
-        opacity={isDark ? 0.45 : 0.13}
+        fill={isDark ? '#000000' : '#D81470'}
+        opacity={isDark ? 0.45 : 0.18}
       />
 
-      {/* Signature Hot Pink Sail-Spark Crest perched cleanly on top */}
+      {/* Perky Geometric Left & Right Ears */}
+      <Path d="M26 52 L24 18 L52 34 Z" fill={`url(#${earGradId})`} strokeLinejoin="round" />
+      <Path d="M94 52 L96 18 L68 34 Z" fill={`url(#${earGradId})`} strokeLinejoin="round" />
+
+      {/* Crisp White Inner Ear Triangles */}
+      <Polygon points="30,45 29,26 45,35" fill="#FFFFFF" opacity={0.92} />
+      <Polygon points="90,45 91,26 75,35" fill="#FFFFFF" opacity={0.92} />
+
+      {/* Sleek Rounded Fox Head Silhouette */}
       <Path
-        d="M57 25 C55 12 66 8 73 16 C77 20 74 28 65 29 Z"
-        fill={`url(#${crestGradId})`}
+        d="M60 28 C84 28 100 44 100 66 C100 87 83 99 60 99 C37 99 20 87 20 66 C20 44 36 28 60 28 Z"
+        fill={`url(#${furGradId})`}
       />
 
-      {/* Minimalist Iconic Speech-Pebble Body (clean silhouette with tiny speech-tail bottom-left) */}
+      {/* Crisp Pure White Fox Cheek Mask */}
       <Path
-        d="M60 25 C84 25 99 41 99 63 C99 84 84 98 60 98 C50 98 42 96 35 92 L22 97 L27 84 C23 78 21 71 21 63 C21 41 36 25 60 25 Z"
-        fill={`url(#${bodyGradId})`}
-        stroke={isDark ? 'rgba(125, 211, 252, 0.35)' : '#CFE9FC'}
-        strokeWidth={2}
+        d="M21 68 C25 57 38 56 48 66 C54 72 66 72 72 66 C82 56 95 57 99 68 C97 88 82 99 60 99 C38 99 23 88 21 68 Z"
+        fill="#FFFFFF"
       />
 
-      {/* Crisp Sky-Blue Accent Dot (little blush cheeks) */}
-      <Ellipse cx={38} cy={70} rx={5.5} ry={3.2} fill="#FF8AD0" opacity={0.48} />
-      <Ellipse cx={82} cy={70} rx={5.5} ry={3.2} fill="#FF8AD0" opacity={0.48} />
+      {/* Glossy Forehead Highlight */}
+      <Path
+        d="M44 38 C51 34 61 34 68 37"
+        stroke="#FFFFFF"
+        strokeWidth={3.4}
+        strokeLinecap="round"
+        opacity={0.55}
+        fill="none"
+      />
 
-      {/* Expressive Minimalist Face (instant mood clarity, zero clutter) */}
+      {/* Bright Sky-Blue Bow/Spark Collar Accent at Chin */}
+      <Polygon points="60,93 51,100 60,104 69,100" fill="#38BDF8" />
+      <Circle cx={60} cy={99} r={2.2} fill="#FFFFFF" />
+
+      {/* Expressive Minimalist Eyes + Cute Fox Nose */}
       {mood === 'celebrate' ? (
         <>
           <Path
-            d="M41 59 Q47 51 53 59"
-            stroke="#0B1F33"
-            strokeWidth={4}
+            d="M38 64 Q44 56 50 64"
+            stroke="#16091A"
+            strokeWidth={3.8}
             strokeLinecap="round"
             fill="none"
           />
           <Path
-            d="M67 59 Q73 51 79 59"
-            stroke="#0B1F33"
-            strokeWidth={4}
+            d="M70 64 Q76 56 82 64"
+            stroke="#16091A"
+            strokeWidth={3.8}
             strokeLinecap="round"
             fill="none"
           />
           <Path
-            d="M52 70 Q60 79 68 70"
-            stroke="#0B1F33"
-            strokeWidth={3.5}
+            d="M53 79 Q60 87 67 79"
+            stroke="#16091A"
+            strokeWidth={3.2}
             strokeLinecap="round"
             fill="none"
           />
         </>
       ) : mood === 'curious' ? (
         <>
-          <Rect x={43} y={51} width={7.5} height={13} rx={3.75} fill="#0B1F33" />
-          <Circle cx={45.5} cy={54.5} r={1.8} fill="#FFFFFF" />
-          <Circle cx={73} cy={58} r={5.4} fill="#0B1F33" />
-          <Circle cx={71.2} cy={56} r={1.8} fill="#FFFFFF" />
-          <Circle cx={60} cy={73} r={2.8} fill="#0B1F33" />
+          <Rect x={40} y={56} width={7.5} height={13} rx={3.75} fill="#16091A" />
+          <Circle cx={42.5} cy={59.5} r={1.8} fill="#FFFFFF" />
+          <Circle cx={76} cy={63} r={5.4} fill="#16091A" />
+          <Circle cx={74.2} cy={61} r={1.8} fill="#FFFFFF" />
+          <Circle cx={60} cy={80} r={2.8} fill="#16091A" />
         </>
       ) : (
         <>
-          <Rect x={43} y={51} width={7.5} height={13.5} rx={3.75} fill="#0B1F33" />
-          <Circle cx={45.5} cy={54.5} r={1.8} fill="#FFFFFF" />
-          <Rect x={69.5} y={51} width={7.5} height={13.5} rx={3.75} fill="#0B1F33" />
-          <Circle cx={72} cy={54.5} r={1.8} fill="#FFFFFF" />
+          <Rect x={40} y={56} width={7.5} height={13.5} rx={3.75} fill="#16091A" />
+          <Circle cx={42.5} cy={59.5} r={1.8} fill="#FFFFFF" />
+          <Rect x={72.5} y={56} width={7.5} height={13.5} rx={3.75} fill="#16091A" />
+          <Circle cx={75} cy={59.5} r={1.8} fill="#FFFFFF" />
           <Path
-            d="M53.5 71 Q60 76.5 66.5 71"
-            stroke="#0B1F33"
-            strokeWidth={3.2}
+            d="M54 79 Q60 84.5 66 79"
+            stroke="#16091A"
+            strokeWidth={3}
             strokeLinecap="round"
             fill="none"
           />
         </>
       )}
+
+      {/* Tiny Geometric Fox Nose */}
+      <Polygon points="57,72 63,72 60,76" fill="#FF1E8E" />
     </Svg>
   );
 

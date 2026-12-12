@@ -66,8 +66,8 @@ export function ActionButton({
             backgroundImage: `linear-gradient(135deg, ${palette.primary} 0%, ${palette.primaryDeep} 100%)`,
             boxShadow:
               palette.mode === 'dark'
-                ? '0 10px 26px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255,255,255,0.28)'
-                : '0 10px 26px rgba(2, 119, 189, 0.26), inset 0 1px 0 rgba(255,255,255,0.22)',
+                ? '0 10px 28px rgba(255, 30, 142, 0.34), inset 0 1px 0 rgba(255,255,255,0.28)'
+                : '0 10px 28px rgba(216, 20, 112, 0.30), inset 0 1px 0 rgba(255,255,255,0.24)',
             transition:
               'transform 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease',
           } as unknown as ViewStyle)

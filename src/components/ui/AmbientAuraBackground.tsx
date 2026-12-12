@@ -44,9 +44,9 @@ export function AmbientAuraBackground({
           </RadialGradient>
 
           <RadialGradient id={pinkId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#D63694" stopOpacity={isDark ? 0.44 : 0.36} />
-            <Stop offset="52%" stopColor="#F472B6" stopOpacity={isDark ? 0.16 : 0.18} />
-            <Stop offset="100%" stopColor="#D63694" stopOpacity={0} />
+            <Stop offset="0%" stopColor="#FF1E8E" stopOpacity={isDark ? 0.52 : 0.44} />
+            <Stop offset="50%" stopColor="#FF52A8" stopOpacity={isDark ? 0.22 : 0.22} />
+            <Stop offset="100%" stopColor="#FF1E8E" stopOpacity={0} />
           </RadialGradient>
 
           <RadialGradient id={cyanId} cx="50%" cy="50%" r="50%">
