@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AmbientAuraBackground } from '../src/components/ui/AmbientAuraBackground';
+import Svg, { Path } from 'react-native-svg';
 import { SloCompanion } from '../src/components/companion/SloCompanion';
 import { ActionButton, SelectChip } from '../src/components/ui/Primitives';
 import { AudioWaveIcon, ThemeToggleIcon } from '../src/components/ui/SayloIcons';
@@ -66,10 +66,15 @@ const RHYTHMS: { mins: 5 | 10 | 20; label: string; sub: string }[] = [
 const TOTAL_FORM_STEPS = 5;
 
 const DEMO_PHRASES = [
-  { id: 'cafe', tag: 'A1 Cafe', text: 'Could I get an iced latte, please?' },
-  { id: 'greet', tag: 'A2 Daily', text: 'Nice to meet you. How is your day going?' },
-  { id: 'work', tag: 'B1 Work', text: 'Let us walk through the plan together.' },
+  { id: 'cafe', level: 'A1', text: 'Could I get an iced latte, please?' },
+  { id: 'greet', level: 'A2', text: 'Nice to meet you. How is your day?' },
+  { id: 'work', level: 'B1', text: 'Let us walk through the plan together.' },
 ];
+
+const DISPLAY_FONT =
+  Platform.OS === 'web'
+    ? "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif"
+    : undefined;
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -93,7 +98,8 @@ export default function OnboardingScreen() {
   );
   const [placementAnswers, setPlacementAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [activeDemoId, setActiveDemoId] = useState<string>('cafe');
+  const [demoIndex, setDemoIndex] = useState(0);
+  const [isDemoSpeaking, setIsDemoSpeaking] = useState(false);
 
   const palette = getPalette(profile.themeMode);
   const type = getTypography(fontScale);
@@ -135,212 +141,178 @@ export default function OnboardingScreen() {
   };
 
   if (step === 0) {
-    const stageBg = palette.mode === 'dark' ? '#102238' : '#0F172A';
+    const activePhrase = DEMO_PHRASES[demoIndex];
+    const playDemoPhrase = () => {
+      playTapPop();
+      triggerHaptic('light');
+      const nextIdx = isDemoSpeaking ? (demoIndex + 1) % DEMO_PHRASES.length : demoIndex;
+      const chosen = DEMO_PHRASES[nextIdx];
+      setDemoIndex((nextIdx + 1) % DEMO_PHRASES.length);
+      setIsDemoSpeaking(true);
+      void speakEnglish(chosen.text, {
+        onDone: () => setIsDemoSpeaking(false),
+      });
+    };
+
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-        <ScrollView
-          contentContainerStyle={styles.welcomeScroll}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Compact Editorial Top Bar */}
-          <View style={styles.welcomeTop}>
-            <View style={styles.brandGroup}>
-              <Text style={{ color: palette.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.6 }}>
-                Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
-              </Text>
-              <View style={[styles.freeChip, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-                <View style={[styles.pinkDot, { backgroundColor: palette.accentPop }]} />
-                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '700' }}>
-                  100% Free · Offline
-                </Text>
-              </View>
-            </View>
-            <Pressable
-              onPress={() =>
-                void updateProfile({
-                  themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-              style={({ pressed }) => [
-                styles.circleBtn,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  opacity: pressed ? 0.8 : 1,
-                },
-                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-              ]}
-            >
-              <ThemeToggleIcon
-                size={18}
-                color={palette.ink}
-                isDark={palette.mode === 'dark'}
+        <View style={styles.welcomeCanvas}>
+          {/* Single architectural organic sky sweep (Headspace / Gentler Streak restraint) */}
+          <View pointerEvents="none" style={styles.skySweepWrap}>
+            <Svg width="100%" height={240} viewBox="0 0 390 240" preserveAspectRatio="none">
+              <Path
+                d="M 150 0 L 390 0 L 390 198 C 310 215, 220 165, 175 88 C 155 54, 148 24, 150 0 Z"
+                fill={palette.mode === 'dark' ? '#0D1E33' : '#F0F9FF'}
               />
-            </Pressable>
+            </Svg>
           </View>
 
-          {/* Asymmetric Editorial Hero: Left Display Copy + Right Floating Slo */}
-          <View style={styles.editorialHero}>
-            <View style={styles.editorialCopy}>
+          <View style={styles.welcomeInner}>
+            {/* Minimal Breathing Header */}
+            <View style={styles.welcomeTop}>
               <Text
                 style={{
                   color: palette.ink,
-                  fontSize: 34,
+                  fontSize: 23,
                   fontWeight: '800',
-                  letterSpacing: -1.1,
-                  lineHeight: 38,
+                  letterSpacing: -0.7,
+                  fontFamily: DISPLAY_FONT,
+                }}
+              >
+                Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
+              </Text>
+              <Pressable
+                onPress={() =>
+                  void updateProfile({
+                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
+                style={({ pressed }) => [
+                  styles.circleBtn,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    borderWidth: 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <ThemeToggleIcon
+                  size={17}
+                  color={palette.ink}
+                  isDark={palette.mode === 'dark'}
+                />
+              </Pressable>
+            </View>
+
+            {/* Airy Cardless Center Stage: Slo + Bold Editorial Statement */}
+            <View style={styles.airyCenter}>
+              <View style={styles.mascotStage}>
+                <SloCompanion
+                  cards={[]}
+                  palette={palette}
+                  size="hero"
+                  mood={isDemoSpeaking ? 'happy' : 'calm'}
+                  onPress={playDemoPhrase}
+                />
+              </View>
+
+              <Text
+                style={{
+                  color: palette.ink,
+                  fontSize: 38,
+                  fontWeight: '800',
+                  letterSpacing: -1.3,
+                  lineHeight: 43,
+                  fontFamily: DISPLAY_FONT,
+                  marginTop: 22,
                 }}
               >
                 Speak English,{'\n'}
                 <Text style={{ color: palette.primary }}>feel natural</Text>
                 <Text style={{ color: palette.accentPop }}>.</Text>
               </Text>
+
               <Text
                 style={{
                   color: palette.inkMuted,
-                  fontSize: 14.5,
-                  lineHeight: 21,
-                  marginTop: 10,
+                  fontSize: 15.5,
+                  lineHeight: 23,
+                  marginTop: 12,
+                  maxWidth: 320,
                 }}
               >
-                Guided A1 to C1 mastery with live pronunciation feedback and zero paywalls.
+                Guided A1 to C1 lessons with live pronunciation scoring. Free forever, works offline.
               </Text>
+
+              {/* Single Cardless Floating Voice Pill (Speak × Endel minimalism) */}
+              <Pressable
+                onPress={playDemoPhrase}
+                accessibilityRole="button"
+                accessibilityLabel={`Hear phrase: ${activePhrase.text}`}
+                style={({ pressed }) => [
+                  styles.voicePill,
+                  {
+                    backgroundColor: palette.mode === 'dark' ? palette.surface : '#F8FBFF',
+                    borderColor: isDemoSpeaking ? palette.accentPop : palette.borderSubtle,
+                    opacity: pressed ? 0.86 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <View style={[styles.voiceDotBtn, { backgroundColor: palette.accentPop }]}>
+                  <AudioWaveIcon size={16} color="#FFFFFF" />
+                </View>
+                <Text
+                  style={{
+                    flex: 1,
+                    color: palette.ink,
+                    fontSize: 14,
+                    fontWeight: '600',
+                  }}
+                  numberOfLines={1}
+                >
+                  “{activePhrase.text}”
+                </Text>
+                <Text
+                  style={{
+                    color: palette.primaryInk,
+                    fontSize: 12,
+                    fontWeight: '800',
+                    fontVariant: ['tabular-nums'],
+                    paddingRight: 4,
+                  }}
+                >
+                  {activePhrase.level}
+                </Text>
+              </Pressable>
             </View>
 
-            <View style={styles.editorialMascot}>
-              <SloCompanion
-                cards={[]}
+            {/* Clean Bottom Action Rail */}
+            <View style={styles.welcomeFooter}>
+              <ActionButton
+                label="Start learning"
+                onPress={() => setStep(1)}
                 palette={palette}
-                size="medium"
-                mood={activeDemoId === 'work' ? 'celebrate' : 'happy'}
+                variant="primary"
+                fontSize={16}
               />
-            </View>
-          </View>
-
-          {/* Unique Interactive Soundboard Stage: Tap any phrase to hear Saylo live */}
-          <View style={[styles.liveStageCard, { backgroundColor: stageBg }]}>
-            <View style={styles.liveStageHeader}>
-              <View style={styles.liveBadge}>
-                <View style={[styles.pinkDot, { backgroundColor: '#FF2E93' }]} />
-                <Text style={{ color: '#E0F2FE', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 }}>
-                  TAP TO HEAR SAYLO
-                </Text>
-              </View>
-              <Text style={{ color: '#7DD3FC', fontSize: 11.5, fontWeight: '600' }}>
-                A1 → C1
-              </Text>
-            </View>
-
-            <View style={styles.phraseStack}>
-              {DEMO_PHRASES.map((item) => {
-                const isActive = activeDemoId === item.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => {
-                      playTapPop();
-                      triggerHaptic('light');
-                      setActiveDemoId(item.id);
-                      void speakEnglish(item.text);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Listen to ${item.text}`}
-                    style={({ pressed }) => [
-                      styles.phraseRow,
-                      {
-                        backgroundColor: isActive
-                          ? 'rgba(56, 189, 248, 0.16)'
-                          : 'rgba(255, 255, 255, 0.05)',
-                        borderColor: isActive
-                          ? '#38BDF8'
-                          : 'rgba(255, 255, 255, 0.08)',
-                        opacity: pressed ? 0.85 : 1,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          color: isActive ? '#FF6DB5' : '#94A3B8',
-                          fontSize: 11,
-                          fontWeight: '700',
-                          letterSpacing: 0.3,
-                        }}
-                      >
-                        {item.tag}
-                      </Text>
-                      <Text
-                        style={{
-                          color: '#FFFFFF',
-                          fontSize: 14,
-                          fontWeight: '600',
-                          marginTop: 2,
-                        }}
-                      >
-                        {item.text}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.speakerBadge,
-                        {
-                          backgroundColor: isActive ? '#FF2E93' : 'rgba(255,255,255,0.1)',
-                        },
-                      ]}
-                    >
-                      <AudioWaveIcon size={15} color="#FFFFFF" />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* 2-Column Bento Highlights */}
-          <View style={styles.bentoRow}>
-            <View style={[styles.bentoTile, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-              <Text style={{ color: palette.primaryInk, fontSize: 18, fontWeight: '800' }}>
-                20 Steps
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 3 }}>
-                Structured A1 to C1 path
-              </Text>
-            </View>
-            <View style={[styles.bentoTile, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <View style={styles.bentoTopRow}>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800' }}>
-                  Voice Lab
-                </Text>
-                <View style={[styles.pinkDot, { backgroundColor: palette.accentPop }]} />
-              </View>
-              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 3 }}>
-                Speak & get scored offline
+              <Text
+                style={{
+                  color: palette.inkMuted,
+                  fontSize: 12.5,
+                  textAlign: 'center',
+                  marginTop: 12,
+                }}
+              >
+                20-second setup · No account or subscription
               </Text>
             </View>
           </View>
-
-          <View style={styles.welcomeFooter}>
-            <ActionButton
-              label="Start your path"
-              onPress={() => setStep(1)}
-              palette={palette}
-              variant="primary"
-              fontSize={16}
-            />
-            <Text
-              style={{
-                color: palette.inkMuted,
-                fontSize: 12.5,
-                textAlign: 'center',
-                marginTop: 10,
-              }}
-            >
-              Personalize in 20 seconds · No account required
-            </Text>
-          </View>
-        </ScrollView>
+        </View>
       </SafeAreaView>
     );
   }
@@ -689,104 +661,56 @@ const styles = StyleSheet.create({
     right: 0,
     height: '62%',
   },
+  welcomeCanvas: {
+    flex: 1,
+    position: 'relative',
+  },
+  skySweepWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 240,
+  },
+  welcomeInner: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 26,
+  },
   welcomeTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 2,
   },
-  welcomeScroll: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 24,
-    gap: 18,
+  airyCenter: {
+    marginTop: 8,
   },
-  brandGroup: {
+  mascotStage: {
+    alignItems: 'flex-start',
+    marginLeft: -6,
+  },
+  voicePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  freeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 11,
+    marginTop: 26,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 14,
     borderRadius: 999,
     borderWidth: 1,
   },
-  pinkDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  editorialHero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 4,
-  },
-  editorialCopy: {
-    flex: 1,
-  },
-  editorialMascot: {
+  voiceDotBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  liveStageCard: {
-    borderRadius: 24,
-    padding: 16,
-    gap: 12,
-  },
-  liveStageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  phraseStack: {
-    gap: 8,
-  },
-  phraseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  speakerBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bentoRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  bentoTile: {
-    flex: 1,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
-  },
-  bentoTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   welcomeFooter: {
-    marginTop: 'auto',
-    paddingTop: 6,
+    paddingTop: 12,
   },
   circleBtn: {
     width: 44,
