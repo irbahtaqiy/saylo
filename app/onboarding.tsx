@@ -197,7 +197,7 @@ export default function OnboardingScreen() {
             </Text>
 
             <View style={styles.proofRow}>
-              {(['Zero paywalls', 'Offline-first', 'A1 to B1'] as const).map((pill) => (
+              {(['Zero paywalls', 'Speak + Listen', 'A1 to C1'] as const).map((pill) => (
                 <View
                   key={pill}
                   style={[

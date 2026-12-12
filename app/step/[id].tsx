@@ -33,8 +33,13 @@ import {
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { getGrammarTip } from '../../src/data/grammarTips';
-import { findMasteryStepById, getStepsForLevel } from '../../src/data/masteryPath';
+import {
+  findMasteryStepById,
+  getStepSpeakSentence,
+  getStepsForLevel,
+} from '../../src/data/masteryPath';
 import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
+import { scorePronunciation } from '../../src/engine/pronunciation';
 import { triggerHaptic } from '../../src/services/haptics';
 import {
   playAchievementFanfare,
@@ -61,14 +66,16 @@ export default function MasteryStepScreen() {
 
   const step = useMemo(() => findMasteryStepById(stepId), [stepId]);
 
-  // Phase 'guide' teaches the concept clearly FIRST; 'practice' runs smart drills; 'achieved' awards the milestone!
-  const [phase, setPhase] = useState<'guide' | 'practice' | 'achieved'>('guide');
+  // 4-Phase Mastery Loop: 'guide' (Learn) -> 'practice' (Build/Listen/Type) -> 'speak' (Pronounce Aloud) -> 'achieved'
+  const [phase, setPhase] = useState<'guide' | 'practice' | 'speak' | 'achieved'>('guide');
   const [itemIndex, setItemIndex] = useState(0);
   const [selectedWordIndices, setSelectedWordIndices] = useState<number[]>([]);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [typedAnswer, setTypedAnswer] = useState('');
   const [speechTranscript, setSpeechTranscript] = useState('');
   const [guidedConfirmed, setGuidedConfirmed] = useState(false);
+  const [finalSpeakTranscript, setFinalSpeakTranscript] = useState('');
+  const [finalSpeakGuided, setFinalSpeakGuided] = useState(false);
 
   const [usedHint, setUsedHint] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
@@ -108,6 +115,57 @@ export default function MasteryStepScreen() {
   const l1Note = tip.l1Notes[profile.nativeLanguage];
   const levelSteps = getStepsForLevel(step.level);
   const nextStepInTrack = levelSteps.find((s) => s.stepNumber === step.stepNumber + 1) ?? null;
+  const speakTarget = getStepSpeakSentence(step);
+  const finalSpeakScore = finalSpeakTranscript.trim()
+    ? scorePronunciation(finalSpeakTranscript, speakTarget)
+    : null;
+  const canClaimFromSpeak = Boolean(finalSpeakGuided || finalSpeakScore?.passed || finalSpeakTranscript.trim().length > 0);
+
+  const renderPhaseStepper = (activeIdx: 1 | 2 | 3) => (
+    <View style={styles.phaseBar}>
+      {(
+        [
+          { idx: 1, label: '1 Learn' },
+          { idx: 2, label: '2 Practice' },
+          { idx: 3, label: '3 Speak' },
+        ] as const
+      ).map((p) => {
+        const isCurrent = p.idx === activeIdx;
+        const isDone = p.idx < activeIdx;
+        return (
+          <View
+            key={p.idx}
+            style={[
+              styles.phaseChip,
+              {
+                backgroundColor: isCurrent
+                  ? palette.primarySoft
+                  : isDone
+                  ? palette.successSoft
+                  : palette.surfaceAlt,
+                borderColor: isCurrent ? palette.primaryBright : 'transparent',
+                borderWidth: isCurrent ? 1.25 : 0,
+              },
+            ]}
+          >
+            <Text
+              style={{
+                color: isCurrent
+                  ? palette.primarySoftText
+                  : isDone
+                  ? palette.successSoftText
+                  : palette.inkMuted,
+                fontSize: 11.5,
+                fontWeight: isCurrent || isDone ? '800' : '600',
+              }}
+            >
+              {p.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
 
   // PHASE 1: CONCEPT MICRO-GUIDE (Learn BEFORE being tested!)
   if (phase === 'guide') {
@@ -126,10 +184,11 @@ export default function MasteryStepScreen() {
               <CloseIcon size={18} color={palette.ink} />
             </Pressable>
             <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '700' }}>
-              Step {step.stepNumber} Concept ({step.level})
+              Step {step.stepNumber} ({step.level})
             </Text>
             <View style={{ width: 40 }} />
           </View>
+          {renderPhaseStepper(1)}
 
           <ScrollView contentContainerStyle={styles.guideScroll} showsVerticalScrollIndicator={false}>
             <SloCompanion
@@ -268,7 +327,102 @@ export default function MasteryStepScreen() {
     );
   }
 
-  // PHASE 3: ACHIEVEMENT UNLOCKED
+  // PHASE 3: MANDATORY SPEAK OUT LOUD GATE (Real pronunciation practice before unlocking milestone!)
+  if (phase === 'speak') {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+        <View style={styles.flex}>
+          <AmbientAuraBackground palette={palette} height={280} />
+
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => {
+                void stopSpeaking();
+                router.replace('/(tabs)');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close speaking step"
+              style={[styles.closeCircle, { backgroundColor: palette.surfaceGlass }]}
+            >
+              <CloseIcon size={18} color={palette.ink} />
+            </Pressable>
+            <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '700' }}>
+              Speak Out Loud ({step.level})
+            </Text>
+            <View style={{ width: 40 }} />
+          </View>
+          {renderPhaseStepper(3)}
+
+          <ScrollView contentContainerStyle={styles.guideScroll} showsVerticalScrollIndicator={false}>
+            <SloCompanion
+              cards={srsCards}
+              palette={palette}
+              size="medium"
+              mood={finalSpeakScore?.passed || finalSpeakGuided ? 'celebrate' : 'curious'}
+              showOrbit={false}
+            />
+
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: type.h1 - 2,
+                fontWeight: '800',
+                textAlign: 'center',
+                letterSpacing: -0.4,
+              }}
+            >
+              Now say it out loud!
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, textAlign: 'center' }}>
+              Speaking locks the sentence into active muscle memory.
+            </Text>
+
+            <ShadowingExercise
+              targetSentence={speakTarget}
+              focusTip={tip.coreRule}
+              transcript={finalSpeakTranscript}
+              guidedConfirmed={finalSpeakGuided}
+              onTranscriptCaptured={setFinalSpeakTranscript}
+              onGuidedConfirm={() => {
+                playSuccessChime();
+                triggerHaptic('success');
+                setFinalSpeakGuided(true);
+              }}
+              disabled={false}
+              palette={palette}
+              bodyFontSize={type.body}
+              smallFontSize={type.bodySmall}
+            />
+          </ScrollView>
+
+          <View style={[styles.footer, { backgroundColor: palette.canvas, borderTopColor: palette.borderSubtle }]}>
+            <ActionButton
+              label="Claim achievement"
+              onPress={async () => {
+                void stopSpeaking();
+                await completeLesson({
+                  lessonId: step.id,
+                  unitId: step.level,
+                  accuracy: step.practiceItems.length > 0 ? correctCount / step.practiceItems.length : 1,
+                  xpReward: step.xpReward,
+                  minutes: step.estimatedMinutes,
+                });
+                playAchievementFanfare();
+                triggerHaptic('success');
+                setPhase('achieved');
+              }}
+              disabled={!canClaimFromSpeak}
+              palette={palette}
+              variant="primary"
+              fontSize={type.body}
+            />
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // PHASE 4: ACHIEVEMENT UNLOCKED
   if (phase === 'achieved') {
     const pct = Math.round((correctCount / step.practiceItems.length) * 100);
     return (
@@ -419,16 +573,7 @@ export default function MasteryStepScreen() {
       return;
     }
 
-    await completeLesson({
-      lessonId: step.id,
-      unitId: step.level,
-      accuracy: totalItems > 0 ? correctCount / totalItems : 1,
-      xpReward: step.xpReward,
-      minutes: step.estimatedMinutes,
-    });
-    playAchievementFanfare();
-    triggerHaptic('success');
-    setPhase('achieved');
+    setPhase('speak');
   };
 
   return (
@@ -477,6 +622,7 @@ export default function MasteryStepScreen() {
             </View>
           </View>
         </View>
+        {renderPhaseStepper(2)}
 
         <ScrollView
           style={styles.flex}
@@ -630,7 +776,7 @@ export default function MasteryStepScreen() {
             />
           ) : (
             <ActionButton
-              label={itemIndex + 1 < totalItems ? 'Continue' : 'Claim achievement'}
+              label={itemIndex + 1 < totalItems ? 'Continue' : 'Next: Speak aloud →'}
               onPress={() => void handleNext()}
               palette={palette}
               variant="primary"
@@ -659,7 +805,20 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 18,
     paddingTop: 12,
+    paddingBottom: 8,
+  },
+  phaseBar: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 20,
     paddingBottom: 10,
+  },
+  phaseChip: {
+    flex: 1,
+    minHeight: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   closeCircle: {
     width: 40,

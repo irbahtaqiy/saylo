@@ -7,6 +7,7 @@ import {
 import { GRAMMAR_TIPS } from '../grammarTips';
 import { LIVE_SCENES } from '../scenes';
 import { MASTERY_STEPS } from '../masteryPath';
+import { SPEAK_SHADOW_DRILLS, SPEAK_VOICE_PROMPTS } from '../speakDrills';
 
 describe('Curriculum, Live Scenes & Grammar Integrity', () => {
   it('links every challenge to valid grammar tips and SRS cards', () => {
@@ -70,9 +71,11 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
     const validCardIds = new Set(INITIAL_SRS_CARDS.map((c) => c.cardId));
     const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
 
-    expect(MASTERY_STEPS.length).toBe(14);
-    expect(INITIAL_SRS_CARDS.length).toBe(42);
-    expect(Object.keys(GRAMMAR_TIPS).length).toBe(15);
+    expect(MASTERY_STEPS.length).toBe(20);
+    expect(INITIAL_SRS_CARDS.length).toBe(50);
+    expect(Object.keys(GRAMMAR_TIPS).length).toBe(19);
+    expect(SPEAK_SHADOW_DRILLS.length).toBe(15);
+    expect(SPEAK_VOICE_PROMPTS.length).toBe(5);
     for (const st of MASTERY_STEPS) {
       expect(validTipIds.has(st.grammarTipId)).toBe(true);
       expect(st.practiceItems.length).toBeGreaterThanOrEqual(1);

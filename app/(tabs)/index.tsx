@@ -18,6 +18,7 @@ import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
   CheckMarkIcon,
+  MicIcon,
   SlowPaceIcon,
   SoundToggleIcon,
   SparkStarIcon,
@@ -35,7 +36,13 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel } from '../../src/types/saylo';
 
-const TRACK_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1'];
+const TRACK_LEVELS: { id: CefrLevel; short: string; name: string }[] = [
+  { id: 'A1', short: 'A1', name: 'Zero' },
+  { id: 'A2', short: 'A2', name: 'Daily' },
+  { id: 'B1', short: 'B1', name: 'Fluent' },
+  { id: 'B2', short: 'B2', name: 'Pro' },
+  { id: 'C1', short: 'C1', name: 'Master' },
+];
 
 const SLO_QUICK_TIPS: { quote: string; spoken: string; note: string; mood: SloMood }[] = [
   {
@@ -330,17 +337,30 @@ export default function MasteryPathHomeScreen() {
                   : styles.nativeShadow,
               ]}
             >
-              {/* Level Track Selector */}
+              {/* 5-Stage Zero-to-Mastery Journey Ribbon (A1 Zero -> C1 Master) */}
+              <View style={styles.journeyHeader}>
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                  Zero-to-Mastery Journey
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                  Learn · Practice · Speak
+                </Text>
+              </View>
               <View style={[styles.levelTrackRow, { backgroundColor: palette.surfaceAlt }]}>
                 {TRACK_LEVELS.map((lvl) => {
-                  const selected = activeTrack === lvl;
+                  const selected = activeTrack === lvl.id;
+                  const lvlSteps = getStepsForLevel(lvl.id);
+                  const lvlDone = lvlSteps.filter(
+                    (st) => lessonProgress[st.id]?.status === 'completed'
+                  ).length;
+                  const allDone = lvlSteps.length > 0 && lvlDone === lvlSteps.length;
                   return (
                     <Pressable
-                      key={lvl}
+                      key={lvl.id}
                       onPress={() => {
                         playTapPop();
                         triggerHaptic('light');
-                        setActiveTrack(lvl);
+                        setActiveTrack(lvl.id);
                         setPeekWarmupHint(false);
                       }}
                       accessibilityRole="tab"
@@ -351,19 +371,32 @@ export default function MasteryPathHomeScreen() {
                           backgroundColor: selected ? palette.surface : 'transparent',
                         },
                         selected && Platform.OS === 'web'
-                          ? ({ boxShadow: '0 2px 8px rgba(2, 119, 189, 0.10)' } as unknown as ViewStyle)
+                          ? ({ boxShadow: '0 2px 8px rgba(2, 119, 189, 0.12)' } as unknown as ViewStyle)
                           : null,
                         Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                       ]}
                     >
                       <Text
                         style={{
-                          color: selected ? palette.primaryInk : palette.inkMuted,
-                          fontSize: 12.5,
-                          fontWeight: selected ? '800' : '600',
+                          color: selected
+                            ? palette.primaryInk
+                            : allDone
+                            ? palette.accent
+                            : palette.inkMuted,
+                          fontSize: 12,
+                          fontWeight: selected || allDone ? '800' : '700',
                         }}
                       >
-                        {lvl === 'A1' ? 'Beginner A1' : lvl === 'A2' ? 'Builder A2' : 'Fluent B1'}
+                        {lvl.short}
+                      </Text>
+                      <Text
+                        style={{
+                          color: selected ? palette.ink : palette.inkMuted,
+                          fontSize: 10,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {lvl.name}
                       </Text>
                     </Pressable>
                   );
@@ -416,7 +449,7 @@ export default function MasteryPathHomeScreen() {
                 palette={palette}
               />
 
-              {/* Harmonious Luminous Azure-Sky CTA */}
+              {/* Harmonious Luminous Azure-Sky CTA + 1-Tap Speak Studio Trigger */}
               <ActionButton
                 label={
                   completedInTrack === steps.length
@@ -429,6 +462,46 @@ export default function MasteryPathHomeScreen() {
                 fontSize={type.body - 0.5}
                 style={{ marginTop: 16 }}
               />
+
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  router.push('/(tabs)/speak');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Open Speak Studio to train pronunciation"
+                style={({ pressed }) => [
+                  styles.speakBanner,
+                  {
+                    backgroundColor: palette.accentSoft,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.85 : 1,
+                    transform: [{ scale: pressed ? 0.985 : 1 }],
+                  },
+                  Platform.OS === 'web'
+                    ? ({
+                        cursor: 'pointer',
+                        transition: 'transform 140ms cubic-bezier(0.23, 1, 0.32, 1)',
+                      } as unknown as ViewStyle)
+                    : null,
+                ]}
+              >
+                <View style={[styles.speakIconWrap, { backgroundColor: palette.accentPop }]}>
+                  <MicIcon size={16} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: palette.accentSoftText, fontSize: 13.5, fontWeight: '800' }}>
+                    Speak Studio ({activeTrack} Pronunciation)
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 12 }}>
+                    Shadow native rhythm & get live word-by-word score
+                  </Text>
+                </View>
+                <Text style={{ color: palette.accent, fontSize: 14, fontWeight: '800' }}>
+                  →
+                </Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -800,16 +873,40 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 18,
   },
+  journeyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 7,
+  },
   levelTrackRow: {
     flexDirection: 'row',
     borderRadius: 14,
     padding: 4,
-    gap: 4,
+    gap: 3,
   },
   levelBtn: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 42,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  speakBanner: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  speakIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },

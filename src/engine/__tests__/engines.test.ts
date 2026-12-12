@@ -5,6 +5,7 @@ import {
   scheduleFsrsCard,
 } from '../fsrs';
 import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
+import { scorePronunciation } from '../pronunciation';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -156,6 +157,20 @@ describe('Engine 2: Damerau-Levenshtein Typo-Tolerant Grader', () => {
     expect(result.status).toBe('WRONG');
     expect(result.specificFeedback).toContain('the coffee hot today');
     expect(result.specificFeedback).toContain('"is"');
+  });
+
+  it('scores spoken pronunciation word by word with clear/close/missed tokens', () => {
+    const clean = scorePronunciation(
+      'Could I have an iced coffee please',
+      'Could I have an iced coffee, please?'
+    );
+    expect(clean.scorePercent).toBe(100);
+    expect(clean.tier).toBe('Crystal Clear');
+    expect(clean.passed).toBe(true);
+
+    const partial = scorePronunciation('The coffee hot today', 'The coffee is hot today.');
+    expect(partial.words.some((w) => w.status === 'missed' && w.word === 'is')).toBe(true);
+    expect(partial.coachTip).toContain('"is"');
   });
 });
 
