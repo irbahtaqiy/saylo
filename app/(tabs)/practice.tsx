@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -14,22 +14,90 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
 import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
+import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, CheckMarkIcon, CloseIcon } from '../../src/components/ui/SayloIcons';
+import {
+  AudioWaveIcon,
+  CheckMarkIcon,
+  CloseIcon,
+  MicIcon,
+  SparkStarIcon,
+} from '../../src/components/ui/SayloIcons';
+import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
 import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
+import { INTERACTIVE_STORIES } from '../../src/data/stories';
 import { isCardDue } from '../../src/engine/fsrs';
+import { polishEnglishSentence, type EnglishPolishResult } from '../../src/engine/polisher';
 import { scorePronunciation } from '../../src/engine/pronunciation';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
 import { triggerHaptic } from '../../src/services/haptics';
-import { playSuccessChime, playTapPop } from '../../src/services/sound';
-import { speakEnglish } from '../../src/services/speech';
+import {
+  playAchievementFanfare,
+  playGentleRetry,
+  playSuccessChime,
+  playTapPop,
+} from '../../src/services/sound';
+import {
+  isLiveSpeechRecognitionSupported,
+  speakEnglish,
+  startSpeechCapture,
+} from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'speak' | 'scenes' | 'words';
+type PracticeMode = 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
+
+const BLITZ_DECK = [
+  {
+    prompt: 'Pick the natural polite order:',
+    options: ['Could I have an iced coffee, please?', 'Give me a iced coffee.'],
+    answer: 'Could I have an iced coffee, please?',
+  },
+  {
+    prompt: 'Spot the correct linking verb:',
+    options: ['The coffee hot today.', 'The coffee is hot today.'],
+    answer: 'The coffee is hot today.',
+  },
+  {
+    prompt: 'Fix the comparative:',
+    options: ['This floor is quieter than the street.', 'This floor is more quieter than the street.'],
+    answer: 'This floor is quieter than the street.',
+  },
+  {
+    prompt: 'Pick the clean modal verb:',
+    options: ['You should to rest today.', 'You should rest today.'],
+    answer: 'You should rest today.',
+  },
+  {
+    prompt: 'Pick the natural past tense:',
+    options: ['Yesterday I went to the cafe.', 'Yesterday I goed to the cafe.'],
+    answer: 'Yesterday I went to the cafe.',
+  },
+  {
+    prompt: 'Pick the executive contrast (no "but"):',
+    options: ['Although it is tight, we will deliver.', 'Although it is tight, but we will deliver.'],
+    answer: 'Although it is tight, we will deliver.',
+  },
+  {
+    prompt: 'Pick the clean relative clause:',
+    options: ['The movie that I watched was great.', 'The movie that I watched it was great.'],
+    answer: 'The movie that I watched was great.',
+  },
+  {
+    prompt: 'Pick the right duration preposition:',
+    options: ['I have worked here for two years.', 'I have worked here since two years.'],
+    answer: 'I have worked here for two years.',
+  },
+];
+
+const FIX_SAMPLES = [
+  'Yesterday I go to office and the coffee very hot',
+  'Although it is tight, but you should to rest',
+  'Give me a iced coffee',
+];
 
 export default function UnifiedPracticeScreen() {
   const router = useRouter();
@@ -43,30 +111,65 @@ export default function UnifiedPracticeScreen() {
 
   const [mode, setMode] = useState<PracticeMode>('speak');
 
-  // Speak state
+  // 1) Speak state
   const [speakLevel, setSpeakLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [drillIdx, setDrillIdx] = useState(0);
   const [transcript, setTranscript] = useState('');
   const [guidedDone, setGuidedDone] = useState(false);
 
-  // Scenes state
+  // 2) AI Fix My English state
+  const [fixInput, setFixInput] = useState('');
+  const [fixResult, setFixResult] = useState<EnglishPolishResult | null>(null);
+  const [fixListening, setFixListening] = useState(false);
+  const stopFixMicRef = useRef<(() => void) | null>(null);
+  const supportsMic = isLiveSpeechRecognitionSupported();
+
+  // 3) 60s Blitz state
+  const [blitzRunning, setBlitzRunning] = useState(false);
+  const [blitzSeconds, setBlitzSeconds] = useState(60);
+  const [blitzScore, setBlitzScore] = useState(0);
+  const [blitzCombo, setBlitzCombo] = useState(0);
+  const [blitzBest, setBlitzBest] = useState(0);
+  const [blitzIdx, setBlitzIdx] = useState(0);
+  const [blitzDone, setBlitzDone] = useState(false);
+
+  // 4) Interactive Stories state
+  const [storyIdx, setStoryIdx] = useState(0);
+  const [tappedWord, setTappedWord] = useState<{ word: string; meaning: string; note?: string } | null>(null);
+
+  // 5) Scenes state
   const orderedScenes = useMemo(
     () => rankScenesForLearner(LIVE_SCENES, profile.goals, profile.cefrLevel),
     [profile.goals, profile.cefrLevel]
   );
   const [selectedSceneId, setSelectedSceneId] = useState(orderedScenes[0]?.id ?? LIVE_SCENES[0].id);
 
-  // Words state
+  // 6) Words state
   const [query, setQuery] = useState('');
   const [recallOpen, setRecallOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
+  useEffect(() => {
+    if (!blitzRunning) return;
+    if (blitzSeconds <= 0) {
+      setBlitzRunning(false);
+      setBlitzDone(true);
+      setBlitzBest((prev) => Math.max(prev, blitzScore));
+      playAchievementFanfare();
+      return;
+    }
+    const id = setTimeout(() => setBlitzSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [blitzRunning, blitzSeconds, blitzScore]);
+
   const drills = useMemo(() => getShadowDrillsByLevel(speakLevel), [speakLevel]);
   const activeDrill = drills[drillIdx % drills.length] ?? drills[0];
-  const speakScore = transcript.trim() && activeDrill
-    ? scorePronunciation(transcript, activeDrill.sentence)
-    : null;
+  const speakScore =
+    transcript.trim() && activeDrill
+      ? scorePronunciation(transcript, activeDrill.sentence)
+      : null;
 
+  const activeStory = INTERACTIVE_STORIES[storyIdx % INTERACTIVE_STORIES.length];
   const activeScene =
     orderedScenes.find((s) => s.id === selectedSceneId) ?? orderedScenes[0];
   const isSceneStamped = lessonProgress[`scene-${activeScene.id}`]?.status === 'completed';
@@ -97,6 +200,75 @@ export default function UnifiedPracticeScreen() {
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
   }, [query, srsCards, searchEngine]);
 
+  const handleRunPolish = (text?: string) => {
+    const raw = (text ?? fixInput).trim();
+    if (!raw) return;
+    const res = polishEnglishSentence(raw);
+    setFixResult(res);
+    playSuccessChime();
+    triggerHaptic('success');
+  };
+
+  const toggleFixMic = () => {
+    if (fixListening) {
+      stopFixMicRef.current?.();
+      setFixListening(false);
+      return;
+    }
+    playTapPop();
+    setFixListening(true);
+    stopFixMicRef.current = startSpeechCapture({
+      onInterim: (p) => setFixInput(p),
+      onTranscript: (t) => {
+        setFixInput(t);
+        setFixListening(false);
+        handleRunPolish(t);
+      },
+      onError: () => setFixListening(false),
+      onEnd: () => setFixListening(false),
+    });
+  };
+
+  const startBlitz = () => {
+    playTapPop();
+    triggerHaptic('medium');
+    setBlitzScore(0);
+    setBlitzCombo(0);
+    setBlitzIdx(0);
+    setBlitzSeconds(60);
+    setBlitzDone(false);
+    setBlitzRunning(true);
+  };
+
+  const answerBlitz = (choice: string) => {
+    const item = BLITZ_DECK[blitzIdx % BLITZ_DECK.length];
+    if (choice === item.answer) {
+      const nextCombo = blitzCombo + 1;
+      setBlitzCombo(nextCombo);
+      setBlitzScore((sc) => sc + 10 * Math.min(4, nextCombo));
+      playSuccessChime();
+      triggerHaptic('success');
+    } else {
+      setBlitzCombo(0);
+      playGentleRetry();
+      triggerHaptic('error');
+    }
+    setBlitzIdx((i) => i + 1);
+  };
+
+  const handleTapStoryWord = (rawWord: string) => {
+    const clean = rawWord.toLowerCase().replace(/[^a-z']/g, '');
+    if (!clean) return;
+    playTapPop();
+    void speakEnglish(clean);
+    const entry = activeStory.glossary[clean];
+    setTappedWord({
+      word: clean,
+      meaning: entry?.meaning ?? 'Tap any highlighted word for instant translation',
+      note: entry?.note,
+    });
+  };
+
   const handleGradeRecall = async (grade: FsrsGrade) => {
     if (!recallCard) return;
     if (grade >= 3) playSuccessChime();
@@ -115,14 +287,21 @@ export default function UnifiedPracticeScreen() {
           <AmbientAuraBackground palette={palette} height={260} />
 
           <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
-            Practice
+            Practice<Text style={{ color: palette.accentPop }}>.</Text>
           </Text>
 
-          {/* ONE Clean 3-Mode Switch: Speak | Scenes | Words */}
-          <View style={[styles.modeBar, { backgroundColor: palette.surfaceAlt }]}>
+          {/* Clean Scrollable 6-Feature Studio Strip */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.modeStrip}
+          >
             {(
               [
                 { id: 'speak', label: 'Speak' },
+                { id: 'fix', label: 'Fix English' },
+                { id: 'blitz', label: '60s Blitz' },
+                { id: 'stories', label: 'Stories' },
                 { id: 'scenes', label: 'Scenes' },
                 { id: 'words', label: 'Words' },
               ] as const
@@ -139,16 +318,19 @@ export default function UnifiedPracticeScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   style={[
-                    styles.modeBtn,
-                    { backgroundColor: active ? palette.surface : 'transparent' },
+                    styles.modePill,
+                    {
+                      backgroundColor: active ? palette.primary : palette.surfaceGlass,
+                      borderColor: active ? palette.primary : palette.borderSubtle,
+                    },
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
                   <Text
                     style={{
-                      color: active ? palette.primaryInk : palette.inkMuted,
-                      fontSize: 13.5,
-                      fontWeight: active ? '800' : '600',
+                      color: active ? palette.primaryText : palette.ink,
+                      fontSize: 13,
+                      fontWeight: '700',
                     }}
                   >
                     {tab.label}
@@ -156,10 +338,10 @@ export default function UnifiedPracticeScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         </View>
 
-        {/* TAB 1: SPEAK (Pronunciation & Shadowing) */}
+        {/* MODE 1: SPEAK */}
         {mode === 'speak' && activeDrill ? (
           <View style={styles.sectionPad}>
             <View style={styles.sloMiniRow}>
@@ -193,7 +375,7 @@ export default function UnifiedPracticeScreen() {
                   >
                     <Text
                       style={{
-                        color: selected ? palette.primaryInk : palette.inkMuted,
+                        color: selected ? palette.accent : palette.inkMuted,
                         fontSize: 12.5,
                         fontWeight: selected ? '800' : '600',
                       }}
@@ -236,14 +418,327 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* TAB 2: SCENES (Real-World 3-Turn Roleplay) */}
+        {/* MODE 2: AI FIX MY ENGLISH (Offline Natural Sentence Polisher) */}
+        {mode === 'fix' ? (
+          <View style={styles.sectionPad}>
+            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+              <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800' }}>
+                Fix My English
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 13.5, marginTop: 3 }}>
+                Type or speak any sentence. Get instant grammar fix + native & pro rewrites offline.
+              </Text>
+
+              <TextInput
+                value={fixInput}
+                onChangeText={setFixInput}
+                multiline
+                placeholder="Try: Yesterday I go to office and the coffee very hot"
+                placeholderTextColor={palette.inkMuted}
+                accessibilityLabel="Enter an English sentence to polish"
+                style={[
+                  styles.fixInput,
+                  {
+                    backgroundColor: palette.surfaceAlt,
+                    color: palette.ink,
+                    fontSize: type.body,
+                  },
+                ]}
+              />
+
+              <View style={styles.sampleRow}>
+                {FIX_SAMPLES.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => {
+                      playTapPop();
+                      setFixInput(s);
+                      handleRunPolish(s);
+                    }}
+                    style={[styles.sampleChip, { backgroundColor: palette.accentSoft }]}
+                  >
+                    <Text numberOfLines={1} style={{ color: palette.accentSoftText, fontSize: 11.5, fontWeight: '700' }}>
+                      {s}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <View style={styles.fixActions}>
+                {supportsMic ? (
+                  <ActionButton
+                    label={fixListening ? 'Listening...' : 'Speak'}
+                    onPress={toggleFixMic}
+                    palette={palette}
+                    variant="secondary"
+                    fontSize={14}
+                    icon={<MicIcon size={16} color={palette.primarySoftText} />}
+                    style={{ flex: 0.7 }}
+                  />
+                ) : null}
+                <ActionButton
+                  label="Polish sentence"
+                  onPress={() => handleRunPolish()}
+                  disabled={fixInput.trim().length === 0}
+                  palette={palette}
+                  variant="primary"
+                  fontSize={14.5}
+                  style={{ flex: 1.3 }}
+                />
+              </View>
+            </View>
+
+            {fixResult ? (
+              <MotionReveal durationMs={200} distance={6}>
+                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.accentPop }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ color: palette.accent, fontSize: 13, fontWeight: '800' }}>
+                      {fixResult.scoreLabel}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        playTapPop();
+                        void speakEnglish(fixResult.naturalRewrite);
+                      }}
+                      style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
+                    >
+                      <AudioWaveIcon size={15} color={palette.primaryInk} />
+                      <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                        Hear
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={[styles.rewriteBox, { backgroundColor: palette.successSoft }]}>
+                    <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '700' }}>
+                      Natural Native
+                    </Text>
+                    <Text style={{ color: palette.successSoftText, fontSize: 15.5, fontWeight: '800', marginTop: 2 }}>
+                      {fixResult.naturalRewrite}
+                    </Text>
+                  </View>
+
+                  {fixResult.proRewrite !== fixResult.naturalRewrite ? (
+                    <View style={[styles.rewriteBox, { backgroundColor: palette.primarySoft }]}>
+                      <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '700' }}>
+                        Professional Tone
+                      </Text>
+                      <Text style={{ color: palette.primarySoftText, fontSize: 15, fontWeight: '700', marginTop: 2 }}>
+                        {fixResult.proRewrite}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {fixResult.fixes.map((f, i) => (
+                    <View key={i} style={[styles.fixItem, { backgroundColor: palette.surfaceAlt }]}>
+                      <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '700' }}>
+                        "{f.original}" → "{f.fixed}"
+                      </Text>
+                      <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 2 }}>
+                        {f.reason}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </MotionReveal>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* MODE 3: 60-SECOND BLITZ REFLEX CHALLENGE */}
+        {mode === 'blitz' ? (
+          <View style={styles.sectionPad}>
+            {!blitzRunning ? (
+              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle, alignItems: 'center' }]}>
+                <View style={{ position: 'relative' }}>
+                  <SparkBurst active={blitzDone} />
+                  <SloCompanion palette={palette} size="medium" mood={blitzDone ? 'celebrate' : 'happy'} />
+                </View>
+                <Text style={{ color: palette.ink, fontSize: type.h1 - 1, fontWeight: '800', marginTop: 8 }}>
+                  {blitzDone ? `Time's up! ${blitzScore} pts` : '60-Second English Blitz'}
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 14, textAlign: 'center', marginTop: 4 }}>
+                  {blitzDone
+                    ? `Personal best: ${Math.max(blitzBest, blitzScore)} pts. Beat your reflex speed!`
+                    : 'Spot natural English fast. Chain combos up to x4 before the pink bar runs out.'}
+                </Text>
+                <ActionButton
+                  label={blitzDone ? 'Play Blitz again' : 'Start 60s Blitz'}
+                  onPress={startBlitz}
+                  palette={palette}
+                  variant="primary"
+                  fontSize={type.body}
+                  style={{ marginTop: 18, width: '100%' }}
+                />
+              </View>
+            ) : (
+              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.accentPop }]}>
+                <View style={styles.rowBetween}>
+                  <Text style={{ color: palette.accent, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                    {blitzSeconds}s
+                  </Text>
+                  <View style={styles.comboWrap}>
+                    {blitzCombo >= 2 ? (
+                      <View style={[styles.comboBadge, { backgroundColor: palette.accentSoft }]}>
+                        <SparkStarIcon size={11} color={palette.accentPop} />
+                        <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>
+                          x{Math.min(4, blitzCombo)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                      {blitzScore} pts
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={[styles.timerTrack, { backgroundColor: palette.surfaceAlt }]}>
+                  <View
+                    style={[
+                      styles.timerFill,
+                      {
+                        backgroundColor: blitzSeconds <= 15 ? palette.accentPop : palette.primaryBright,
+                        width: `${(blitzSeconds / 60) * 100}%`,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700', marginTop: 16 }}>
+                  {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].prompt}
+                </Text>
+
+                <View style={{ gap: 10, marginTop: 12 }}>
+                  {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].options.map((opt) => (
+                    <Pressable
+                      key={opt}
+                      onPress={() => answerBlitz(opt)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.blitzOpt,
+                        {
+                          backgroundColor: palette.surfaceAlt,
+                          borderColor: palette.borderSubtle,
+                          transform: [{ scale: pressed ? 0.97 : 1 }],
+                        },
+                        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                      ]}
+                    >
+                      <Text style={{ color: palette.ink, fontSize: 15.5, fontWeight: '700' }}>
+                        {opt}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+          </View>
+        ) : null}
+
+        {/* MODE 4: INTERACTIVE TAP-ANY-WORD STORIES */}
+        {mode === 'stories' ? (
+          <View style={styles.sectionPad}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
+              {INTERACTIVE_STORIES.map((st, idx) => {
+                const active = idx === storyIdx;
+                return (
+                  <Pressable
+                    key={st.id}
+                    onPress={() => {
+                      playTapPop();
+                      setStoryIdx(idx);
+                      setTappedWord(null);
+                    }}
+                    style={[
+                      styles.sceneChip,
+                      { backgroundColor: active ? palette.primary : palette.surfaceAlt },
+                    ]}
+                  >
+                    <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13, fontWeight: '700' }}>
+                      {st.level} · {st.title.split(' ').slice(0, 2).join(' ')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+              <View style={styles.rowBetween}>
+                <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '800' }}>
+                  {activeStory.level} Story · {activeStory.readTime}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    void speakEnglish(activeStory.paragraphs.join(' '));
+                  }}
+                  style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
+                >
+                  <AudioWaveIcon size={15} color={palette.primaryInk} />
+                  <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                    Read aloud
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
+                {activeStory.title}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2, marginBottom: 12 }}>
+                Tap any word to hear it & see instant translation
+              </Text>
+
+              {activeStory.paragraphs.map((para, pIdx) => (
+                <View key={pIdx} style={styles.storyWordFlow}>
+                  {para.split(' ').map((word, wIdx) => {
+                    const clean = word.toLowerCase().replace(/[^a-z']/g, '');
+                    const hasGloss = Boolean(activeStory.glossary[clean]);
+                    return (
+                      <Pressable
+                        key={`${pIdx}-${wIdx}`}
+                        onPress={() => handleTapStoryWord(word)}
+                        style={[
+                          styles.storyWordBtn,
+                          hasGloss ? { backgroundColor: palette.accentSoft } : null,
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: hasGloss ? palette.accentSoftText : palette.ink,
+                            fontSize: type.body + 0.5,
+                            fontWeight: hasGloss ? '700' : '500',
+                          }}
+                        >
+                          {word}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+
+              {tappedWord ? (
+                <MotionReveal durationMs={180} distance={4}>
+                  <View style={[styles.glossBanner, { backgroundColor: palette.primarySoft }]}>
+                    <Text style={{ color: palette.primarySoftText, fontSize: 14, fontWeight: '800' }}>
+                      {tappedWord.word}: {tappedWord.meaning}
+                    </Text>
+                    {tappedWord.note ? (
+                      <Text style={{ color: palette.primaryInk, fontSize: 12.5, marginTop: 2 }}>
+                        {tappedWord.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                </MotionReveal>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {/* MODE 5: LIVE SCENES */}
         {mode === 'scenes' ? (
           <View style={styles.sectionPad}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.sceneChips}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
               {orderedScenes.map((scene) => {
                 const active = scene.id === activeScene.id;
                 const stamped = lessonProgress[`scene-${scene.id}`]?.status === 'completed';
@@ -254,23 +749,12 @@ export default function UnifiedPracticeScreen() {
                       playTapPop();
                       setSelectedSceneId(scene.id);
                     }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
                     style={[
                       styles.sceneChip,
-                      {
-                        backgroundColor: active ? palette.primary : palette.surfaceAlt,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                      { backgroundColor: active ? palette.primary : palette.surfaceAlt },
                     ]}
                   >
-                    <Text
-                      style={{
-                        color: active ? palette.primaryText : palette.ink,
-                        fontSize: 13.5,
-                        fontWeight: '700',
-                      }}
-                    >
+                    <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13.5, fontWeight: '700' }}>
                       {scene.shortTab}
                     </Text>
                     {stamped ? (
@@ -281,16 +765,8 @@ export default function UnifiedPracticeScreen() {
               })}
             </ScrollView>
 
-            <View
-              style={[
-                styles.sceneCard,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
-            >
-              <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+              <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
                 {activeScene.locationLabel} · {activeScene.cefr}
               </Text>
               <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
@@ -305,7 +781,6 @@ export default function UnifiedPracticeScreen() {
                   playTapPop();
                   void speakEnglish(activeScene.openingPreviewLine);
                 }}
-                accessibilityRole="button"
                 style={[styles.quoteTapBox, { backgroundColor: palette.surfaceAlt }]}
               >
                 <View style={{ flex: 1 }}>
@@ -316,7 +791,7 @@ export default function UnifiedPracticeScreen() {
                     "{activeScene.openingPreviewLine}"
                   </Text>
                 </View>
-                <AudioWaveIcon size={18} color={palette.primaryInk} />
+                <AudioWaveIcon size={18} color={palette.accent} />
               </Pressable>
 
               <ActionButton
@@ -331,7 +806,7 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* TAB 3: WORDS (Offline Search & Flash Recall) */}
+        {/* MODE 6: WORDS & FLASH RECALL */}
         {mode === 'words' ? (
           <View style={styles.sectionPad}>
             <View style={styles.wordsTopRow}>
@@ -339,18 +814,13 @@ export default function UnifiedPracticeScreen() {
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Search words..."
+                  placeholder="Search offline words..."
                   placeholderTextColor={palette.inkMuted}
                   accessibilityLabel="Search offline words"
                   style={[styles.searchInput, { color: palette.ink, fontSize: type.body }]}
                 />
                 {query.length > 0 ? (
-                  <Pressable
-                    onPress={() => setQuery('')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear search"
-                    style={styles.clearBtn}
-                  >
+                  <Pressable onPress={() => setQuery('')} style={styles.clearBtn}>
                     <CloseIcon size={14} color={palette.inkMuted} />
                   </Pressable>
                 ) : null}
@@ -362,19 +832,12 @@ export default function UnifiedPracticeScreen() {
                   setRecallOpen((v) => !v);
                   setRevealed(false);
                 }}
-                accessibilityRole="button"
                 style={[
                   styles.recallBtn,
                   { backgroundColor: recallOpen ? palette.surfaceAlt : palette.primary },
                 ]}
               >
-                <Text
-                  style={{
-                    color: recallOpen ? palette.ink : palette.primaryText,
-                    fontSize: 13,
-                    fontWeight: '700',
-                  }}
-                >
+                <Text style={{ color: recallOpen ? palette.ink : palette.primaryText, fontSize: 13, fontWeight: '700' }}>
                   {recallOpen ? 'Close' : 'Quiz'}
                 </Text>
               </Pressable>
@@ -400,22 +863,8 @@ export default function UnifiedPracticeScreen() {
                       {recallCard.meaning}
                     </Text>
                     <View style={styles.gradeRow}>
-                      <ActionButton
-                        label="Again"
-                        onPress={() => void handleGradeRecall(1)}
-                        palette={palette}
-                        variant="outline"
-                        fontSize={13.5}
-                        style={{ flex: 1 }}
-                      />
-                      <ActionButton
-                        label="Got it"
-                        onPress={() => void handleGradeRecall(3)}
-                        palette={palette}
-                        variant="primary"
-                        fontSize={13.5}
-                        style={{ flex: 1 }}
-                      />
+                      <ActionButton label="Again" onPress={() => void handleGradeRecall(1)} palette={palette} variant="outline" fontSize={13.5} style={{ flex: 1 }} />
+                      <ActionButton label="Got it" onPress={() => void handleGradeRecall(3)} palette={palette} variant="primary" fontSize={13.5} style={{ flex: 1 }} />
                     </View>
                   </View>
                 )}
@@ -430,12 +879,9 @@ export default function UnifiedPracticeScreen() {
                     playTapPop();
                     void speakEnglish(card.exampleSentence);
                   }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Hear ${card.term}`}
                   style={({ pressed }) => [
                     styles.wordRow,
                     { borderBottomColor: palette.borderSubtle, opacity: pressed ? 0.72 : 1 },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
                   <View style={{ flex: 1 }}>
@@ -446,7 +892,7 @@ export default function UnifiedPracticeScreen() {
                       {card.meaning}
                     </Text>
                   </View>
-                  <AudioWaveIcon size={17} color={palette.primaryInk} />
+                  <AudioWaveIcon size={17} color={palette.accent} />
                 </Pressable>
               ))}
             </View>
@@ -460,35 +906,36 @@ export default function UnifiedPracticeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scrollContent: {
-    paddingBottom: 110,
+    paddingBottom: 112,
   },
   topArea: {
     position: 'relative',
-    paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   pageTitle: {
     fontWeight: '800',
     letterSpacing: -0.5,
-    marginBottom: 14,
+    paddingHorizontal: 20,
+    marginBottom: 12,
   },
-  modeBar: {
-    flexDirection: 'row',
-    borderRadius: 14,
-    padding: 4,
-    gap: 4,
+  modeStrip: {
+    paddingHorizontal: 20,
+    gap: 8,
+    paddingVertical: 2,
   },
-  modeBtn: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: 10,
+  modePill: {
+    minHeight: 38,
+    paddingHorizontal: 15,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionPad: {
     paddingHorizontal: 20,
     gap: 14,
+    marginTop: 6,
   },
   sloMiniRow: {
     alignItems: 'center',
@@ -506,6 +953,86 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  card: {
+    borderRadius: RADII.card,
+    borderWidth: 1,
+    padding: 18,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fixInput: {
+    minHeight: 82,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 12,
+    textAlignVertical: 'top',
+  },
+  sampleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  sampleChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    maxWidth: '100%',
+  },
+  fixActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  miniAudio: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  rewriteBox: {
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 10,
+  },
+  fixItem: {
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 8,
+  },
+  comboWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  comboBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  timerTrack: {
+    height: 7,
+    borderRadius: 4,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  timerFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  blitzOpt: {
+    borderRadius: 16,
+    borderWidth: 1.25,
+    padding: 15,
+  },
   sceneChips: {
     gap: 8,
     paddingVertical: 2,
@@ -518,10 +1045,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  sceneCard: {
-    borderRadius: RADII.card,
-    borderWidth: 1,
-    padding: 18,
+  storyWordFlow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginBottom: 10,
+  },
+  storyWordBtn: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  glossBanner: {
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 8,
   },
   quoteTapBox: {
     flexDirection: 'row',
