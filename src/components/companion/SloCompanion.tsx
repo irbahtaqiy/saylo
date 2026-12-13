@@ -30,12 +30,12 @@ interface SloCompanionProps {
 // 100% solid opaque palette — ZERO url(#) SVG references (impossible to render transparent!)
 const SKY_MAIN = '#38BDF8';
 const SKY_LIGHT = '#7DD3FC';
-const SKY_WING = '#0284C7';
-const SKY_SHADOW = '#0EA5E9';
-const FACE_ICE = '#F4FAFF';
+const SKY_DEEP = '#0284C7';
+const SKY_MID = '#0EA5E9';
+const BELLY_ICE = '#F4FAFF';
 const PINK_MAIN = '#FF2E93';
 const PINK_SOFT = '#FF6DB5';
-const PINK_DEEP = '#C8146B';
+const PINK_DEEP = '#D81B78';
 const OBSIDIAN = '#0B1220';
 
 interface RigPose {
@@ -44,17 +44,18 @@ interface RigPose {
   breathScaleY: number;
   headTilt: number;
   headBobY: number;
-  leftWingAngle: number;
-  rightWingAngle: number;
+  leftArmAngle: number;
+  rightArmAngle: number;
+  leftGillAngle: number;
+  rightGillAngle: number;
   pupilX: number;
   pupilY: number;
-  blink: number; // 0 = open, 1 = closed
-  jawOpen: number; // 0 = closed, 1 = wide open
-  crestAngle: number;
+  blink: number;
+  jawOpen: number;
   tailAngle: number;
   leftFootY: number;
   rightFootY: number;
-  rippleProgress: number; // 0 = hidden, 0..1 expanding
+  rippleProgress: number;
 }
 
 const DEFAULT_POSE: RigPose = {
@@ -63,13 +64,14 @@ const DEFAULT_POSE: RigPose = {
   breathScaleY: 1,
   headTilt: 0,
   headBobY: 0,
-  leftWingAngle: 0,
-  rightWingAngle: 0,
+  leftArmAngle: 0,
+  rightArmAngle: 0,
+  leftGillAngle: 0,
+  rightGillAngle: 0,
   pupilX: 0,
   pupilY: 0,
   blink: 0,
   jawOpen: 0,
-  crestAngle: 0,
   tailAngle: 0,
   leftFootY: 0,
   rightFootY: 0,
@@ -85,11 +87,13 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Full-body articulated lineless Sky-Owl / Cloud-Chick hero character.
- * Every limb, eyelid, pupil, wing, crest, tail, foot, and beak jaw moves
- * independently via real 60fps skeletal rig kinematics — never just rocking a static SVG.
+ * Slo — 100% Original Lineless Minimalist Sky-Axolotl (0% bird / 0% Duolingo!).
+ * Features 7 independent 60fps articulated skeletal joints:
+ * swaying Hot-Pink gill plumes, wagging aquatic fin-tail, waving little paws,
+ * autonomous glancing eyes + smooth eyelids, syllable-talking smile,
+ * independent head tilt, and mobile touch-pet reaction.
  */
-function SloArticulatedRig({
+function SloAxolotlRig({
   pose,
   mood,
   sizePx,
@@ -99,27 +103,25 @@ function SloArticulatedRig({
   sizePx: number;
 }) {
   const isHappySquint =
-    (mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.25;
+    (mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28;
   const isWink = mood === 'encourage' && pose.blink < 0.2;
   const shadowScale = clamp(1 - Math.abs(pose.hopY) / 48, 0.55, 1.05);
-
-  // Eyelid height covers eyes smoothly during organic blinks
-  const lidHeight = pose.blink * 26;
-  const lowerJawDrop = pose.jawOpen * 10;
+  const lidHeight = pose.blink * 24;
+  const mouthDrop = pose.jawOpen * 13;
 
   return (
     <Svg
       width={sizePx}
       height={sizePx}
-      viewBox="0 0 200 206"
+      viewBox="0 0 220 206"
       fill="none"
-      accessibilityLabel={`Slo living mascot (${mood})`}
+      accessibilityLabel={`Slo the Sky-Axolotl mascot (${mood})`}
     >
       {/* Dynamic floor shadow reacting to real jump height */}
       <Ellipse
-        cx={100}
-        cy={193}
-        rx={44 * shadowScale}
+        cx={110}
+        cy={191}
+        rx={48 * shadowScale}
         ry={7 * shadowScale}
         fill={OBSIDIAN}
         opacity={0.12 * shadowScale}
@@ -128,9 +130,9 @@ function SloArticulatedRig({
       {/* Expanding Hot-Pink sound-ring ripple on tap */}
       {pose.rippleProgress > 0.01 && pose.rippleProgress < 0.99 ? (
         <Circle
-          cx={100}
-          cy={112}
-          r={48 + pose.rippleProgress * 46}
+          cx={110}
+          cy={108}
+          r={52 + pose.rippleProgress * 46}
           stroke={PINK_MAIN}
           strokeWidth={3 * (1 - pose.rippleProgress)}
           opacity={0.55 * (1 - pose.rippleProgress)}
@@ -139,142 +141,153 @@ function SloArticulatedRig({
 
       {/* Root Hop & Squash-Stretch Group */}
       <G
-        transform={`translate(100, ${172 + pose.hopY}) scale(${pose.breathScaleX}, ${pose.breathScaleY}) translate(-100, -172)`}
+        transform={`translate(110, ${174 + pose.hopY}) scale(${pose.breathScaleX}, ${pose.breathScaleY}) translate(-110, -174)`}
       >
-        {/* LAYER 1: Articulated Back Tail Feather (tucked cleanly behind lower hip) */}
-        <G transform={`rotate(${pose.tailAngle}, 58, 154)`}>
+        {/* LAYER 1: Sweeping Articulated Aquatic Axolotl Tail (wag pivot 142, 152) */}
+        <G transform={`rotate(${pose.tailAngle}, 142, 152)`}>
+          {/* Soft translucent outer fin crest */}
           <Path
-            d="M 60 151 C 42 152, 31 146, 29 138 C 39 137, 49 141, 62 146 Z"
-            fill={SKY_WING}
+            d="M 136 154 C 166 154, 198 134, 202 104 C 204 94, 194 92, 187 100 C 175 114, 158 128, 138 134 Z"
+            fill={SKY_LIGHT}
           />
+          {/* Solid core tail spine */}
           <Path
-            d="M 59 156 C 43 160, 34 156, 33 149 C 43 148, 51 151, 61 153 Z"
-            fill={SKY_SHADOW}
+            d="M 134 156 C 162 154, 186 138, 193 114 C 194 109, 188 108, 184 113 C 172 128, 154 139, 134 142 Z"
+            fill={SKY_MID}
           />
+          {/* Subtle Hot-Pink fin-tip spark */}
+          <Circle cx={196} cy={104} r={4.2} fill={PINK_SOFT} />
         </G>
 
-        {/* LAYER 2: Articulated Left & Right Feet (tap dance & tuck during hop) */}
+        {/* LAYER 2: Cute Stubby Articulated Feet */}
         <G transform={`translate(0, ${pose.leftFootY})`}>
-          <Path
-            d="M 80 166 L 80 182"
-            stroke={OBSIDIAN}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M 70 183 C 74 179, 84 179, 88 183"
-            stroke={OBSIDIAN}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
+          <Ellipse cx={88} cy={176} rx={13} ry={8.5} fill={SKY_DEEP} />
+          <Ellipse cx={85} cy={174} rx={4} ry={2.5} fill={SKY_MAIN} opacity={0.65} />
         </G>
         <G transform={`translate(0, ${pose.rightFootY})`}>
-          <Path
-            d="M 120 166 L 120 182"
-            stroke={OBSIDIAN}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M 112 183 C 116 179, 126 179, 130 183"
-            stroke={OBSIDIAN}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
+          <Ellipse cx={132} cy={176} rx={13} ry={8.5} fill={SKY_DEEP} />
+          <Ellipse cx={135} cy={174} rx={4} ry={2.5} fill={SKY_MAIN} opacity={0.65} />
         </G>
 
-        {/* LAYER 3: Articulated Left Wing (shoulder pivot 52, 114) */}
-        <G transform={`rotate(${pose.leftWingAngle}, 52, 114)`}>
+        {/* LAYER 3: Articulated Left Little Arm/Paw (shoulder pivot 70, 134) */}
+        <G transform={`rotate(${pose.leftArmAngle}, 70, 134)`}>
           <Path
-            d="M 56 104 C 36 108, 22 126, 26 146 C 30 158, 46 156, 56 140 C 60 132, 60 116, 56 104 Z"
-            fill={SKY_WING}
+            d="M 74 128 C 56 132, 46 144, 52 154 C 58 162, 72 156, 78 144 Z"
+            fill={SKY_MID}
           />
-          <Path
-            d="M 46 120 C 37 127, 34 136, 37 145"
-            stroke={SKY_LIGHT}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-          />
+          <Circle cx={55} cy={150} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
         </G>
 
-        {/* LAYER 4: Articulated Right Wing — Waves Hello & Flaps (shoulder pivot 148, 114) */}
-        <G transform={`rotate(${pose.rightWingAngle}, 148, 114)`}>
+        {/* LAYER 4: Articulated Right Little Arm/Paw — Waves Hello! (shoulder pivot 150, 134) */}
+        <G transform={`rotate(${pose.rightArmAngle}, 150, 134)`}>
           <Path
-            d="M 144 104 C 164 108, 178 126, 174 146 C 170 158, 154 156, 144 140 C 140 132, 140 116, 144 104 Z"
-            fill={SKY_WING}
+            d="M 146 128 C 164 132, 174 144, 168 154 C 162 162, 148 156, 142 144 Z"
+            fill={SKY_MID}
           />
-          <Path
-            d="M 154 120 C 163 127, 166 136, 163 145"
-            stroke={SKY_LIGHT}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-          />
+          <Circle cx={165} cy={150} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
         </G>
 
-        {/* LAYER 5: Plump Breathing Sky-Blue Torso & Cozy Ice-White Belly */}
+        {/* LAYER 5: Chubby Plump Sky-Blue Axolotl Torso + Cozy Ice-White Belly */}
         <Path
-          d="M 100 50 C 138 50, 156 80, 156 118 C 156 154, 134 172, 100 172 C 66 172, 44 154, 44 118 C 44 80, 62 50, 100 50 Z"
+          d="M 110 102 C 142 102, 156 124, 154 150 C 152 168, 134 176, 110 176 C 86 176, 68 168, 66 150 C 64 124, 78 102, 110 102 Z"
           fill={SKY_MAIN}
         />
-        {/* Cozy round Ice-White belly patch */}
-        <Ellipse cx={100} cy={138} rx={36} ry={28} fill={FACE_ICE} />
-        {/* Subtle playful belly feather scallop dots */}
-        <Path
-          d="M 86 136 Q 91 141 96 136 M 104 136 Q 109 141 114 136"
-          stroke={SKY_LIGHT}
-          strokeWidth={2.8}
-          strokeLinecap="round"
-          opacity={0.75}
-        />
+        <Ellipse cx={110} cy={148} rx={30} ry={22} fill={BELLY_ICE} />
 
-        {/* LAYER 6: Independently Articulated Head Group (neck pivot 100, 104) */}
+        {/* LAYER 6: Independently Articulated Wide Axolotl Head + Swaying Hot-Pink Gills */}
         <G
-          transform={`translate(0, ${pose.headBobY}) rotate(${pose.headTilt}, 100, 104)`}
+          transform={`translate(0, ${pose.headBobY}) rotate(${pose.headTilt}, 110, 114)`}
         >
-          {/* Bouncy Twin Hot-Pink Crest Feathers (secondary spring pivot 100, 46) */}
-          <G transform={`rotate(${pose.crestAngle}, 100, 46)`}>
+          {/* LEFT 3-FROND HOT-PINK GILL PLUME (pivot 58, 86) */}
+          <G transform={`rotate(${pose.leftGillAngle}, 58, 86)`}>
+            {/* Top gill frond */}
             <Path
-              d="M 94 48 C 86 26, 98 14, 110 24 C 106 32, 102 40, 100 48 Z"
+              d="M 62 72 C 42 54, 24 44, 20 52 C 16 60, 32 72, 56 80 Z"
               fill={PINK_MAIN}
             />
             <Path
-              d="M 103 48 C 107 31, 120 26, 125 35 C 119 40, 112 44, 106 49 Z"
-              fill={PINK_SOFT}
+              d="M 46 61 C 36 55, 29 52, 26 55"
+              stroke={PINK_SOFT}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {/* Middle gill frond */}
+            <Path
+              d="M 58 84 C 34 78, 14 78, 12 87 C 11 96, 32 98, 57 93 Z"
+              fill={PINK_MAIN}
+            />
+            <Path
+              d="M 42 86 C 30 85, 22 86, 19 88"
+              stroke={PINK_SOFT}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {/* Bottom gill frond */}
+            <Path
+              d="M 62 97 C 42 103, 24 114, 27 121 C 31 128, 48 119, 64 106 Z"
+              fill={PINK_DEEP}
             />
           </G>
 
-          {/* Rounded Sky-Blue Head Dome */}
-          <Ellipse cx={100} cy={82} rx={52} ry={43} fill={SKY_MAIN} />
+          {/* RIGHT 3-FROND HOT-PINK GILL PLUME (pivot 162, 86) */}
+          <G transform={`rotate(${pose.rightGillAngle}, 162, 86)`}>
+            {/* Top gill frond */}
+            <Path
+              d="M 158 72 C 178 54, 196 44, 200 52 C 204 60, 188 72, 164 80 Z"
+              fill={PINK_MAIN}
+            />
+            <Path
+              d="M 174 61 C 184 55, 191 52, 194 55"
+              stroke={PINK_SOFT}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {/* Middle gill frond */}
+            <Path
+              d="M 162 84 C 186 78, 206 78, 208 87 C 209 96, 188 98, 163 93 Z"
+              fill={PINK_MAIN}
+            />
+            <Path
+              d="M 178 86 C 190 85, 198 86, 201 88"
+              stroke={PINK_SOFT}
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {/* Bottom gill frond */}
+            <Path
+              d="M 158 97 C 178 103, 196 114, 193 121 C 189 128, 172 119, 156 106 Z"
+              fill={PINK_DEEP}
+            />
+          </G>
+
+          {/* Wide Adorable Axolotl Head Oval (distinctly wide — 0% owl silhouette!) */}
+          <Ellipse cx={110} cy={84} rx={58} ry={43} fill={SKY_MAIN} />
           {/* Luminous Crown Highlight Arc */}
           <Path
-            d="M 72 52 C 86 44, 114 44, 128 52"
+            d="M 80 51 C 96 43, 124 43, 140 51"
             stroke={SKY_LIGHT}
             strokeWidth={6}
             strokeLinecap="round"
           />
+          {/* Soft lower cheek highlight */}
+          <Ellipse cx={110} cy={98} rx={44} ry={22} fill={BELLY_ICE} opacity={0.42} />
 
-          {/* Iconic Heart-Shaped Ice-White Owl-Chick Face Mask */}
-          <Path
-            d="M 100 66 C 90 54, 60 56, 58 80 C 56 102, 74 118, 100 118 C 126 118, 144 102, 142 80 C 140 56, 110 54, 100 66 Z"
-            fill={FACE_ICE}
-          />
+          {/* Warm Rosy Hot-Pink Cheeks */}
+          <Ellipse cx={70} cy={98} rx={9.5} ry={5} fill={PINK_SOFT} opacity={0.55} />
+          <Ellipse cx={150} cy={98} rx={9.5} ry={5} fill={PINK_SOFT} opacity={0.55} />
 
-          {/* Soft Rosy Hot-Pink Cheeks */}
-          <Ellipse cx={67} cy={97} rx={8.5} ry={4.8} fill={PINK_SOFT} opacity={0.48} />
-          <Ellipse cx={133} cy={97} rx={8.5} ry={4.8} fill={PINK_SOFT} opacity={0.48} />
-
-          {/* EXPRESSIVE EYES WITH REAL GAZE TRACKING & SMOOTH EYELIDS */}
+          {/* WIDE-SET EXPRESSIVE AXOLOTL EYES + SMOOTH EYELIDS */}
           {isHappySquint ? (
             <G>
               <Path
-                d="M 70 86 Q 79 75 88 86"
+                d="M 74 86 Q 83 75 92 86"
                 stroke={OBSIDIAN}
                 strokeWidth={5}
                 strokeLinecap="round"
                 fill="none"
               />
               <Path
-                d="M 112 86 Q 121 75 130 86"
+                d="M 128 86 Q 137 75 146 86"
                 stroke={OBSIDIAN}
                 strokeWidth={5}
                 strokeLinecap="round"
@@ -283,10 +296,9 @@ function SloArticulatedRig({
             </G>
           ) : (
             <G>
-              {/* Left Eye */}
               {isWink ? (
                 <Path
-                  d="M 72 80 L 85 85 L 72 90"
+                  d="M 76 79 L 89 84 L 76 89"
                   stroke={OBSIDIAN}
                   strokeWidth={4.8}
                   strokeLinecap="round"
@@ -295,48 +307,47 @@ function SloArticulatedRig({
                 />
               ) : (
                 <G transform={`translate(${pose.pupilX}, ${pose.pupilY})`}>
-                  <Ellipse cx={79} cy={84} rx={9} ry={10.5} fill={OBSIDIAN} />
-                  <Circle cx={82.2} cy={80.2} r={3.1} fill="#FFFFFF" />
-                  <Circle cx={75.8} cy={87.5} r={1.3} fill="#FFFFFF" opacity={0.65} />
+                  <Ellipse cx={83} cy={83} rx={8.8} ry={9.8} fill={OBSIDIAN} />
+                  <Circle cx={86.2} cy={79.5} r={3} fill="#FFFFFF" />
+                  <Circle cx={80} cy={86.4} r={1.3} fill="#FFFFFF" opacity={0.65} />
                 </G>
               )}
 
-              {/* Right Eye */}
               <G transform={`translate(${pose.pupilX}, ${pose.pupilY})`}>
-                <Ellipse cx={121} cy={84} rx={9} ry={10.5} fill={OBSIDIAN} />
-                <Circle cx={124.2} cy={80.2} r={3.1} fill="#FFFFFF" />
-                <Circle cx={117.8} cy={87.5} r={1.3} fill="#FFFFFF" opacity={0.65} />
+                <Ellipse cx={137} cy={83} rx={8.8} ry={9.8} fill={OBSIDIAN} />
+                <Circle cx={140.2} cy={79.5} r={3} fill="#FFFFFF" />
+                <Circle cx={134} cy={86.4} r={1.3} fill="#FFFFFF" opacity={0.65} />
               </G>
 
-              {/* Smooth Animated Upper Eyelids (real mechanical blink!) */}
+              {/* Smooth Animated Upper Eyelids (matches head Sky-Blue!) */}
               {lidHeight > 0.5 ? (
                 <G>
                   <Rect
-                    x={66}
-                    y={70}
+                    x={70}
+                    y={69}
                     width={26}
                     height={lidHeight}
                     rx={6}
-                    fill={FACE_ICE}
+                    fill={SKY_MAIN}
                   />
                   <Rect
-                    x={108}
-                    y={70}
+                    x={124}
+                    y={69}
                     width={26}
                     height={lidHeight}
                     rx={6}
-                    fill={FACE_ICE}
+                    fill={SKY_MAIN}
                   />
                   {pose.blink > 0.65 ? (
                     <G>
                       <Path
-                        d="M 70 86 Q 79 90 88 86"
+                        d="M 74 85 Q 83 89 92 85"
                         stroke={OBSIDIAN}
                         strokeWidth={4}
                         strokeLinecap="round"
                       />
                       <Path
-                        d="M 112 86 Q 121 90 130 86"
+                        d="M 128 85 Q 137 89 146 85"
                         stroke={OBSIDIAN}
                         strokeWidth={4}
                         strokeLinecap="round"
@@ -346,10 +357,9 @@ function SloArticulatedRig({
                 </G>
               ) : null}
 
-              {/* Expressive Curious Eyebrow */}
               {mood === 'curious' ? (
                 <Path
-                  d="M 112 69 Q 121 63 130 68"
+                  d="M 128 67 Q 137 61 146 66"
                   stroke={OBSIDIAN}
                   strokeWidth={3.6}
                   strokeLinecap="round"
@@ -359,39 +369,48 @@ function SloArticulatedRig({
             </G>
           )}
 
-          {/* ARTICULATED TWO-PART TALKING HOT-PINK BEAK */}
-          <G>
-            {/* Open mouth interior + tiny happy tongue when talking/singing */}
-            {lowerJawDrop > 1.2 ? (
-              <G>
-                <Path
-                  d={`M 91 96 Q 100 ${105 + lowerJawDrop * 1.15} 109 96 Z`}
-                  fill="#6B0A38"
-                />
-                <Ellipse
-                  cx={100}
-                  cy={101 + lowerJawDrop * 0.45}
-                  rx={4.5}
-                  ry={2.8}
-                  fill={PINK_SOFT}
-                />
-              </G>
-            ) : null}
-
-            {/* Articulated Lower Beak Jaw */}
-            <Path
-              d={`M 91 96 Q 100 ${104 + lowerJawDrop} 109 96 Q 100 ${99 + lowerJawDrop * 0.45} 91 96 Z`}
-              fill={PINK_DEEP}
-            />
-
-            {/* Poised Upper Hot-Pink Beak */}
-            <Path
-              d="M 88 94 C 92 86, 108 86, 112 94 C 107 100, 93 100, 88 94 Z"
+          {/* CLASSIC WIDE ADORABLE AXOLOTL TALKING SMILE (Zero beak!) */}
+          {mouthDrop > 1.4 ? (
+            <G>
+              <Path
+                d={`M 95 96 Q 110 ${106 + mouthDrop * 1.1} 125 96 Q 110 99 95 96 Z`}
+                fill="#700B3D"
+              />
+              <Ellipse
+                cx={110}
+                cy={101 + mouthDrop * 0.42}
+                rx={7.2}
+                ry={3.4}
+                fill={PINK_SOFT}
+              />
+              <Path
+                d="M 94 96 Q 110 100 126 96"
+                stroke={OBSIDIAN}
+                strokeWidth={3.6}
+                strokeLinecap="round"
+                fill="none"
+              />
+            </G>
+          ) : mood === 'curious' ? (
+            <Ellipse
+              cx={110}
+              cy={100}
+              rx={5}
+              ry={4.5}
               fill={PINK_MAIN}
+              fillOpacity={0.35}
+              stroke={OBSIDIAN}
+              strokeWidth={3.4}
             />
-            {/* Crisp beak shine dot */}
-            <Ellipse cx={97} cy={91} rx={3.2} ry={1.4} fill="#FF9CD0" opacity={0.75} />
-          </G>
+          ) : (
+            <Path
+              d="M 95 97 Q 110 107 125 97"
+              stroke={OBSIDIAN}
+              strokeWidth={4}
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
         </G>
       </G>
     </Svg>
@@ -411,7 +430,7 @@ export function SloCompanion({
   const [tapExcited, setTapExcited] = useState(false);
   const [isBeingPetted, setIsBeingPetted] = useState(false);
 
-  // Live animation refs — 100% mobile-native autonomous & touch-driven (zero desktop cursor tracking)
+  // 100% mobile-native autonomous & touch-driven refs (zero desktop cursor tracking!)
   const moodRef = useRef<SloMood>(mood);
   const speakingRef = useRef<boolean>(isSpeaking);
   const pettedRef = useRef<boolean>(false);
@@ -431,7 +450,7 @@ export function SloCompanion({
     pettedRef.current = isBeingPetted;
   }, [isBeingPetted]);
 
-  // Main 60fps skeletal rig loop (respects prefers-reduced-motion)
+  // 60fps mobile-native skeletal rig loop (respects prefers-reduced-motion)
   useEffect(() => {
     const prefersReduced =
       Platform.OS === 'web' &&
@@ -451,12 +470,11 @@ export function SloCompanion({
     let blinkStartMs = 0;
     let autoGlanceTarget = { x: 0, y: 0 };
     let nextGlanceMs = startMs + 2600;
-    let nextWaveMs = startMs + 1400; // Wave hello right after appearing!
+    let nextWaveMs = startMs + 1300;
     let waveStartMs = 0;
 
     const tick = (nowRaw: number) => {
       rafId = requestAnimationFrame(tick);
-      // Smooth ~45fps cap to stay ultra-lightweight while looking silky fluid
       if (nowRaw - lastFrameMs < 22) return;
       lastFrameMs = nowRaw;
 
@@ -484,14 +502,14 @@ export function SloCompanion({
         }
       }
 
-      // 2. Autonomous Mobile-Native Curious Glances (never tracks desktop mouse cursor)
+      // 2. Autonomous Mobile-Native Curious Glances
       if (nowRaw >= nextGlanceMs) {
         const r = Math.random();
-        if (r < 0.42) autoGlanceTarget = { x: 0, y: 0 };
-        else if (r < 0.64) autoGlanceTarget = { x: 2.8, y: -0.5 };
-        else if (r < 0.86) autoGlanceTarget = { x: -2.8, y: -0.4 };
+        if (r < 0.44) autoGlanceTarget = { x: 0, y: 0 };
+        else if (r < 0.66) autoGlanceTarget = { x: 2.8, y: -0.5 };
+        else if (r < 0.88) autoGlanceTarget = { x: -2.8, y: -0.4 };
         else autoGlanceTarget = { x: 0.4, y: -1.8 };
-        nextGlanceMs = nowRaw + 2400 + Math.random() * 2400;
+        nextGlanceMs = nowRaw + 2400 + Math.random() * 2300;
       }
 
       const goalX = talking || petted ? 0 : autoGlanceTarget.x;
@@ -499,7 +517,7 @@ export function SloCompanion({
       smoothPupilRef.current.x = lerp(smoothPupilRef.current.x, goalX, 0.12);
       smoothPupilRef.current.y = lerp(smoothPupilRef.current.y, goalY, 0.12);
 
-      // 3. Autonomous Friendly Wave Hello (every ~6.5s when calm/happy)
+      // 3. Autonomous Friendly Paw Wave Hello
       if (nowRaw >= nextWaveMs && waveStartMs === 0 && activeMood !== 'celebrate') {
         waveStartMs = nowRaw;
       }
@@ -507,12 +525,11 @@ export function SloCompanion({
       if (waveStartMs > 0) {
         const dt = (nowRaw - waveStartMs) / 1000;
         if (dt < 1.35) {
-          // Lift right wing high & wave 2.5 times smoothly
           const env = Math.sin((dt / 1.35) * Math.PI);
-          waveBoost = env * (-48 + Math.sin(dt * 18) * 16);
+          waveBoost = env * (-58 + Math.sin(dt * 18) * 16);
         } else {
           waveStartMs = 0;
-          nextWaveMs = nowRaw + 5800 + Math.random() * 2600;
+          nextWaveMs = nowRaw + 5600 + Math.random() * 2500;
         }
       }
 
@@ -529,13 +546,11 @@ export function SloCompanion({
           rippleProgress = dt / 0.52;
         }
         if (dt < 0.09) {
-          // Anticipation crouch
           const p = dt / 0.09;
           hopY = p * 4;
           jumpSquashX = 1 + p * 0.09;
           jumpSquashY = 1 - p * 0.08;
         } else if (dt < 0.48) {
-          // Parabolic joyful hop in air
           const p = (dt - 0.09) / 0.39;
           const arc = Math.sin(p * Math.PI);
           hopY = -arc * 24;
@@ -543,7 +558,6 @@ export function SloCompanion({
           jumpSquashY = 1 + arc * 0.07;
           feetTuck = -arc * 7;
         } else if (dt < 0.65) {
-          // Soft landing cushion
           const p = (dt - 0.48) / 0.17;
           const cushion = Math.sin(p * Math.PI);
           hopY = cushion * 3;
@@ -554,60 +568,67 @@ export function SloCompanion({
         }
       }
 
-      // 5. Breathing, Head Tilt, Wings, Jaw, Crest, Tail, Feet
+      // 5. Breathing, Head Tilt, Swaying Gills, Tail Wag, Paws & Talking Mouth
       const breath = Math.sin(t * 2.4);
-      const petSquishX = petted ? 1.07 + Math.sin(t * 10) * 0.02 : 1;
-      const petSquishY = petted ? 0.93 - Math.sin(t * 10) * 0.02 : 1;
-      const breathScaleX = (1 + breath * 0.018) * jumpSquashX * petSquishX;
-      const breathScaleY = (1 - breath * 0.015) * jumpSquashY * petSquishY;
+      const petSquishX = petted ? 1.08 + Math.sin(t * 10) * 0.02 : 1;
+      const petSquishY = petted ? 0.92 - Math.sin(t * 10) * 0.02 : 1;
+      const breathScaleX = (1 + breath * 0.02) * jumpSquashX * petSquishX;
+      const breathScaleY = (1 - breath * 0.016) * jumpSquashY * petSquishY;
 
-      const headTiltBase =
+      const headTilt =
         activeMood === 'curious'
-          ? -9 + Math.sin(t * 1.8) * 2.5
+          ? -9 + Math.sin(t * 1.8) * 2.4
           : activeMood === 'celebrate'
-          ? Math.sin(t * 9.5) * 6.5
-          : Math.sin(t * 1.35) * 3.2 + smoothPupilRef.current.x * 1.1;
+          ? Math.sin(t * 9.2) * 6
+          : Math.sin(t * 1.4) * 3.4 + smoothPupilRef.current.x * 1.1;
 
-      // Secondary lag on head bob & bouncy crest
-      const headBobY = Math.sin(t * 2.4 - 0.5) * 1.8 + (hopY < -2 ? 2.2 : 0);
-      const crestAngle =
-        Math.sin(t * 3.1 - 0.8) * 5 +
-        (activeMood === 'celebrate' ? Math.sin(t * 14) * 14 : 0) -
-        hopY * 0.55;
+      const headBobY = Math.sin(t * 2.4 - 0.45) * 1.8 + (hopY < -2 ? 2.2 : 0);
 
+      // Independent Hot-Pink Gill Plume flutter + secondary hop lag!
+      const gillFlutter =
+        activeMood === 'celebrate'
+          ? Math.sin(t * 14) * 13
+          : talking
+          ? Math.sin(t * 10) * 8
+          : Math.sin(t * 2.6 - 0.6) * 5.5;
+      const leftGillAngle = gillFlutter - hopY * 0.45;
+      const rightGillAngle = -gillFlutter + hopY * 0.45;
+
+      // Happy Aquatic Tail Wag
       const tailAngle =
         activeMood === 'celebrate'
-          ? Math.sin(t * 13) * 14
-          : Math.sin(t * 2.1) * 4.5;
+          ? Math.sin(t * 12) * 14
+          : talking
+          ? Math.sin(t * 7) * 9
+          : Math.sin(t * 2.2) * 6;
 
-      // Independent Left & Right Wing kinematics
-      let leftWingAngle = Math.sin(t * 2.4) * 4;
-      let rightWingAngle = -Math.sin(t * 2.4) * 4 + waveBoost;
+      // Independent Paws
+      let leftArmAngle = Math.sin(t * 2.4) * 5;
+      let rightArmAngle = -Math.sin(t * 2.4) * 5 + waveBoost;
 
       if (activeMood === 'celebrate') {
-        const flap = Math.sin(t * 15) * 28;
-        leftWingAngle = 22 + flap;
-        rightWingAngle = -22 - flap;
+        const cheer = Math.sin(t * 14) * 24;
+        leftArmAngle = 42 + cheer;
+        rightArmAngle = -42 - cheer;
       } else if (activeMood === 'curious') {
-        leftWingAngle = 16 + Math.sin(t * 2) * 3;
+        leftArmAngle = 24 + Math.sin(t * 2) * 4;
       } else if (talking) {
-        leftWingAngle = 8 + Math.sin(t * 9) * 10;
-        rightWingAngle = -14 + Math.cos(t * 8.5) * 12;
+        leftArmAngle = 14 + Math.sin(t * 8.5) * 12;
+        rightArmAngle = -20 + Math.cos(t * 8) * 14;
       }
 
-      // Real Syllable-Rhythm Talking Beak (plus cozy happy smile when petted on touch)
+      // Real Syllable-Rhythm Talking Smile
       let jawOpen = 0;
       if (talking) {
         const syllable =
           0.5 + 0.35 * Math.sin(t * 17.5) + 0.25 * Math.cos(t * 26.2);
-        jawOpen = clamp(syllable, 0.12, 1);
+        jawOpen = clamp(syllable, 0.14, 1);
       } else if (petted) {
-        jawOpen = 0.45 + Math.sin(t * 7) * 0.15;
+        jawOpen = 0.48 + Math.sin(t * 7) * 0.14;
       } else if (activeMood === 'happy') {
-        jawOpen = 0.22 + Math.max(0, Math.sin(t * 3.2)) * 0.15;
+        jawOpen = 0.28 + Math.max(0, Math.sin(t * 3.2)) * 0.16;
       }
 
-      // Alternating joyful foot tap when celebrating / speaking
       const leftFootY =
         feetTuck + (activeMood === 'celebrate' ? Math.min(0, Math.sin(t * 11) * 4.5) : 0);
       const rightFootY =
@@ -617,15 +638,16 @@ export function SloCompanion({
         hopY,
         breathScaleX,
         breathScaleY,
-        headTilt: headTiltBase,
+        headTilt,
         headBobY,
-        leftWingAngle,
-        rightWingAngle,
+        leftArmAngle,
+        rightArmAngle,
+        leftGillAngle,
+        rightGillAngle,
         pupilX: smoothPupilRef.current.x,
         pupilY: smoothPupilRef.current.y,
         blink,
         jawOpen,
-        crestAngle,
         tailAngle,
         leftFootY,
         rightFootY,
@@ -658,7 +680,7 @@ export function SloCompanion({
         <Pressable
           onPress={handlePress}
           accessibilityRole="button"
-          accessibilityLabel={`Slo mascot (${activeMood})`}
+          accessibilityLabel={`Slo the Sky-Axolotl mascot (${activeMood})`}
           style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null}
         >
           <View
@@ -670,7 +692,7 @@ export function SloCompanion({
               },
             ]}
           >
-            <SloArticulatedRig pose={pose} mood={activeMood} sizePx={52} />
+            <SloAxolotlRig pose={pose} mood={activeMood} sizePx={54} />
           </View>
         </Pressable>
         {message ? (
@@ -692,7 +714,7 @@ export function SloCompanion({
     );
   }
 
-  const rigSize = isMedium ? 148 : 216;
+  const rigSize = isMedium ? 156 : 226;
 
   return (
     <View style={styles.heroOuter}>
@@ -747,14 +769,14 @@ export function SloCompanion({
         }}
         delayLongPress={220}
         accessibilityRole="button"
-        accessibilityLabel={`Tap or hold Slo mascot (${activeMood})`}
+        accessibilityLabel={`Tap or hold Slo the Sky-Axolotl (${activeMood})`}
         style={({ pressed }) => [
           styles.centerWrap,
           { opacity: pressed ? 0.96 : 1 },
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
         ]}
       >
-        <SloArticulatedRig pose={pose} mood={activeMood} sizePx={rigSize} />
+        <SloAxolotlRig pose={pose} mood={activeMood} sizePx={rigSize} />
 
         {message ? (
           <Text
@@ -788,7 +810,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 18,
     borderWidth: 1,
-    marginBottom: -4,
+    marginBottom: -6,
     position: 'relative',
     zIndex: 2,
     maxWidth: 270,
