@@ -13,7 +13,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
-import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
+import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
@@ -284,11 +284,32 @@ export default function UnifiedPracticeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topArea}>
-          <AmbientAuraBackground palette={palette} height={260} />
+          <LuminousBackdrop palette={palette} height={260} variant="subtle" />
 
           <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
             Practice<Text style={{ color: palette.accentPop }}>.</Text>
           </Text>
+
+          <View style={{ paddingHorizontal: 18, marginTop: 10 }}>
+            <SloCompanion
+              palette={palette}
+              size="compact"
+              mood={mode === 'blitz' ? 'celebrate' : mode === 'fix' ? 'curious' : 'happy'}
+              message={
+                mode === 'speak'
+                  ? 'Repeat after me to sharpen your pronunciation.'
+                  : mode === 'fix'
+                  ? 'Type or say any sentence and I will polish it.'
+                  : mode === 'blitz'
+                  ? 'Beat the 60-second clock with fast instincts!'
+                  : mode === 'stories'
+                  ? 'Tap any word in the story to hear it instantly.'
+                  : mode === 'scenes'
+                  ? 'Jump into a real 3-turn English conversation.'
+                  : 'Review saved phrases with spaced repetition.'
+              }
+            />
+          </View>
 
           {/* Clean Scrollable 6-Feature Studio Strip */}
           <ScrollView

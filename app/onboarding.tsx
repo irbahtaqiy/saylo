@@ -157,11 +157,10 @@ export default function OnboardingScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.welcomeCanvas}>
-          {/* Signature Luminous Glowing Hot-Pink + Sky-Blue Aura */}
-          <LuminousBackdrop palette={palette} height={460} variant="hero" />
+          {/* Upper Full-Bleed Living Mascot Stage bathed in Luminous Hot-Pink + Sky-Blue Aura */}
+          <View style={styles.welcomeStage}>
+            <LuminousBackdrop palette={palette} height={460} variant="hero" />
 
-          <View style={styles.welcomeInner}>
-            {/* Minimal Breathing Header */}
             <View style={styles.welcomeTop}>
               <Text
                 style={{
@@ -175,176 +174,118 @@ export default function OnboardingScreen() {
                 Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
               </Text>
 
-              <View style={styles.topRightRow}>
-                <View
-                  style={[
-                    styles.cefrPill,
-                    {
-                      backgroundColor: palette.surfaceGlass,
-                      borderColor: palette.borderSubtle,
-                    },
-                  ]}
-                >
-                  <View style={[styles.pinkMiniDot, { backgroundColor: palette.accentPop }]} />
-                  <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>
-                    A1–C1 · Free
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={() =>
-                    void updateProfile({
-                      themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                    })
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-                  style={({ pressed }) => [
-                    styles.circleBtn,
-                    {
-                      backgroundColor: palette.surfaceGlass,
-                      borderColor: palette.borderSubtle,
-                      borderWidth: 1,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
-                >
-                  <ThemeToggleIcon
-                    size={17}
-                    color={palette.ink}
-                    isDark={palette.mode === 'dark'}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Centered Balanced Sculptural Stage */}
-            <View style={styles.airyCenter}>
-              <View
-                style={[
-                  styles.mascotGlassHalo,
-                  {
-                    backgroundColor:
-                      palette.mode === 'dark'
-                        ? 'rgba(14, 24, 40, 0.55)'
-                        : 'rgba(255, 255, 255, 0.72)',
-                    borderColor:
-                      palette.mode === 'dark'
-                        ? 'rgba(56, 189, 248, 0.2)'
-                        : 'rgba(255, 255, 255, 0.95)',
-                  },
-                ]}
-              >
-                <SloCompanion
-                  cards={[]}
-                  palette={palette}
-                  size="hero"
-                  mood={isDemoSpeaking ? 'happy' : 'calm'}
-                  onPress={playDemoPhrase}
-                />
-              </View>
-
-              <Text
-                style={{
-                  color: palette.ink,
-                  fontSize: 38,
-                  fontWeight: '800',
-                  letterSpacing: -1.3,
-                  lineHeight: 43,
-                  fontFamily: DISPLAY_FONT,
-                  textAlign: 'center',
-                  marginTop: 22,
-                }}
-              >
-                Speak English{'\n'}
-                <Text style={{ color: palette.primaryInk }}>naturally</Text>
-                <Text style={{ color: palette.accentPop }}>.</Text>
-              </Text>
-
-              <Text
-                style={{
-                  color: palette.inkMuted,
-                  fontSize: 15,
-                  lineHeight: 22,
-                  textAlign: 'center',
-                  marginTop: 10,
-                  maxWidth: 310,
-                }}
-              >
-                50 structured Cambridge CEFR lessons across 14 units with live speaking feedback.
-              </Text>
-
-              {/* Single Floating Interactive Voice Pill */}
               <Pressable
-                onPress={playDemoPhrase}
+                onPress={() =>
+                  void updateProfile({
+                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
+                  })
+                }
                 accessibilityRole="button"
-                accessibilityLabel={`Hear phrase: ${activePhrase.text}`}
+                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
                 style={({ pressed }) => [
-                  styles.voicePill,
+                  styles.circleBtn,
                   {
-                    backgroundColor: palette.surface,
-                    borderColor: isDemoSpeaking ? palette.accentPop : palette.borderSubtle,
-                    opacity: pressed ? 0.86 : 1,
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    borderWidth: 1,
+                    opacity: pressed ? 0.78 : 1,
                   },
-                  Platform.OS === 'web'
-                    ? ({
-                        cursor: 'pointer',
-                        boxShadow:
-                          palette.mode === 'dark'
-                            ? '0 10px 28px rgba(0, 0, 0, 0.32)'
-                            : '0 10px 28px rgba(11, 18, 32, 0.06)',
-                      } as unknown as ViewStyle)
-                    : null,
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <View style={[styles.voiceDotBtn, { backgroundColor: palette.accentPop }]}>
-                  <AudioWaveIcon size={16} color="#FFFFFF" />
-                </View>
-                <Text
-                  style={{
-                    flex: 1,
-                    color: palette.ink,
-                    fontSize: 13.5,
-                    fontWeight: '600',
-                  }}
-                  numberOfLines={1}
-                >
-                  “{activePhrase.text}”
-                </Text>
-                <Text
-                  style={{
-                    color: palette.primaryInk,
-                    fontSize: 12,
-                    fontWeight: '800',
-                    fontVariant: ['tabular-nums'],
-                    paddingRight: 4,
-                  }}
-                >
-                  {activePhrase.level}
-                </Text>
+                <ThemeToggleIcon
+                  size={17}
+                  color={palette.ink}
+                  isDark={palette.mode === 'dark'}
+                />
               </Pressable>
             </View>
 
-            {/* Clean Bottom Action Rail */}
-            <View style={styles.welcomeFooter}>
+            {/* HERO LIVING MASCOT — The Centerpiece Object of Saylo */}
+            <View style={styles.heroSloCenter}>
+              <SloCompanion
+                cards={[]}
+                palette={palette}
+                size="hero"
+                mood={isDemoSpeaking ? 'happy' : 'calm'}
+                isSpeaking={isDemoSpeaking}
+                speechBubble={
+                  isDemoSpeaking
+                    ? `“${activePhrase.text}”`
+                    : 'Hi! Tap me to hear English.'
+                }
+                onPress={playDemoPhrase}
+              />
+            </View>
+          </View>
+
+          {/* Crisp Elevated Pure-White Editorial Bottom Sheet */}
+          <View
+            style={[
+              styles.welcomeSheet,
+              {
+                backgroundColor: palette.surface,
+                borderTopColor: palette.borderSubtle,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow:
+                      palette.mode === 'dark'
+                        ? '0 -12px 36px rgba(0, 0, 0, 0.35)'
+                        : '0 -12px 36px rgba(11, 18, 32, 0.05)',
+                  } as unknown as ViewStyle)
+                : null,
+            ]}
+          >
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 34,
+                fontWeight: '800',
+                letterSpacing: -1.1,
+                lineHeight: 39,
+                fontFamily: DISPLAY_FONT,
+              }}
+            >
+              Speak English{' '}
+              <Text style={{ color: palette.primaryInk }}>naturally</Text>
+              <Text style={{ color: palette.accentPop }}>.</Text>
+            </Text>
+
+            <Text
+              style={{
+                color: palette.inkMuted,
+                fontSize: 15,
+                lineHeight: 22,
+                marginTop: 10,
+              }}
+            >
+              50 structured Cambridge CEFR lessons across 14 units (A1 to C1) with live pronunciation feedback.
+            </Text>
+
+            <View style={styles.sheetActions}>
               <ActionButton
-                label="Start learning"
+                label="Get started"
                 onPress={() => setStep(1)}
                 palette={palette}
                 variant="primary"
                 fontSize={16}
               />
-              <Text
-                style={{
-                  color: palette.inkMuted,
-                  fontSize: 12.5,
-                  textAlign: 'center',
-                  marginTop: 12,
-                }}
+
+              <Pressable
+                onPress={playDemoPhrase}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.listenInlineBtn,
+                  { opacity: pressed ? 0.68 : 1 },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
               >
-                100% free & offline · No subscription ever
-              </Text>
+                <AudioWaveIcon size={16} color={palette.primaryInk} />
+                <Text style={{ color: palette.primaryInk, fontSize: 13.5, fontWeight: '700' }}>
+                  Hear {activePhrase.level} phrase · Free forever & offline
+                </Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -698,79 +639,45 @@ const styles = StyleSheet.create({
   },
   welcomeCanvas: {
     flex: 1,
-    position: 'relative',
-  },
-  skySweepWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 240,
-  },
-  welcomeInner: {
-    flex: 1,
     justifyContent: 'space-between',
+  },
+  welcomeStage: {
+    flex: 1,
+    position: 'relative',
     paddingHorizontal: 24,
     paddingTop: 14,
-    paddingBottom: 26,
+    justifyContent: 'space-between',
   },
   welcomeTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    zIndex: 2,
   },
-  topRightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cefrPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  pinkMiniDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  airyCenter: {
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  mascotGlassHalo: {
-    width: 204,
-    height: 204,
-    borderRadius: 102,
-    borderWidth: 1.5,
+  heroSloCenter: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingBottom: 8,
   },
-  voicePill: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
+  welcomeSheet: {
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderTopWidth: 1,
+    paddingHorizontal: 26,
+    paddingTop: 28,
+    paddingBottom: 28,
+  },
+  sheetActions: {
     marginTop: 22,
-    paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 14,
-    borderRadius: 999,
-    borderWidth: 1,
+    gap: 14,
   },
-  voiceDotBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  listenInlineBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  welcomeFooter: {
-    paddingTop: 12,
+    gap: 7,
+    paddingVertical: 6,
   },
   circleBtn: {
     width: 44,

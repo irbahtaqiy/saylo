@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -9,7 +7,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import type { SayloPalette } from '../../theme/tokens';
@@ -24,202 +22,378 @@ interface SloCompanionProps {
   size?: 'hero' | 'medium' | 'compact';
   showOrbit?: boolean;
   message?: string;
+  speechBubble?: string;
+  isSpeaking?: boolean;
   onPress?: () => void;
 }
 
-// Pure solid opaque brand palette — ZERO url(#) SVG references so Slo can NEVER turn transparent across routes!
+// 100% solid opaque palette — ZERO url(#) SVG references (impossible to render transparent!)
 const SKY_MAIN = '#38BDF8';
 const SKY_LIGHT = '#7DD3FC';
 const SKY_WING = '#0284C7';
-const BELLY_CREAM = '#F4FAFF';
+const SKY_SHADOW = '#0EA5E9';
+const FACE_ICE = '#F4FAFF';
 const PINK_MAIN = '#FF2E93';
 const PINK_SOFT = '#FF6DB5';
-const PINK_DEEP = '#DB1C76';
+const PINK_DEEP = '#C8146B';
 const OBSIDIAN = '#0B1220';
 
+interface RigPose {
+  hopY: number;
+  breathScaleX: number;
+  breathScaleY: number;
+  headTilt: number;
+  headBobY: number;
+  leftWingAngle: number;
+  rightWingAngle: number;
+  pupilX: number;
+  pupilY: number;
+  blink: number; // 0 = open, 1 = closed
+  jawOpen: number; // 0 = closed, 1 = wide open
+  crestAngle: number;
+  tailAngle: number;
+  leftFootY: number;
+  rightFootY: number;
+  rippleProgress: number; // 0 = hidden, 0..1 expanding
+}
+
+const DEFAULT_POSE: RigPose = {
+  hopY: 0,
+  breathScaleX: 1,
+  breathScaleY: 1,
+  headTilt: 0,
+  headBobY: 0,
+  leftWingAngle: 0,
+  rightWingAngle: 0,
+  pupilX: 0,
+  pupilY: 0,
+  blink: 0,
+  jawOpen: 0,
+  crestAngle: 0,
+  tailAngle: 0,
+  leftFootY: 0,
+  rightFootY: 0,
+  rippleProgress: 0,
+};
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
 /**
- * Slo — 100% Solid-Opaque Lineless Geometric Sky-Bird Mascot.
- * Built purely from smooth Golden-Ratio Bezier shapes with solid hex fills
- * (no <ClipPath> or <LinearGradient> IDs that can collide in hidden router stacks).
+ * Full-body articulated lineless Sky-Owl / Cloud-Chick hero character.
+ * Every limb, eyelid, pupil, wing, crest, tail, foot, and beak jaw moves
+ * independently via real 60fps skeletal rig kinematics — never just rocking a static SVG.
  */
-function SloBirdVector({
+function SloArticulatedRig({
+  pose,
   mood,
-  isBlinking,
   sizePx,
 }: {
+  pose: RigPose;
   mood: SloMood;
-  isBlinking: boolean;
   sizePx: number;
 }) {
-  const isSinging = mood === 'happy' || mood === 'celebrate';
+  const isHappySquint =
+    (mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.25;
+  const isWink = mood === 'encourage' && pose.blink < 0.2;
+  const shadowScale = clamp(1 - Math.abs(pose.hopY) / 48, 0.55, 1.05);
+
+  // Eyelid height covers eyes smoothly during organic blinks
+  const lidHeight = pose.blink * 26;
+  const lowerJawDrop = pose.jawOpen * 10;
 
   return (
     <Svg
       width={sizePx}
       height={sizePx}
-      viewBox="0 0 166 154"
+      viewBox="0 0 200 206"
       fill="none"
-      accessibilityLabel={`Slo the Sky-Bird mascot (${mood})`}
+      accessibilityLabel={`Slo living mascot (${mood})`}
     >
-      {/* Sleek Obsidian perched feet — ties seamlessly to Saylo typography & CTA ink */}
-      <Path
-        d="M 72 128 L 72 140 M 67 140 L 78 140"
-        stroke={OBSIDIAN}
-        strokeWidth={3.8}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M 91 128 L 91 140 M 86 140 L 97 140"
-        stroke={OBSIDIAN}
-        strokeWidth={3.8}
-        strokeLinecap="round"
+      {/* Dynamic floor shadow reacting to real jump height */}
+      <Ellipse
+        cx={100}
+        cy={193}
+        rx={44 * shadowScale}
+        ry={7 * shadowScale}
+        fill={OBSIDIAN}
+        opacity={0.12 * shadowScale}
       />
 
-      {/* Playful Double Hot-Pink Crest Plume */}
-      <Path
-        d="M 74 30 C 70 13, 83 6, 93 15 C 89 21, 85 26, 82 31 Z"
-        fill={PINK_MAIN}
-      />
-      <Path
-        d="M 86 30 C 88 18, 98 15, 103 22 C 99 25, 95 28, 91 31 Z"
-        fill={PINK_SOFT}
-      />
-
-      {/* Main Solid Opaque Sky-Blue Songbird Silhouette */}
-      <Path
-        d="M 86 27 C 118 27, 136 49, 134 78 C 132 110, 108 133, 76 133 C 50 133, 30 116, 17 95 C 14 90, 19 83, 26 85 C 39 88, 48 82, 51 69 C 55 44, 66 27, 86 27 Z"
-        fill={SKY_MAIN}
-      />
-
-      {/* Clean Luminous Crown Highlight Arc (fitted cleanly inside crown) */}
-      <Path
-        d="M 67 36 C 78 30, 96 30, 107 37"
-        stroke={SKY_LIGHT}
-        strokeWidth={6}
-        strokeLinecap="round"
-      />
-
-      {/* Hand-Fitted Pure Ice-White Sculpted Chest & Belly (strictly inside body curve — zero clipPath!) */}
-      <Path
-        d="M 131 68 C 107 68, 92 85, 90 110 C 89 121, 94 126, 100 126 C 117 120, 130 101, 132 78 C 132 74, 132 71, 131 68 Z"
-        fill={BELLY_CREAM}
-      />
-
-      {/* Sculpted Deep-Sky Folded Wing with Layered Feather Highlight */}
-      <Path
-        d="M 49 78 C 52 69, 65 69, 77 77 C 94 89, 95 112, 76 121 C 58 128, 42 115, 46 93 C 47 86, 48 81, 49 78 Z"
-        fill={SKY_WING}
-      />
-      <Path
-        d="M 56 87 C 67 91, 74 100, 72 110"
-        stroke={SKY_LIGHT}
-        strokeWidth={3.2}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M 52 99 C 60 102, 65 107, 64 114"
-        stroke={SKY_MAIN}
-        strokeWidth={2.8}
-        strokeLinecap="round"
-      />
-
-      {/* Signature Electric Hot-Pink Beak + Singing Voice Arcs */}
-      {isSinging ? (
-        <G>
-          <Path
-            d="M 129 56 C 139 50, 148 52, 149 58 C 145 62, 136 64, 129 63 Z"
-            fill={PINK_MAIN}
-          />
-          <Path
-            d="M 129 63 C 136 66, 144 69, 145 74 C 138 76, 131 73, 127 68 Z"
-            fill={PINK_DEEP}
-          />
-          <Path
-            d="M 153 50 C 157 56, 157 65, 153 71"
-            stroke={PINK_MAIN}
-            strokeWidth={3.2}
-            strokeLinecap="round"
-          />
-          <Path
-            d="M 160 45 C 165 54, 165 67, 160 76"
-            stroke={SKY_MAIN}
-            strokeWidth={2.8}
-            strokeLinecap="round"
-          />
-        </G>
-      ) : (
-        <Path
-          d="M 129 57 C 139 55, 148 59, 147 64 C 145 69, 136 71, 128 68 Z"
-          fill={PINK_MAIN}
+      {/* Expanding Hot-Pink sound-ring ripple on tap */}
+      {pose.rippleProgress > 0.01 && pose.rippleProgress < 0.99 ? (
+        <Circle
+          cx={100}
+          cy={112}
+          r={48 + pose.rippleProgress * 46}
+          stroke={PINK_MAIN}
+          strokeWidth={3 * (1 - pose.rippleProgress)}
+          opacity={0.55 * (1 - pose.rippleProgress)}
         />
-      )}
+      ) : null}
 
-      {/* Soft Rosy Hot-Pink Cheek Blush */}
-      <Ellipse cx={98} cy={70} rx={6.2} ry={3.4} fill={PINK_SOFT} opacity={0.45} />
-
-      {/* Warm Expressive Minimal 3/4 Eyes */}
-      {isBlinking ? (
-        <G>
+      {/* Root Hop & Squash-Stretch Group */}
+      <G
+        transform={`translate(100, ${172 + pose.hopY}) scale(${pose.breathScaleX}, ${pose.breathScaleY}) translate(-100, -172)`}
+      >
+        {/* LAYER 1: Articulated Back Tail Feather (tucked cleanly behind lower hip) */}
+        <G transform={`rotate(${pose.tailAngle}, 58, 154)`}>
           <Path
-            d="M 92 57 Q 97 59 103 57"
+            d="M 60 151 C 42 152, 31 146, 29 138 C 39 137, 49 141, 62 146 Z"
+            fill={SKY_WING}
+          />
+          <Path
+            d="M 59 156 C 43 160, 34 156, 33 149 C 43 148, 51 151, 61 153 Z"
+            fill={SKY_SHADOW}
+          />
+        </G>
+
+        {/* LAYER 2: Articulated Left & Right Feet (tap dance & tuck during hop) */}
+        <G transform={`translate(0, ${pose.leftFootY})`}>
+          <Path
+            d="M 80 166 L 80 182"
             stroke={OBSIDIAN}
-            strokeWidth={3.6}
+            strokeWidth={5}
             strokeLinecap="round"
           />
           <Path
-            d="M 113 57 Q 117 59 121 57"
+            d="M 70 183 C 74 179, 84 179, 88 183"
             stroke={OBSIDIAN}
-            strokeWidth={3.4}
+            strokeWidth={5}
             strokeLinecap="round"
           />
         </G>
-      ) : isSinging ? (
-        <G>
+        <G transform={`translate(0, ${pose.rightFootY})`}>
           <Path
-            d="M 92 60 Q 98 51 104 60"
+            d="M 120 166 L 120 182"
             stroke={OBSIDIAN}
-            strokeWidth={3.8}
+            strokeWidth={5}
             strokeLinecap="round"
-            fill="none"
           />
           <Path
-            d="M 113 60 Q 117 52 121 60"
+            d="M 112 183 C 116 179, 126 179, 130 183"
             stroke={OBSIDIAN}
+            strokeWidth={5}
+            strokeLinecap="round"
+          />
+        </G>
+
+        {/* LAYER 3: Articulated Left Wing (shoulder pivot 52, 114) */}
+        <G transform={`rotate(${pose.leftWingAngle}, 52, 114)`}>
+          <Path
+            d="M 56 104 C 36 108, 22 126, 26 146 C 30 158, 46 156, 56 140 C 60 132, 60 116, 56 104 Z"
+            fill={SKY_WING}
+          />
+          <Path
+            d="M 46 120 C 37 127, 34 136, 37 145"
+            stroke={SKY_LIGHT}
             strokeWidth={3.5}
             strokeLinecap="round"
-            fill="none"
           />
         </G>
-      ) : mood === 'encourage' ? (
-        <G>
+
+        {/* LAYER 4: Articulated Right Wing — Waves Hello & Flaps (shoulder pivot 148, 114) */}
+        <G transform={`rotate(${pose.rightWingAngle}, 148, 114)`}>
           <Path
-            d="M 93 53 L 102 57 L 93 61"
-            stroke={OBSIDIAN}
-            strokeWidth={3.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
+            d="M 144 104 C 164 108, 178 126, 174 146 C 170 158, 154 156, 144 140 C 140 132, 140 116, 144 104 Z"
+            fill={SKY_WING}
           />
-          <Ellipse cx={117} cy={57} rx={3.5} ry={4.8} fill={OBSIDIAN} />
-          <Circle cx={118.2} cy={55.2} r={1.1} fill="#FFFFFF" />
+          <Path
+            d="M 154 120 C 163 127, 166 136, 163 145"
+            stroke={SKY_LIGHT}
+            strokeWidth={3.5}
+            strokeLinecap="round"
+          />
         </G>
-      ) : (
-        <G>
-          <Ellipse cx={98} cy={57} rx={4.5} ry={5.5} fill={OBSIDIAN} />
-          <Circle cx={99.6} cy={55.1} r={1.4} fill="#FFFFFF" />
-          <Ellipse cx={117} cy={57} rx={3.5} ry={4.8} fill={OBSIDIAN} />
-          <Circle cx={118.2} cy={55.2} r={1.1} fill="#FFFFFF" />
-          {mood === 'curious' ? (
+
+        {/* LAYER 5: Plump Breathing Sky-Blue Torso & Cozy Ice-White Belly */}
+        <Path
+          d="M 100 50 C 138 50, 156 80, 156 118 C 156 154, 134 172, 100 172 C 66 172, 44 154, 44 118 C 44 80, 62 50, 100 50 Z"
+          fill={SKY_MAIN}
+        />
+        {/* Cozy round Ice-White belly patch */}
+        <Ellipse cx={100} cy={138} rx={36} ry={28} fill={FACE_ICE} />
+        {/* Subtle playful belly feather scallop dots */}
+        <Path
+          d="M 86 136 Q 91 141 96 136 M 104 136 Q 109 141 114 136"
+          stroke={SKY_LIGHT}
+          strokeWidth={2.8}
+          strokeLinecap="round"
+          opacity={0.75}
+        />
+
+        {/* LAYER 6: Independently Articulated Head Group (neck pivot 100, 104) */}
+        <G
+          transform={`translate(0, ${pose.headBobY}) rotate(${pose.headTilt}, 100, 104)`}
+        >
+          {/* Bouncy Twin Hot-Pink Crest Feathers (secondary spring pivot 100, 46) */}
+          <G transform={`rotate(${pose.crestAngle}, 100, 46)`}>
             <Path
-              d="M 92 46 Q 98 42 104 45"
-              stroke={OBSIDIAN}
-              strokeWidth={2.9}
-              strokeLinecap="round"
-              fill="none"
+              d="M 94 48 C 86 26, 98 14, 110 24 C 106 32, 102 40, 100 48 Z"
+              fill={PINK_MAIN}
             />
-          ) : null}
+            <Path
+              d="M 103 48 C 107 31, 120 26, 125 35 C 119 40, 112 44, 106 49 Z"
+              fill={PINK_SOFT}
+            />
+          </G>
+
+          {/* Rounded Sky-Blue Head Dome */}
+          <Ellipse cx={100} cy={82} rx={52} ry={43} fill={SKY_MAIN} />
+          {/* Luminous Crown Highlight Arc */}
+          <Path
+            d="M 72 52 C 86 44, 114 44, 128 52"
+            stroke={SKY_LIGHT}
+            strokeWidth={6}
+            strokeLinecap="round"
+          />
+
+          {/* Iconic Heart-Shaped Ice-White Owl-Chick Face Mask */}
+          <Path
+            d="M 100 66 C 90 54, 60 56, 58 80 C 56 102, 74 118, 100 118 C 126 118, 144 102, 142 80 C 140 56, 110 54, 100 66 Z"
+            fill={FACE_ICE}
+          />
+
+          {/* Soft Rosy Hot-Pink Cheeks */}
+          <Ellipse cx={67} cy={97} rx={8.5} ry={4.8} fill={PINK_SOFT} opacity={0.48} />
+          <Ellipse cx={133} cy={97} rx={8.5} ry={4.8} fill={PINK_SOFT} opacity={0.48} />
+
+          {/* EXPRESSIVE EYES WITH REAL GAZE TRACKING & SMOOTH EYELIDS */}
+          {isHappySquint ? (
+            <G>
+              <Path
+                d="M 70 86 Q 79 75 88 86"
+                stroke={OBSIDIAN}
+                strokeWidth={5}
+                strokeLinecap="round"
+                fill="none"
+              />
+              <Path
+                d="M 112 86 Q 121 75 130 86"
+                stroke={OBSIDIAN}
+                strokeWidth={5}
+                strokeLinecap="round"
+                fill="none"
+              />
+            </G>
+          ) : (
+            <G>
+              {/* Left Eye */}
+              {isWink ? (
+                <Path
+                  d="M 72 80 L 85 85 L 72 90"
+                  stroke={OBSIDIAN}
+                  strokeWidth={4.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+              ) : (
+                <G transform={`translate(${pose.pupilX}, ${pose.pupilY})`}>
+                  <Ellipse cx={79} cy={84} rx={9} ry={10.5} fill={OBSIDIAN} />
+                  <Circle cx={82.2} cy={80.2} r={3.1} fill="#FFFFFF" />
+                  <Circle cx={75.8} cy={87.5} r={1.3} fill="#FFFFFF" opacity={0.65} />
+                </G>
+              )}
+
+              {/* Right Eye */}
+              <G transform={`translate(${pose.pupilX}, ${pose.pupilY})`}>
+                <Ellipse cx={121} cy={84} rx={9} ry={10.5} fill={OBSIDIAN} />
+                <Circle cx={124.2} cy={80.2} r={3.1} fill="#FFFFFF" />
+                <Circle cx={117.8} cy={87.5} r={1.3} fill="#FFFFFF" opacity={0.65} />
+              </G>
+
+              {/* Smooth Animated Upper Eyelids (real mechanical blink!) */}
+              {lidHeight > 0.5 ? (
+                <G>
+                  <Rect
+                    x={66}
+                    y={70}
+                    width={26}
+                    height={lidHeight}
+                    rx={6}
+                    fill={FACE_ICE}
+                  />
+                  <Rect
+                    x={108}
+                    y={70}
+                    width={26}
+                    height={lidHeight}
+                    rx={6}
+                    fill={FACE_ICE}
+                  />
+                  {pose.blink > 0.65 ? (
+                    <G>
+                      <Path
+                        d="M 70 86 Q 79 90 88 86"
+                        stroke={OBSIDIAN}
+                        strokeWidth={4}
+                        strokeLinecap="round"
+                      />
+                      <Path
+                        d="M 112 86 Q 121 90 130 86"
+                        stroke={OBSIDIAN}
+                        strokeWidth={4}
+                        strokeLinecap="round"
+                      />
+                    </G>
+                  ) : null}
+                </G>
+              ) : null}
+
+              {/* Expressive Curious Eyebrow */}
+              {mood === 'curious' ? (
+                <Path
+                  d="M 112 69 Q 121 63 130 68"
+                  stroke={OBSIDIAN}
+                  strokeWidth={3.6}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              ) : null}
+            </G>
+          )}
+
+          {/* ARTICULATED TWO-PART TALKING HOT-PINK BEAK */}
+          <G>
+            {/* Open mouth interior + tiny happy tongue when talking/singing */}
+            {lowerJawDrop > 1.2 ? (
+              <G>
+                <Path
+                  d={`M 91 96 Q 100 ${105 + lowerJawDrop * 1.15} 109 96 Z`}
+                  fill="#6B0A38"
+                />
+                <Ellipse
+                  cx={100}
+                  cy={101 + lowerJawDrop * 0.45}
+                  rx={4.5}
+                  ry={2.8}
+                  fill={PINK_SOFT}
+                />
+              </G>
+            ) : null}
+
+            {/* Articulated Lower Beak Jaw */}
+            <Path
+              d={`M 91 96 Q 100 ${104 + lowerJawDrop} 109 96 Q 100 ${99 + lowerJawDrop * 0.45} 91 96 Z`}
+              fill={PINK_DEEP}
+            />
+
+            {/* Poised Upper Hot-Pink Beak */}
+            <Path
+              d="M 88 94 C 92 86, 108 86, 112 94 C 107 100, 93 100, 88 94 Z"
+              fill={PINK_MAIN}
+            />
+            {/* Crisp beak shine dot */}
+            <Ellipse cx={97} cy={91} rx={3.2} ry={1.4} fill="#FF9CD0" opacity={0.75} />
+          </G>
         </G>
-      )}
+      </G>
     </Svg>
   );
 }
@@ -229,46 +403,52 @@ export function SloCompanion({
   mood = 'calm',
   size = 'hero',
   message,
+  speechBubble,
+  isSpeaking = false,
   onPress,
 }: SloCompanionProps) {
-  const idleAnim = useRef(new Animated.Value(0)).current;
-  const tapY = useRef(new Animated.Value(0)).current;
-  const tapScaleX = useRef(new Animated.Value(1)).current;
-  const tapScaleY = useRef(new Animated.Value(1)).current;
-  const rippleScale = useRef(new Animated.Value(0.6)).current;
-  const rippleOpacity = useRef(new Animated.Value(0)).current;
-  const prevMoodRef = useRef<SloMood>(mood);
-  const [isBlinking, setIsBlinking] = useState(false);
-  const [tapHappy, setTapHappy] = useState(false);
+  const [pose, setPose] = useState<RigPose>(DEFAULT_POSE);
+  const [tapExcited, setTapExcited] = useState(false);
 
-  // Rhythmic natural blink
+  // Live animation refs (zero React effect restarts on pointer move)
+  const moodRef = useRef<SloMood>(mood);
+  const speakingRef = useRef<boolean>(isSpeaking);
+  const excitedUntilRef = useRef<number>(0);
+  const tapStartRef = useRef<number>(0);
+  const pointerTargetRef = useRef<{ x: number; y: number; lastMove: number }>({
+    x: 0,
+    y: 0,
+    lastMove: 0,
+  });
+  const smoothPupilRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
   useEffect(() => {
-    let blinkTimeout: ReturnType<typeof setTimeout> | null = null;
-    let closeTimeout: ReturnType<typeof setTimeout> | null = null;
-    let active = true;
+    moodRef.current = mood;
+  }, [mood]);
 
-    const scheduleBlink = () => {
-      const delay = 2700 + Math.floor(Math.random() * 2200);
-      blinkTimeout = setTimeout(() => {
-        if (!active) return;
-        setIsBlinking(true);
-        closeTimeout = setTimeout(() => {
-          if (!active) return;
-          setIsBlinking(false);
-          scheduleBlink();
-        }, 125);
-      }, delay);
-    };
+  useEffect(() => {
+    speakingRef.current = isSpeaking;
+  }, [isSpeaking]);
 
-    scheduleBlink();
-    return () => {
-      active = false;
-      if (blinkTimeout) clearTimeout(blinkTimeout);
-      if (closeTimeout) clearTimeout(closeTimeout);
+  // Real pointer/cursor gaze tracking on Web (throttled cleanly inside ref)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onPointerMove = (e: PointerEvent) => {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight * 0.34;
+      const dx = clamp((e.clientX - cx) / 140, -1, 1);
+      const dy = clamp((e.clientY - cy) / 140, -1, 1);
+      pointerTargetRef.current = {
+        x: dx * 3.6,
+        y: dy * 2.6,
+        lastMove: performance.now(),
+      };
     };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
   }, []);
 
-  // Gentle floating idle motion
+  // Main 60fps skeletal rig loop (respects prefers-reduced-motion)
   useEffect(() => {
     const prefersReduced =
       Platform.OS === 'web' &&
@@ -277,154 +457,212 @@ export function SloCompanion({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
-      idleAnim.setValue(0);
+      setPose(DEFAULT_POSE);
       return;
     }
 
-    const cycleMs = mood === 'celebrate' ? 1600 : 2900;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(idleAnim, {
-          toValue: 1,
-          duration: cycleMs / 2,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(idleAnim, {
-          toValue: 0,
-          duration: cycleMs / 2,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [idleAnim, mood]);
+    let rafId = 0;
+    let lastFrameMs = 0;
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let nextBlinkMs = startMs + 2200;
+    let blinkStartMs = 0;
+    let autoGlanceTarget = { x: 0, y: 0 };
+    let nextGlanceMs = startMs + 2600;
+    let nextWaveMs = startMs + 1400; // Wave hello right after appearing!
+    let waveStartMs = 0;
 
-  const triggerChirpHop = () => {
-    rippleScale.setValue(0.55);
-    rippleOpacity.setValue(0.55);
+    const tick = (nowRaw: number) => {
+      rafId = requestAnimationFrame(tick);
+      // Smooth ~45fps cap to stay ultra-lightweight while looking silky fluid
+      if (nowRaw - lastFrameMs < 22) return;
+      lastFrameMs = nowRaw;
 
-    Animated.parallel([
-      Animated.timing(rippleScale, {
-        toValue: 1.55,
-        duration: 460,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(rippleOpacity, {
-        toValue: 0,
-        duration: 460,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(tapScaleX, {
-            toValue: 1.09,
-            duration: 75,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.timing(tapScaleY, {
-            toValue: 0.91,
-            duration: 75,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.timing(tapY, {
-            toValue: 2,
-            duration: 75,
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.parallel([
-          Animated.spring(tapScaleX, {
-            toValue: 0.94,
-            speed: 32,
-            bounciness: 11,
-            useNativeDriver: true,
-          }),
-          Animated.spring(tapScaleY, {
-            toValue: 1.08,
-            speed: 32,
-            bounciness: 11,
-            useNativeDriver: true,
-          }),
-          Animated.spring(tapY, {
-            toValue: -9,
-            speed: 28,
-            bounciness: 12,
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.parallel([
-          Animated.spring(tapScaleX, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 10,
-            useNativeDriver: true,
-          }),
-          Animated.spring(tapScaleY, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 10,
-            useNativeDriver: true,
-          }),
-          Animated.spring(tapY, {
-            toValue: 0,
-            speed: 20,
-            bounciness: 10,
-            useNativeDriver: true,
-          }),
-        ]),
-      ]),
-    ]).start();
-  };
+      const t = (nowRaw - startMs) / 1000;
+      const activeMood = nowRaw < excitedUntilRef.current ? 'celebrate' : moodRef.current;
+      const talking = speakingRef.current || nowRaw < excitedUntilRef.current;
 
-  useEffect(() => {
-    if (prevMoodRef.current !== mood) {
-      prevMoodRef.current = mood;
-      triggerChirpHop();
-    }
-  }, [mood]);
+      // 1. Organic Blink Scheduler
+      let blink = 0;
+      if (nowRaw >= nextBlinkMs && blinkStartMs === 0) {
+        blinkStartMs = nowRaw;
+      }
+      if (blinkStartMs > 0) {
+        const dt = nowRaw - blinkStartMs;
+        if (dt < 85) {
+          blink = dt / 85;
+        } else if (dt < 175) {
+          blink = 1 - (dt - 85) / 90;
+        } else {
+          blink = 0;
+          blinkStartMs = 0;
+          nextBlinkMs = nowRaw + 2800 + Math.random() * 2400;
+        }
+      }
 
-  const activeMood: SloMood = tapHappy ? 'happy' : mood;
-  const isCompact = size === 'compact';
-  const isMedium = size === 'medium';
+      // 2. Autonomous Curious Glances OR Live Cursor Tracking
+      if (nowRaw >= nextGlanceMs) {
+        const r = Math.random();
+        if (r < 0.35) autoGlanceTarget = { x: 0, y: 0 };
+        else if (r < 0.6) autoGlanceTarget = { x: 3.1, y: -0.6 };
+        else if (r < 0.85) autoGlanceTarget = { x: -3.1, y: -0.4 };
+        else autoGlanceTarget = { x: 0.6, y: -2.0 };
+        nextGlanceMs = nowRaw + 2200 + Math.random() * 2200;
+      }
 
-  const floatDistance = isCompact ? -2 : activeMood === 'celebrate' ? -7 : -4.5;
-  const idleTranslateY = idleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, floatDistance],
-  });
-  const idleRotate = idleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange:
-      activeMood === 'curious'
-        ? ['-5deg', '-2deg']
-        : activeMood === 'celebrate'
-        ? ['-3.5deg', '3.5deg']
-        : ['-1.4deg', '1.6deg'],
-  });
-  const shadowScale = idleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.84],
-  });
-  const shadowOpacity = idleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.14, 0.06],
-  });
+      const pointerFresh = nowRaw - pointerTargetRef.current.lastMove < 2600;
+      const goalX = pointerFresh ? pointerTargetRef.current.x : autoGlanceTarget.x;
+      const goalY = pointerFresh ? pointerTargetRef.current.y : autoGlanceTarget.y;
+      smoothPupilRef.current.x = lerp(smoothPupilRef.current.x, goalX, 0.14);
+      smoothPupilRef.current.y = lerp(smoothPupilRef.current.y, goalY, 0.14);
+
+      // 3. Autonomous Friendly Wave Hello (every ~6.5s when calm/happy)
+      if (nowRaw >= nextWaveMs && waveStartMs === 0 && activeMood !== 'celebrate') {
+        waveStartMs = nowRaw;
+      }
+      let waveBoost = 0;
+      if (waveStartMs > 0) {
+        const dt = (nowRaw - waveStartMs) / 1000;
+        if (dt < 1.35) {
+          // Lift right wing high & wave 2.5 times smoothly
+          const env = Math.sin((dt / 1.35) * Math.PI);
+          waveBoost = env * (-48 + Math.sin(dt * 18) * 16);
+        } else {
+          waveStartMs = 0;
+          nextWaveMs = nowRaw + 5800 + Math.random() * 2600;
+        }
+      }
+
+      // 4. Tap Jump Physics + Ripple
+      let hopY = 0;
+      let jumpSquashX = 1;
+      let jumpSquashY = 1;
+      let rippleProgress = 0;
+      let feetTuck = 0;
+
+      if (tapStartRef.current > 0) {
+        const dt = (nowRaw - tapStartRef.current) / 1000;
+        if (dt < 0.52) {
+          rippleProgress = dt / 0.52;
+        }
+        if (dt < 0.09) {
+          // Anticipation crouch
+          const p = dt / 0.09;
+          hopY = p * 4;
+          jumpSquashX = 1 + p * 0.09;
+          jumpSquashY = 1 - p * 0.08;
+        } else if (dt < 0.48) {
+          // Parabolic joyful hop in air
+          const p = (dt - 0.09) / 0.39;
+          const arc = Math.sin(p * Math.PI);
+          hopY = -arc * 24;
+          jumpSquashX = 1 - arc * 0.06;
+          jumpSquashY = 1 + arc * 0.07;
+          feetTuck = -arc * 7;
+        } else if (dt < 0.65) {
+          // Soft landing cushion
+          const p = (dt - 0.48) / 0.17;
+          const cushion = Math.sin(p * Math.PI);
+          hopY = cushion * 3;
+          jumpSquashX = 1 + cushion * 0.06;
+          jumpSquashY = 1 - cushion * 0.05;
+        } else {
+          tapStartRef.current = 0;
+        }
+      }
+
+      // 5. Breathing, Head Tilt, Wings, Jaw, Crest, Tail, Feet
+      const breath = Math.sin(t * 2.4);
+      const breathScaleX = (1 + breath * 0.018) * jumpSquashX;
+      const breathScaleY = (1 - breath * 0.015) * jumpSquashY;
+
+      const headTiltBase =
+        activeMood === 'curious'
+          ? -9 + Math.sin(t * 1.8) * 2.5
+          : activeMood === 'celebrate'
+          ? Math.sin(t * 9.5) * 6.5
+          : Math.sin(t * 1.35) * 3.2 + smoothPupilRef.current.x * 1.1;
+
+      // Secondary lag on head bob & bouncy crest
+      const headBobY = Math.sin(t * 2.4 - 0.5) * 1.8 + (hopY < -2 ? 2.2 : 0);
+      const crestAngle =
+        Math.sin(t * 3.1 - 0.8) * 5 +
+        (activeMood === 'celebrate' ? Math.sin(t * 14) * 14 : 0) -
+        hopY * 0.55;
+
+      const tailAngle =
+        activeMood === 'celebrate'
+          ? Math.sin(t * 13) * 14
+          : Math.sin(t * 2.1) * 4.5;
+
+      // Independent Left & Right Wing kinematics
+      let leftWingAngle = Math.sin(t * 2.4) * 4;
+      let rightWingAngle = -Math.sin(t * 2.4) * 4 + waveBoost;
+
+      if (activeMood === 'celebrate') {
+        const flap = Math.sin(t * 15) * 28;
+        leftWingAngle = 22 + flap;
+        rightWingAngle = -22 - flap;
+      } else if (activeMood === 'curious') {
+        leftWingAngle = 16 + Math.sin(t * 2) * 3;
+      } else if (talking) {
+        leftWingAngle = 8 + Math.sin(t * 9) * 10;
+        rightWingAngle = -14 + Math.cos(t * 8.5) * 12;
+      }
+
+      // Real Syllable-Rhythm Talking Beak
+      let jawOpen = 0;
+      if (talking) {
+        const syllable =
+          0.5 + 0.35 * Math.sin(t * 17.5) + 0.25 * Math.cos(t * 26.2);
+        jawOpen = clamp(syllable, 0.12, 1);
+      } else if (activeMood === 'happy') {
+        jawOpen = 0.22 + Math.max(0, Math.sin(t * 3.2)) * 0.15;
+      }
+
+      // Alternating joyful foot tap when celebrating / speaking
+      const leftFootY =
+        feetTuck + (activeMood === 'celebrate' ? Math.min(0, Math.sin(t * 11) * 4.5) : 0);
+      const rightFootY =
+        feetTuck + (activeMood === 'celebrate' ? Math.min(0, -Math.sin(t * 11) * 4.5) : 0);
+
+      setPose({
+        hopY,
+        breathScaleX,
+        breathScaleY,
+        headTilt: headTiltBase,
+        headBobY,
+        leftWingAngle,
+        rightWingAngle,
+        pupilX: smoothPupilRef.current.x,
+        pupilY: smoothPupilRef.current.y,
+        blink,
+        jawOpen,
+        crestAngle,
+        tailAngle,
+        leftFootY,
+        rightFootY,
+        rippleProgress,
+      });
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
   const handlePress = () => {
     playTapPop();
     triggerHaptic('light');
-    triggerChirpHop();
-    setTapHappy(true);
-    setTimeout(() => setTapHappy(false), 950);
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    tapStartRef.current = now;
+    excitedUntilRef.current = now + 1150;
+    setTapExcited(true);
+    setTimeout(() => setTapExcited(false), 1150);
     onPress?.();
   };
+
+  const activeMood: SloMood = tapExcited ? 'celebrate' : mood;
+  const isCompact = size === 'compact';
+  const isMedium = size === 'medium';
 
   if (isCompact) {
     return (
@@ -432,30 +670,20 @@ export function SloCompanion({
         <Pressable
           onPress={handlePress}
           accessibilityRole="button"
-          accessibilityLabel={`Slo the Sky-Bird mascot (${activeMood})`}
+          accessibilityLabel={`Slo mascot (${activeMood})`}
           style={Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null}
         >
-          <Animated.View
+          <View
             style={[
               styles.compactAvatar,
               {
                 backgroundColor: palette.surfaceAlt,
                 borderColor: palette.borderSubtle,
-                transform: [
-                  { translateY: idleTranslateY },
-                  { scaleX: tapScaleX },
-                  { scaleY: tapScaleY },
-                  { rotate: idleRotate },
-                ],
               },
             ]}
           >
-            <SloBirdVector
-              mood={activeMood}
-              isBlinking={isBlinking}
-              sizePx={48}
-            />
-          </Animated.View>
+            <SloArticulatedRig pose={pose} mood={activeMood} sizePx={52} />
+          </View>
         </Pressable>
         {message ? (
           <View
@@ -476,103 +704,108 @@ export function SloCompanion({
     );
   }
 
-  const vectorSize = isMedium ? 108 : 162;
-  const shadowWidth = isMedium ? 54 : 78;
+  const rigSize = isMedium ? 148 : 216;
 
   return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="button"
-      accessibilityLabel={`Slo the Sky-Bird mascot (${activeMood})`}
-      style={({ pressed }) => [
-        styles.centerWrap,
-        { opacity: pressed ? 0.96 : 1 },
-        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-      ]}
-    >
-      <View style={styles.stageBox}>
-        <Animated.View
-          pointerEvents="none"
+    <View style={styles.heroOuter}>
+      {speechBubble ? (
+        <View
           style={[
-            styles.tapRippleRing,
+            styles.speechBubble,
             {
-              width: vectorSize * 0.78,
-              height: vectorSize * 0.78,
-              borderRadius: vectorSize,
-              borderColor: PINK_MAIN,
-              opacity: rippleOpacity,
-              transform: [{ scale: rippleScale }],
+              backgroundColor: palette.surface,
+              borderColor: palette.borderSubtle,
             },
+            Platform.OS === 'web'
+              ? ({
+                  boxShadow:
+                    palette.mode === 'dark'
+                      ? '0 10px 26px rgba(0, 0, 0, 0.36)'
+                      : '0 10px 26px rgba(11, 18, 32, 0.07)',
+                } as unknown as ViewStyle)
+              : null,
           ]}
-        />
-
-        <Animated.View
-          style={{
-            transform: [
-              { translateY: idleTranslateY },
-              { translateY: tapY },
-              { rotate: idleRotate },
-              { scaleX: tapScaleX },
-              { scaleY: tapScaleY },
-            ],
-          }}
         >
-          <SloBirdVector
-            mood={activeMood}
-            isBlinking={isBlinking}
-            sizePx={vectorSize}
+          <Text
+            style={{
+              color: palette.ink,
+              fontSize: 13.5,
+              fontWeight: '700',
+              textAlign: 'center',
+            }}
+          >
+            {speechBubble}
+          </Text>
+          <View
+            style={[
+              styles.speechPointer,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
           />
-        </Animated.View>
-      </View>
-
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.groundShadow,
-          {
-            width: shadowWidth,
-            backgroundColor: palette.ink,
-            opacity: shadowOpacity,
-            transform: [{ scaleX: shadowScale }],
-          },
-        ]}
-      />
-
-      {message ? (
-        <Text
-          style={{
-            color: palette.inkMuted,
-            fontSize: 13.5,
-            fontWeight: '600',
-            textAlign: 'center',
-            marginTop: 8,
-          }}
-        >
-          {message}
-        </Text>
+        </View>
       ) : null}
-    </Pressable>
+
+      <Pressable
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={`Tap Slo mascot (${activeMood})`}
+        style={({ pressed }) => [
+          styles.centerWrap,
+          { opacity: pressed ? 0.96 : 1 },
+          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+        ]}
+      >
+        <SloArticulatedRig pose={pose} mood={activeMood} sizePx={rigSize} />
+
+        {message ? (
+          <Text
+            style={{
+              color: palette.inkMuted,
+              fontSize: 13.5,
+              fontWeight: '600',
+              textAlign: 'center',
+              marginTop: 4,
+            }}
+          >
+            {message}
+          </Text>
+        ) : null}
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  heroOuter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   centerWrap: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stageBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  speechBubble: {
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: -4,
     position: 'relative',
+    zIndex: 2,
+    maxWidth: 270,
   },
-  tapRippleRing: {
+  speechPointer: {
     position: 'absolute',
-    borderWidth: 2.5,
-  },
-  groundShadow: {
-    height: 7,
-    borderRadius: 999,
-    marginTop: -6,
+    bottom: -6,
+    alignSelf: 'center',
+    width: 11,
+    height: 11,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    transform: [{ rotate: '45deg' }],
   },
   compactRow: {
     flexDirection: 'row',
@@ -580,8 +813,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   compactAvatar: {
-    width: 56,
-    height: 56,
+    width: 58,
+    height: 58,
     borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',

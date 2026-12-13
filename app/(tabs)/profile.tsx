@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, typ
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
 import {
   AwardMedalIcon,
@@ -93,14 +94,19 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Minimal Identity Header with 3-Pose Slo & Tabular Readiness Overview */}
+        {/* Hero Living Slo + Luminous Aura + Readiness Overview */}
         <View style={styles.heroHeader}>
+          <LuminousBackdrop palette={palette} height={300} variant="subtle" />
           <SloCompanion
             cards={srsCards}
             palette={palette}
             size="medium"
             mood={achievedCount > 0 ? 'celebrate' : 'happy'}
-            showOrbit={false}
+            speechBubble={
+              achievedCount > 0
+                ? `${achievedCount} of ${MASTERY_STEPS.length} steps mastered!`
+                : `Ready whenever you are, ${profile.displayName}!`
+            }
           />
           <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800', letterSpacing: -0.5 }}>
             {profile.displayName}

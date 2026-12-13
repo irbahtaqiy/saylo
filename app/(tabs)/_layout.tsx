@@ -13,25 +13,29 @@ import {
 import { Tabs, useRouter } from 'expo-router';
 import {
   IslandIcon,
-  LanternIcon,
   MicIcon,
   ProfileIcon,
 } from '../../src/components/ui/SayloIcons';
 import { isCardDue } from '../../src/engine/fsrs';
 import { triggerHaptic } from '../../src/services/haptics';
-import { playOrbSparkle, playTabChord } from '../../src/services/sound';
+import { playTabChord } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette } from '../../src/theme/tokens';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const VISIBLE_TABS = [
-  { name: 'index', label: 'Path', route: '/(tabs)' as const },
-  { name: 'practice', label: 'Lab', route: '/(tabs)/practice' as const },
+  { name: 'index', label: 'Learn', route: '/(tabs)' as const },
+  { name: 'practice', label: 'Practice', route: '/(tabs)/practice' as const },
   { name: 'profile', label: 'You', route: '/(tabs)/profile' as const },
 ];
 
-function FloatingDock({ state }: TabBarProps) {
+/**
+ * Clean Architectural Bottom Bar — ZERO pink pills, ZERO pink orb.
+ * Features an elastic sliding Sky-Blue indicator bar, spring icon lift & tilt,
+ * soft Sky-Blue ripple burst, and harmonic C-E-G marimba chords on every click.
+ */
+function CleanMorphBar({ state }: TabBarProps) {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
   const srsCards = useSayloStore((s) => s.srsCards);
@@ -53,79 +57,86 @@ function FloatingDock({ state }: TabBarProps) {
     VISIBLE_TABS.findIndex((t) => t.name === normalizedActive)
   );
 
-  // Measure capsule inner width so the elastic spring pill slides cleanly on any screen width
-  const [capsuleWidth, setCapsuleWidth] = useState(246);
-  const slotWidth = Math.max(68, (capsuleWidth - 10) / VISIBLE_TABS.length);
+  const [barWidth, setBarWidth] = useState(340);
+  const slotWidth = Math.max(88, barWidth / VISIBLE_TABS.length);
 
   const slideX = useRef(new Animated.Value(activeIndex * slotWidth)).current;
   const iconScales = useRef(VISIBLE_TABS.map(() => new Animated.Value(1))).current;
+  const iconLifts = useRef(VISIBLE_TABS.map(() => new Animated.Value(0))).current;
   const iconTilts = useRef(VISIBLE_TABS.map(() => new Animated.Value(0))).current;
-  const rippleScales = useRef(VISIBLE_TABS.map(() => new Animated.Value(0.4))).current;
+  const rippleScales = useRef(VISIBLE_TABS.map(() => new Animated.Value(0.35))).current;
   const rippleOpacities = useRef(VISIBLE_TABS.map(() => new Animated.Value(0))).current;
-
-  const orbScale = useRef(new Animated.Value(1)).current;
-  const orbPulse = useRef(new Animated.Value(0.6)).current;
-  const orbPulseOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.spring(slideX, {
       toValue: activeIndex * slotWidth,
-      speed: 22,
-      bounciness: 11,
+      speed: 24,
+      bounciness: 10,
       useNativeDriver: true,
     }).start();
   }, [activeIndex, slotWidth, slideX]);
 
-  const handleCapsuleLayout = (e: LayoutChangeEvent) => {
+  const handleLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
-    if (w > 0 && Math.abs(w - capsuleWidth) > 1) {
-      setCapsuleWidth(w);
+    if (w > 0 && Math.abs(w - barWidth) > 1) {
+      setBarWidth(w);
     }
   };
 
-  const triggerTabChoreography = (idx: number) => {
-    rippleScales[idx].setValue(0.45);
-    rippleOpacities[idx].setValue(0.55);
+  const triggerClickChoreography = (idx: number) => {
+    rippleScales[idx].setValue(0.35);
+    rippleOpacities[idx].setValue(0.45);
 
     Animated.parallel([
-      // Luminous Hot-Pink bloom ripple out of the clicked tab
+      // Crisp Sky-Blue ripple burst (zero pink)
       Animated.timing(rippleScales[idx], {
-        toValue: 1.85,
-        duration: 420,
+        toValue: 1.7,
+        duration: 380,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(rippleOpacities[idx], {
         toValue: 0,
-        duration: 420,
+        duration: 380,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
-      // Playful spring icon pop + tilt
+      // Tactile icon spring lift + playful micro-tilt
       Animated.sequence([
         Animated.parallel([
           Animated.spring(iconScales[idx], {
-            toValue: 1.24,
-            speed: 38,
+            toValue: 1.2,
+            speed: 40,
             bounciness: 14,
+            useNativeDriver: true,
+          }),
+          Animated.timing(iconLifts[idx], {
+            toValue: -4,
+            duration: 100,
             useNativeDriver: true,
           }),
           Animated.timing(iconTilts[idx], {
             toValue: 1,
-            duration: 110,
+            duration: 100,
             useNativeDriver: true,
           }),
         ]),
         Animated.parallel([
           Animated.spring(iconScales[idx], {
             toValue: 1,
-            speed: 24,
+            speed: 22,
+            bounciness: 10,
+            useNativeDriver: true,
+          }),
+          Animated.spring(iconLifts[idx], {
+            toValue: 0,
+            speed: 22,
             bounciness: 10,
             useNativeDriver: true,
           }),
           Animated.spring(iconTilts[idx], {
             toValue: 0,
-            speed: 24,
+            speed: 22,
             bounciness: 10,
             useNativeDriver: true,
           }),
@@ -134,213 +145,128 @@ function FloatingDock({ state }: TabBarProps) {
     ]).start();
   };
 
-  const handleQuickSpeakOrb = () => {
-    playOrbSparkle();
-    triggerHaptic('medium');
-    orbPulse.setValue(0.75);
-    orbPulseOpacity.setValue(0.65);
-
-    Animated.parallel([
-      Animated.timing(orbPulse, {
-        toValue: 1.8,
-        duration: 440,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(orbPulseOpacity, {
-        toValue: 0,
-        duration: 440,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.timing(orbScale, {
-          toValue: 0.88,
-          duration: 75,
-          useNativeDriver: true,
-        }),
-        Animated.spring(orbScale, {
-          toValue: 1,
-          speed: 26,
-          bounciness: 14,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    router.navigate('/(tabs)/practice');
-  };
-
   return (
-    <View pointerEvents="box-none" style={styles.dockOuter}>
-      <View style={styles.splitRow}>
-        {/* Frosted Morphing Navigation Capsule */}
-        <View
-          onLayout={handleCapsuleLayout}
+    <View pointerEvents="box-none" style={styles.barOuter}>
+      <View
+        onLayout={handleLayout}
+        style={[
+          styles.barSurface,
+          {
+            backgroundColor:
+              palette.mode === 'dark'
+                ? 'rgba(11, 20, 34, 0.94)'
+                : 'rgba(255, 255, 255, 0.94)',
+            borderTopColor: palette.borderSubtle,
+          },
+          Platform.OS === 'web'
+            ? ({
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+                boxShadow:
+                  palette.mode === 'dark'
+                    ? '0 -6px 24px rgba(0, 0, 0, 0.32)'
+                    : '0 -6px 24px rgba(11, 18, 32, 0.05)',
+              } as unknown as ViewStyle)
+            : styles.nativeShadow,
+        ]}
+      >
+        {/* Elastic Sliding Sky-Blue Top Indicator Bar */}
+        <Animated.View
+          pointerEvents="none"
           style={[
-            styles.dockCapsule,
+            styles.slidingIndicatorWrap,
             {
-              backgroundColor:
-                palette.mode === 'dark'
-                  ? 'rgba(15, 28, 46, 0.90)'
-                  : 'rgba(255, 255, 255, 0.92)',
-              borderColor:
-                palette.mode === 'dark'
-                  ? 'rgba(255, 46, 147, 0.22)'
-                  : 'rgba(255, 46, 147, 0.16)',
+              width: slotWidth,
+              transform: [{ translateX: slideX }],
             },
-            Platform.OS === 'web'
-              ? ({
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  boxShadow:
-                    palette.mode === 'dark'
-                      ? '0 14px 36px rgba(0, 0, 0, 0.5), 0 0 24px rgba(255, 46, 147, 0.14)'
-                      : '0 14px 34px rgba(15, 23, 42, 0.08), 0 6px 22px rgba(255, 46, 147, 0.12)',
-                } as unknown as ViewStyle)
-              : styles.nativeShadow,
           ]}
         >
-          {/* Elastic Spring-Sliding Indicator Pill */}
-          <Animated.View
-            pointerEvents="none"
+          <View
             style={[
-              styles.slidingPill,
-              {
-                width: slotWidth,
-                backgroundColor:
-                  palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.16)' : '#F0F9FF',
-                borderColor:
-                  palette.mode === 'dark' ? 'rgba(56, 189, 248, 0.3)' : '#BAE6FD',
-                transform: [{ translateX: slideX }],
-              },
+              styles.slidingIndicatorLine,
+              { backgroundColor: palette.primaryBright },
             ]}
           />
+        </Animated.View>
 
-          {VISIBLE_TABS.map((tab, idx) => {
-            const isFocused = normalizedActive === tab.name;
-            const iconColor = isFocused ? palette.primaryInk : palette.inkMuted;
-            const rotateStr = iconTilts[idx].interpolate({
-              inputRange: [0, 1],
-              outputRange: ['0deg', '-9deg'],
-            });
+        {VISIBLE_TABS.map((tab, idx) => {
+          const isFocused = normalizedActive === tab.name;
+          const color = isFocused ? palette.ink : palette.inkMuted;
+          const rotateStr = iconTilts[idx].interpolate({
+            inputRange: [0, 1],
+            outputRange: ['0deg', '-8deg'],
+          });
 
-            return (
-              <Pressable
-                key={tab.name}
-                onPress={() => {
-                  playTabChord(idx);
-                  triggerHaptic('light');
-                  triggerTabChoreography(idx);
-                  if (!isFocused) {
-                    router.navigate(tab.route);
-                  }
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isFocused }}
-                accessibilityLabel={tab.label}
-                style={({ pressed }) => [
-                  styles.dockItem,
-                  { opacity: pressed ? 0.88 : 1 },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                {/* Luminous Hot-Pink Tap Ripple */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.tabRipple,
-                    {
-                      borderColor: palette.accentPop,
-                      opacity: rippleOpacities[idx],
-                      transform: [{ scale: rippleScales[idx] }],
-                    },
-                  ]}
-                />
-
-                <Animated.View
-                  style={[
-                    styles.iconBox,
-                    {
-                      transform: [
-                        { scale: iconScales[idx] },
-                        { rotate: rotateStr },
-                      ],
-                    },
-                  ]}
-                >
-                  {tab.name === 'index' ? (
-                    <IslandIcon size={19} color={iconColor} />
-                  ) : tab.name === 'practice' ? (
-                    <LanternIcon size={19} color={iconColor} />
-                  ) : (
-                    <ProfileIcon size={19} color={iconColor} />
-                  )}
-                  {tab.name === 'practice' && dueCount > 0 ? (
-                    <View style={[styles.dueDot, { backgroundColor: palette.accentPop }]} />
-                  ) : null}
-                </Animated.View>
-
-                <Text
-                  style={{
-                    color: iconColor,
-                    fontSize: 11.5,
-                    fontWeight: isFocused ? '800' : '600',
-                    marginTop: 2,
-                  }}
-                >
-                  {tab.label}
-                </Text>
-
-                {/* Sharp glowing Hot-Pink active spark bar */}
-                <View
-                  style={[
-                    styles.activePinkSpark,
-                    {
-                      backgroundColor: isFocused ? palette.accentPop : 'transparent',
-                    },
-                  ]}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Detached Glowing Hot-Pink Quick-Speak Orb (Unique Split Dock Action) */}
-        <View style={styles.orbWrap}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.orbPulseRing,
-              {
-                borderColor: palette.accentPop,
-                opacity: orbPulseOpacity,
-                transform: [{ scale: orbPulse }],
-              },
-            ]}
-          />
-          <Animated.View style={{ transform: [{ scale: orbScale }] }}>
+          return (
             <Pressable
-              onPress={handleQuickSpeakOrb}
-              accessibilityRole="button"
-              accessibilityLabel="Quick jump to Voice Lab speaking practice"
+              key={tab.name}
+              onPress={() => {
+                playTabChord(idx);
+                triggerHaptic('light');
+                triggerClickChoreography(idx);
+                if (!isFocused) {
+                  router.navigate(tab.route);
+                }
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={tab.label}
               style={({ pressed }) => [
-                styles.speakOrb,
-                {
-                  backgroundColor: palette.accentPop,
-                  opacity: pressed ? 0.9 : 1,
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      cursor: 'pointer',
-                      boxShadow: '0 10px 26px rgba(255, 46, 147, 0.44)',
-                    } as unknown as ViewStyle)
-                  : styles.orbNativeShadow,
+                styles.tabBtn,
+                { opacity: pressed ? 0.78 : 1 },
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
               ]}
             >
-              <MicIcon size={21} color="#FFFFFF" />
+              {/* Soft Sky-Blue Ripple Ring on Click */}
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.skyRipple,
+                  {
+                    borderColor: palette.primaryBright,
+                    opacity: rippleOpacities[idx],
+                    transform: [{ scale: rippleScales[idx] }],
+                  },
+                ]}
+              />
+
+              <Animated.View
+                style={[
+                  styles.iconWrap,
+                  {
+                    transform: [
+                      { translateY: iconLifts[idx] },
+                      { scale: iconScales[idx] },
+                      { rotate: rotateStr },
+                    ],
+                  },
+                ]}
+              >
+                {tab.name === 'index' ? (
+                  <IslandIcon size={20} color={color} />
+                ) : tab.name === 'practice' ? (
+                  <MicIcon size={20} color={color} />
+                ) : (
+                  <ProfileIcon size={20} color={color} />
+                )}
+                {tab.name === 'practice' && dueCount > 0 ? (
+                  <View style={[styles.skyDueDot, { backgroundColor: palette.primaryBright }]} />
+                ) : null}
+              </Animated.View>
+
+              <Text
+                style={{
+                  color,
+                  fontSize: 11.5,
+                  fontWeight: isFocused ? '800' : '600',
+                  marginTop: 3,
+                }}
+              >
+                {tab.label}
+              </Text>
             </Pressable>
-          </Animated.View>
-        </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -349,11 +275,11 @@ function FloatingDock({ state }: TabBarProps) {
 export default function TabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <FloatingDock {...props} />}
+      tabBar={(props) => <CleanMorphBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Path' }} />
-      <Tabs.Screen name="practice" options={{ title: 'Lab' }} />
+      <Tabs.Screen name="index" options={{ title: 'Learn' }} />
+      <Tabs.Screen name="practice" options={{ title: 'Practice' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
       <Tabs.Screen name="speak" options={{ href: null }} />
       <Tabs.Screen name="scenes" options={{ href: null }} />
@@ -363,101 +289,61 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  dockOuter: {
+  barOuter: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 14,
-    alignItems: 'center',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
-  splitRow: {
-    width: '100%',
+  barSurface: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  dockCapsule: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 30,
-    borderWidth: 1,
-    padding: 5,
+    borderTopWidth: 1,
+    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+    paddingTop: 6,
     position: 'relative',
-    overflow: 'hidden',
   },
-  slidingPill: {
+  slidingIndicatorWrap: {
     position: 'absolute',
-    top: 5,
-    bottom: 5,
-    left: 5,
-    borderRadius: 24,
-    borderWidth: 1,
+    top: -1,
+    left: 0,
+    alignItems: 'center',
   },
-  dockItem: {
+  slidingIndicatorLine: {
+    width: 34,
+    height: 3,
+    borderRadius: 2,
+  },
+  tabBtn: {
     flex: 1,
     minHeight: 52,
-    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
     position: 'relative',
   },
-  tabRipple: {
+  skyRipple: {
     position: 'absolute',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 2,
   },
-  iconBox: {
+  iconWrap: {
     position: 'relative',
   },
-  dueDot: {
+  skyDueDot: {
     position: 'absolute',
     top: -2,
     right: -5,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  activePinkSpark: {
-    width: 14,
-    height: 3,
-    borderRadius: 2,
-    marginTop: 3,
-  },
-  orbWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  orbPulseRing: {
-    position: 'absolute',
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 2.5,
-  },
-  speakOrb: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   nativeShadow: {
-    shadowColor: '#FF2E93',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  orbNativeShadow: {
-    shadowColor: '#FF2E93',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.42,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowColor: '#0B1220',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 8,
   },
 });

@@ -17,12 +17,14 @@ import { ActionButton } from '../../src/components/ui/Primitives';
 import { CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
 import {
   getStepsForLevel,
+  getStepSpeakSentence,
   getUnitsForLevel,
   LEVEL_TRACK_GOALS,
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
 import { triggerHaptic } from '../../src/services/haptics';
 import { playTapPop } from '../../src/services/sound';
+import { speakEnglish } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography } from '../../src/theme/tokens';
 import type { CefrLevel } from '../../src/types/saylo';
@@ -46,6 +48,7 @@ export default function LearnHomeScreen() {
   const type = getTypography(profile.fontScale);
 
   const [activeLevel, setActiveLevel] = useState<CefrLevel>(profile.cefrLevel);
+  const [sloTalking, setSloTalking] = useState(false);
 
   const trackMeta = LEVEL_TRACK_GOALS[activeLevel];
   const steps = useMemo(() => getStepsForLevel(activeLevel), [activeLevel]);
@@ -82,176 +85,184 @@ export default function LearnHomeScreen() {
   const progressPct =
     steps.length > 0 ? Math.round((completedCount / steps.length) * 100) : 0;
 
+  const nextSentence = useMemo(() => getStepSpeakSentence(nextStep), [nextStep]);
+
+  const handleTapSlo = () => {
+    setSloTalking(true);
+    void speakEnglish(nextSentence, {
+      onDone: () => setSloTalking(false),
+    });
+  };
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Signature Luminous Glowing Hot-Pink + Sky-Blue Aura */}
-        <LuminousBackdrop palette={palette} height={380} variant="hero" />
+        {/* UPPER LIVING MASCOT SKY — Slo is the Hero Centerpiece Object */}
+        <View style={styles.skyStage}>
+          <LuminousBackdrop palette={palette} height={380} variant="hero" />
 
-        {/* Clean Top Bar */}
-        <View style={styles.topRow}>
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: 24,
-              fontWeight: '800',
-              letterSpacing: -0.7,
-              fontFamily: DISPLAY_FONT,
-            }}
-          >
-            Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
-          </Text>
-
-          <View style={styles.topRight}>
-            <View
-              style={[
-                styles.totalBadge,
-                {
-                  backgroundColor: palette.surfaceGlass,
-                  borderColor: palette.borderSubtle,
-                },
-              ]}
+          {/* Ultra-Clean Top Header */}
+          <View style={styles.topRow}>
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.7,
+                fontFamily: DISPLAY_FONT,
+              }}
             >
+              Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
+            </Text>
+
+            <View style={styles.topRight}>
               <Text
                 style={{
-                  color: palette.ink,
-                  fontSize: 12,
-                  fontWeight: '800',
+                  color: palette.inkMuted,
+                  fontSize: 12.5,
+                  fontWeight: '700',
                   fontVariant: ['tabular-nums'],
                 }}
               >
-                {totalCompletedAll}/{MASTERY_STEPS.length}
+                {totalCompletedAll}/{MASTERY_STEPS.length} CEFR
               </Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                playTapPop();
-                triggerHaptic('light');
-                void updateProfile({
-                  themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                });
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-              style={({ pressed }) => [
-                styles.iconCircle,
-                {
-                  backgroundColor: palette.surfaceGlass,
-                  borderColor: palette.borderSubtle,
-                  opacity: pressed ? 0.78 : 1,
-                },
-                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-              ]}
-            >
-              <ThemeToggleIcon size={17} color={palette.ink} isDark={palette.mode === 'dark'} />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Sleek Obsidian Pill CEFR Selector */}
-        <View style={styles.levelPillRow}>
-          {LEVELS.map((lvl) => {
-            const selected = activeLevel === lvl;
-            return (
               <Pressable
-                key={lvl}
                 onPress={() => {
                   playTapPop();
                   triggerHaptic('light');
-                  setActiveLevel(lvl);
+                  void updateProfile({
+                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
+                  });
                 }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                style={[
-                  styles.levelPillBtn,
+                accessibilityRole="button"
+                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
+                style={({ pressed }) => [
+                  styles.iconCircle,
                   {
-                    backgroundColor: selected ? palette.primary : palette.surfaceGlass,
-                    borderColor: selected ? palette.primary : palette.borderSubtle,
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
                   },
                   Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <Text
-                  style={{
-                    color: selected ? palette.primaryText : palette.inkMuted,
-                    fontSize: 13,
-                    fontWeight: '800',
-                  }}
-                >
-                  {lvl}
-                </Text>
-                {selected ? (
-                  <View style={[styles.pinkDot, { backgroundColor: palette.accentPop }]} />
-                ) : null}
+                <ThemeToggleIcon size={17} color={palette.ink} isDark={palette.mode === 'dark'} />
               </Pressable>
-            );
-          })}
+            </View>
+          </View>
+
+          {/* BIG LIVING ARTICULATED SLO IN THE CENTER */}
+          <View style={styles.sloCenterStage}>
+            <SloCompanion
+              palette={palette}
+              size="hero"
+              mood={
+                completedCount === steps.length && steps.length > 0
+                  ? 'celebrate'
+                  : sloTalking
+                  ? 'happy'
+                  : 'calm'
+              }
+              isSpeaking={sloTalking}
+              speechBubble={
+                sloTalking
+                  ? `“${nextSentence}”`
+                  : `Step ${nextStep.stepNumber} is ready. Tap me to listen!`
+              }
+              onPress={handleTapSlo}
+            />
+          </View>
+
+          {/* Minimal Borderless CEFR Level Rail (Zero pink pills) */}
+          <View style={styles.levelRail}>
+            {LEVELS.map((lvl) => {
+              const selected = activeLevel === lvl;
+              return (
+                <Pressable
+                  key={lvl}
+                  onPress={() => {
+                    playTapPop();
+                    triggerHaptic('light');
+                    setActiveLevel(lvl);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  style={[
+                    styles.levelTab,
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: selected ? palette.ink : palette.inkMuted,
+                      fontSize: 14,
+                      fontWeight: selected ? '800' : '600',
+                    }}
+                  >
+                    {lvl}
+                  </Text>
+                  <View
+                    style={[
+                      styles.levelUnderline,
+                      { backgroundColor: selected ? palette.ink : 'transparent' },
+                    ]}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        {/* Luminous Frosted Focus Stage (Slo + Next Step + Progress) */}
+        {/* CRISP ELEVATED PURE-WHITE WORKSPACE SHEET */}
         <View
           style={[
-            styles.focusStage,
+            styles.studySheet,
             {
-              backgroundColor: palette.surfaceGlass,
-              borderColor: palette.borderSubtle,
+              backgroundColor: palette.surface,
+              borderTopColor: palette.borderSubtle,
             },
             Platform.OS === 'web'
               ? ({
-                  backdropFilter: 'blur(18px)',
-                  WebkitBackdropFilter: 'blur(18px)',
                   boxShadow:
                     palette.mode === 'dark'
-                      ? '0 16px 38px rgba(0, 0, 0, 0.38)'
-                      : '0 16px 38px rgba(11, 18, 32, 0.06)',
+                      ? '0 -10px 32px rgba(0, 0, 0, 0.34)'
+                      : '0 -10px 32px rgba(11, 18, 32, 0.05)',
                 } as unknown as ViewStyle)
               : null,
           ]}
         >
-          <View style={styles.heroSplit}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-                {trackMeta.cambridgeExam} · {trackMeta.guidedHours}
-              </Text>
-              <Text
-                style={{
-                  color: palette.ink,
-                  fontSize: 25,
-                  fontWeight: '800',
-                  letterSpacing: -0.8,
-                  lineHeight: 30,
-                  fontFamily: DISPLAY_FONT,
-                  marginTop: 6,
-                }}
-              >
-                {nextStep.title}
-              </Text>
-              <Text
-                style={{
-                  color: palette.inkMuted,
-                  fontSize: 13.5,
-                  lineHeight: 19,
-                  marginTop: 5,
-                }}
-                numberOfLines={2}
-              >
-                {nextStep.cefrCanDo}
-              </Text>
-            </View>
+          {/* Current Step Editorial Focus */}
+          <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+            {trackMeta.cambridgeExam} · {steps.length} lessons · {trackMeta.guidedHours}
+          </Text>
+          <Text
+            style={{
+              color: palette.ink,
+              fontSize: 27,
+              fontWeight: '800',
+              letterSpacing: -0.8,
+              lineHeight: 32,
+              fontFamily: DISPLAY_FONT,
+              marginTop: 6,
+            }}
+          >
+            {nextStep.title}
+          </Text>
+          <Text
+            style={{
+              color: palette.inkMuted,
+              fontSize: 14,
+              lineHeight: 20,
+              marginTop: 5,
+            }}
+          >
+            {nextStep.cefrCanDo}
+          </Text>
 
-            <View style={styles.heroMascot}>
-              <SloCompanion
-                palette={palette}
-                size="medium"
-                mood={completedCount === steps.length && steps.length > 0 ? 'celebrate' : 'calm'}
-                onPress={() => router.push(`/step/${nextStep.id}`)}
-              />
-            </View>
-          </View>
-
+          {/* Clean Sky-Blue Progress Line */}
           <View style={styles.progressHeader}>
             <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '600' }}>
               Unit {nextStep.unitNumber} · {nextStep.unitTitle}
@@ -277,7 +288,6 @@ export default function LearnHomeScreen() {
                 },
               ]}
             />
-            <View style={[styles.progressTip, { backgroundColor: palette.accentPop }]} />
           </View>
 
           <ActionButton
@@ -288,181 +298,178 @@ export default function LearnHomeScreen() {
             fontSize={15.5}
             style={{ marginTop: 16 }}
           />
-        </View>
 
-        {/* Horizontal Unit Switcher (Instant clean navigation across 14 CEFR Units) */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.unitTabsRow}
-        >
-          {units.map((unit) => {
-            const isSelected = activeUnit?.unitId === unit.unitId;
-            const unitDone = unit.steps.filter(
-              (s) => lessonProgress[s.id]?.status === 'completed'
-            ).length;
-            return (
-              <Pressable
-                key={unit.unitId}
-                onPress={() => {
-                  playTapPop();
-                  triggerHaptic('light');
-                  setSelectedUnitId(unit.unitId);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isSelected }}
-                style={[
-                  styles.unitTabChip,
-                  {
-                    backgroundColor: isSelected ? palette.surfaceAlt : 'transparent',
-                    borderColor: isSelected ? palette.primaryBright : palette.borderSubtle,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <Text
-                  style={{
-                    color: isSelected ? palette.ink : palette.inkMuted,
-                    fontSize: 13,
-                    fontWeight: isSelected ? '800' : '600',
-                  }}
-                >
-                  Unit {unit.unitNumber}: {unit.unitTitle}
-                </Text>
-                <Text
-                  style={{
-                    color: isSelected ? palette.accentPop : palette.inkMuted,
-                    fontSize: 11.5,
-                    fontWeight: '800',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {unitDone}/{unit.steps.length}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Cardless Organic Winding Path for the Selected Unit */}
-        {activeUnit ? (
-          <View style={styles.organicPathWrap}>
-            {activeUnit.steps.map((step, index) => {
-              const done = lessonProgress[step.id]?.status === 'completed';
-              const isCurrent = step.id === nextStep.id && !done;
-              const isLast = index === activeUnit.steps.length - 1;
-              const offset = PATH_OFFSETS[index % PATH_OFFSETS.length];
-              const nextOffset = PATH_OFFSETS[(index + 1) % PATH_OFFSETS.length];
-
+          {/* Clean Horizontal Unit Switcher (Sky + Obsidian, zero pink) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.unitTabsRow}
+          >
+            {units.map((unit) => {
+              const isSelected = activeUnit?.unitId === unit.unitId;
+              const unitDone = unit.steps.filter(
+                (s) => lessonProgress[s.id]?.status === 'completed'
+              ).length;
               return (
-                <View key={step.id} style={styles.organicRowWrap}>
-                  {!isLast ? (
-                    <View pointerEvents="none" style={styles.curveSvgWrap}>
-                      <Svg width={104} height={82} viewBox="0 0 104 82" fill="none">
-                        <Path
-                          d={`M ${26 + offset} 24 C ${26 + offset} 52, ${26 + nextOffset} 34, ${26 + nextOffset} 74`}
-                          stroke={done ? palette.primaryBright : palette.borderSubtle}
-                          strokeWidth={2.5}
-                          strokeDasharray={done ? undefined : '5 6'}
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                    </View>
-                  ) : null}
-
-                  <Pressable
-                    onPress={() => {
-                      playTapPop();
-                      triggerHaptic('light');
-                      router.push(`/step/${step.id}`);
+                <Pressable
+                  key={unit.unitId}
+                  onPress={() => {
+                    playTapPop();
+                    triggerHaptic('light');
+                    setSelectedUnitId(unit.unitId);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isSelected }}
+                  style={[
+                    styles.unitTabChip,
+                    {
+                      backgroundColor: isSelected ? palette.surfaceAlt : 'transparent',
+                      borderColor: isSelected ? palette.primaryBright : palette.borderSubtle,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: isSelected ? palette.ink : palette.inkMuted,
+                      fontSize: 13,
+                      fontWeight: isSelected ? '800' : '600',
                     }}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.organicItem,
-                      {
-                        paddingLeft: Math.max(0, offset),
-                        opacity: pressed ? 0.72 : 1,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
                   >
-                    <View
-                      style={[
-                        styles.nodeOuter,
-                        isCurrent
-                          ? {
-                              backgroundColor:
-                                palette.mode === 'dark'
-                                  ? 'rgba(255,46,147,0.22)'
-                                  : 'rgba(255,46,147,0.12)',
-                              padding: 5,
-                            }
-                          : { padding: 5 },
+                    Unit {unit.unitNumber}: {unit.unitTitle}
+                  </Text>
+                  <Text
+                    style={{
+                      color: isSelected ? palette.primaryInk : palette.inkMuted,
+                      fontSize: 11.5,
+                      fontWeight: '800',
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {unitDone}/{unit.steps.length}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Cardless Organic Winding Path for Selected Unit */}
+          {activeUnit ? (
+            <View style={styles.organicPathWrap}>
+              {activeUnit.steps.map((step, index) => {
+                const done = lessonProgress[step.id]?.status === 'completed';
+                const isCurrent = step.id === nextStep.id && !done;
+                const isLast = index === activeUnit.steps.length - 1;
+                const offset = PATH_OFFSETS[index % PATH_OFFSETS.length];
+                const nextOffset = PATH_OFFSETS[(index + 1) % PATH_OFFSETS.length];
+
+                return (
+                  <View key={step.id} style={styles.organicRowWrap}>
+                    {!isLast ? (
+                      <View pointerEvents="none" style={styles.curveSvgWrap}>
+                        <Svg width={104} height={82} viewBox="0 0 104 82" fill="none">
+                          <Path
+                            d={`M ${26 + offset} 24 C ${26 + offset} 52, ${26 + nextOffset} 34, ${26 + nextOffset} 74`}
+                            stroke={done ? palette.primaryBright : palette.borderSubtle}
+                            strokeWidth={2.5}
+                            strokeDasharray={done ? undefined : '5 6'}
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                      </View>
+                    ) : null}
+
+                    <Pressable
+                      onPress={() => {
+                        playTapPop();
+                        triggerHaptic('light');
+                        router.push(`/step/${step.id}`);
+                      }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.organicItem,
+                        {
+                          paddingLeft: Math.max(0, offset),
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                       ]}
                     >
                       <View
                         style={[
-                          styles.nodeCircle,
-                          {
-                            backgroundColor: done
-                              ? palette.primaryBright
-                              : isCurrent
-                              ? palette.primary
-                              : palette.surfaceAlt,
-                            borderColor: done
-                              ? palette.primaryBright
-                              : isCurrent
-                              ? palette.accentPop
-                              : palette.borderSubtle,
-                            borderWidth: isCurrent ? 2.5 : 1.5,
-                          },
+                          styles.nodeOuter,
+                          isCurrent
+                            ? {
+                                backgroundColor: palette.primarySoft,
+                                padding: 5,
+                              }
+                            : { padding: 5 },
                         ]}
                       >
-                        {done ? (
-                          <CheckMarkIcon size={15} color="#051928" />
-                        ) : (
-                          <Text
-                            style={{
-                              color: isCurrent ? palette.primaryText : palette.inkMuted,
-                              fontSize: 13.5,
-                              fontWeight: '800',
-                              fontVariant: ['tabular-nums'],
-                            }}
-                          >
-                            {step.stepNumber}
-                          </Text>
-                        )}
+                        <View
+                          style={[
+                            styles.nodeCircle,
+                            {
+                              backgroundColor: done
+                                ? palette.primaryBright
+                                : isCurrent
+                                ? palette.primary
+                                : palette.surfaceAlt,
+                              borderColor: done
+                                ? palette.primaryBright
+                                : isCurrent
+                                ? palette.primaryBright
+                                : palette.borderSubtle,
+                              borderWidth: isCurrent ? 2.5 : 1.5,
+                            },
+                          ]}
+                        >
+                          {done ? (
+                            <CheckMarkIcon size={15} color="#051928" />
+                          ) : (
+                            <Text
+                              style={{
+                                color: isCurrent ? palette.primaryText : palette.inkMuted,
+                                fontSize: 13.5,
+                                fontWeight: '800',
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {step.stepNumber}
+                            </Text>
+                          )}
+                        </View>
                       </View>
-                    </View>
 
-                    <View style={styles.organicCopy}>
-                      <Text
-                        style={{
-                          color: isCurrent || done ? palette.ink : palette.inkMuted,
-                          fontSize: type.body + (isCurrent ? 0.5 : 0),
-                          fontWeight: isCurrent ? '800' : '700',
-                          letterSpacing: -0.2,
-                        }}
-                      >
-                        {step.title}
-                      </Text>
-                      <Text
-                        style={{
-                          color: palette.inkMuted,
-                          fontSize: 12.5,
-                          marginTop: 2,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {step.subtitle}
-                      </Text>
-                    </View>
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
+                      <View style={styles.organicCopy}>
+                        <Text
+                          style={{
+                            color: isCurrent || done ? palette.ink : palette.inkMuted,
+                            fontSize: type.body + (isCurrent ? 0.5 : 0),
+                            fontWeight: isCurrent ? '800' : '700',
+                            letterSpacing: -0.2,
+                          }}
+                        >
+                          {step.title}
+                        </Text>
+                        <Text
+                          style={{
+                            color: palette.inkMuted,
+                            fontSize: 12.5,
+                            marginTop: 2,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {step.subtitle}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -473,26 +480,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 124,
+    paddingBottom: 96,
+  },
+  skyStage: {
     position: 'relative',
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    zIndex: 2,
   },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  totalBadge: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
+    gap: 10,
   },
   iconCircle: {
     width: 38,
@@ -502,68 +507,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  levelPillRow: {
-    flexDirection: 'row',
-    gap: 7,
-    marginTop: 16,
+  sloCenterStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+    marginBottom: 4,
   },
-  levelPillBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 999,
-    borderWidth: 1,
+  levelRail: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 24,
+    marginTop: 4,
   },
-  pinkDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  focusStage: {
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 18,
-    marginTop: 14,
-  },
-  heroSplit: {
-    flexDirection: 'row',
+  levelTab: {
+    paddingVertical: 8,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    position: 'relative',
   },
-  heroMascot: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  levelUnderline: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+    borderRadius: 2,
+  },
+  studySheet: {
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderTopWidth: 1,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 28,
   },
   progressHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: 16,
   },
   progressTrack: {
     height: 6,
     borderRadius: 4,
     marginTop: 6,
     overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   progressFill: {
     height: '100%',
     borderRadius: 4,
   },
-  progressTip: {
-    width: 8,
-    height: 6,
-    borderRadius: 4,
-    marginLeft: -4,
-  },
   unitTabsRow: {
     gap: 8,
-    paddingVertical: 16,
+    paddingTop: 22,
+    paddingBottom: 12,
   },
   unitTabChip: {
     flexDirection: 'row',
