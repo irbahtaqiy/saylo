@@ -16,6 +16,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
+import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import {
@@ -110,8 +111,8 @@ export default function LiveSceneScreen() {
             Scene not found
           </Text>
           <ActionButton
-            label="Back to Scenes"
-            onPress={() => router.replace('/(tabs)/scenes')}
+            label="Back to Practice"
+            onPress={() => router.replace('/(tabs)/practice')}
             palette={palette}
             variant="primary"
             style={{ marginTop: 16 }}
@@ -258,6 +259,7 @@ export default function LiveSceneScreen() {
   if (sceneStamped) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+        <LuminousBackdrop palette={palette} height={340} variant="hero" />
         <ScrollView contentContainerStyle={styles.stampScroll}>
           <View style={styles.stampTopRow}>
             <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '600' }}>
@@ -322,8 +324,8 @@ export default function LiveSceneScreen() {
 
           <View style={{ marginTop: 22, gap: 10 }}>
             <ActionButton
-              label="Back to Scenes"
-              onPress={() => router.replace('/(tabs)/scenes')}
+              label="Back to Practice Lab"
+              onPress={() => router.replace('/(tabs)/practice')}
               palette={palette}
               variant="primary"
               fontSize={type.body}
@@ -343,6 +345,7 @@ export default function LiveSceneScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+      <LuminousBackdrop palette={palette} height={240} variant="subtle" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -352,7 +355,7 @@ export default function LiveSceneScreen() {
           <Pressable
             onPress={() => {
               void stopSpeaking();
-              router.replace('/(tabs)/scenes');
+              router.replace('/(tabs)/practice');
             }}
             accessibilityRole="button"
             accessibilityLabel="Leave scene"

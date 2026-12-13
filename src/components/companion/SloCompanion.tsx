@@ -96,14 +96,16 @@ function lerp(a: number, b: number, t: number): number {
 function SloAxolotlRig({
   pose,
   mood,
+  isPetted,
   sizePx,
 }: {
   pose: RigPose;
   mood: SloMood;
+  isPetted: boolean;
   sizePx: number;
 }) {
   const isHappySquint =
-    (mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28;
+    isPetted || ((mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28);
   const isWink = mood === 'encourage' && pose.blink < 0.2;
   const shadowScale = clamp(1 - Math.abs(pose.hopY) / 48, 0.55, 1.05);
   const lidHeight = pose.blink * 24;
@@ -127,6 +129,23 @@ function SloAxolotlRig({
         opacity={0.12 * shadowScale}
       />
 
+      {/* Floating Joy Hearts & Sparkles when Petted or Celebrating */}
+      {isPetted || mood === 'celebrate' ? (
+        <G>
+          <Path
+            d="M 52 38 C 52 33, 59 31, 61 36 C 63 31, 70 33, 70 38 C 70 43, 61 48, 61 48 C 61 48, 52 43, 52 38 Z"
+            fill={PINK_MAIN}
+            opacity={0.85}
+          />
+          <Path
+            d="M 156 30 C 156 26, 161 25, 163 29 C 165 25, 170 26, 170 30 C 170 34, 163 38, 163 38 C 163 38, 156 34, 156 30 Z"
+            fill={SKY_MAIN}
+            opacity={0.9}
+          />
+          <Circle cx={176} cy={46} r={3.5} fill={PINK_SOFT} />
+        </G>
+      ) : null}
+
       {/* Expanding Hot-Pink sound-ring ripple on tap */}
       {pose.rippleProgress > 0.01 && pose.rippleProgress < 0.99 ? (
         <Circle
@@ -145,18 +164,15 @@ function SloAxolotlRig({
       >
         {/* LAYER 1: Sweeping Articulated Aquatic Axolotl Tail (wag pivot 142, 152) */}
         <G transform={`rotate(${pose.tailAngle}, 142, 152)`}>
-          {/* Soft translucent outer fin crest */}
           <Path
-            d="M 136 154 C 166 154, 198 134, 202 104 C 204 94, 194 92, 187 100 C 175 114, 158 128, 138 134 Z"
+            d="M 136 154 C 166 154, 197 135, 200 107 C 202 97, 192 95, 185 103 C 174 116, 158 128, 138 134 Z"
             fill={SKY_LIGHT}
           />
-          {/* Solid core tail spine */}
           <Path
-            d="M 134 156 C 162 154, 186 138, 193 114 C 194 109, 188 108, 184 113 C 172 128, 154 139, 134 142 Z"
+            d="M 134 156 C 161 154, 185 138, 191 116 C 192 111, 186 110, 182 115 C 171 129, 154 139, 134 142 Z"
             fill={SKY_MID}
           />
-          {/* Subtle Hot-Pink fin-tip spark */}
-          <Circle cx={196} cy={104} r={4.2} fill={PINK_SOFT} />
+          <Circle cx={194} cy={106} r={4} fill={PINK_SOFT} />
         </G>
 
         {/* LAYER 2: Cute Stubby Articulated Feet */}
@@ -172,90 +188,90 @@ function SloAxolotlRig({
         {/* LAYER 3: Articulated Left Little Arm/Paw (shoulder pivot 70, 134) */}
         <G transform={`rotate(${pose.leftArmAngle}, 70, 134)`}>
           <Path
-            d="M 74 128 C 56 132, 46 144, 52 154 C 58 162, 72 156, 78 144 Z"
+            d="M 74 126 C 55 130, 45 143, 51 153 C 57 161, 72 155, 79 143 Z"
             fill={SKY_MID}
           />
-          <Circle cx={55} cy={150} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
+          <Circle cx={55} cy={149} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
         </G>
 
         {/* LAYER 4: Articulated Right Little Arm/Paw — Waves Hello! (shoulder pivot 150, 134) */}
         <G transform={`rotate(${pose.rightArmAngle}, 150, 134)`}>
           <Path
-            d="M 146 128 C 164 132, 174 144, 168 154 C 162 162, 148 156, 142 144 Z"
+            d="M 146 126 C 165 130, 175 143, 169 153 C 163 161, 148 155, 141 143 Z"
             fill={SKY_MID}
           />
-          <Circle cx={165} cy={150} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
+          <Circle cx={165} cy={149} r={3.5} fill={SKY_LIGHT} opacity={0.7} />
         </G>
 
-        {/* LAYER 5: Chubby Plump Sky-Blue Axolotl Torso + Cozy Ice-White Belly */}
+        {/* LAYER 5: Smooth Unified Pear-Drop Chubby Torso (no pinched waist!) */}
         <Path
-          d="M 110 102 C 142 102, 156 124, 154 150 C 152 168, 134 176, 110 176 C 86 176, 68 168, 66 150 C 64 124, 78 102, 110 102 Z"
+          d="M 110 92 C 146 92, 160 118, 156 148 C 153 168, 134 177, 110 177 C 86 177, 67 168, 64 148 C 60 118, 74 92, 110 92 Z"
           fill={SKY_MAIN}
         />
-        <Ellipse cx={110} cy={148} rx={30} ry={22} fill={BELLY_ICE} />
+        <Ellipse cx={110} cy={149} rx={32} ry={22} fill={BELLY_ICE} />
 
-        {/* LAYER 6: Independently Articulated Wide Axolotl Head + Swaying Hot-Pink Gills */}
+        {/* LAYER 6: Independently Articulated Wide Plush Axolotl Head + Lush Curved Gills */}
         <G
           transform={`translate(0, ${pose.headBobY}) rotate(${pose.headTilt}, 110, 114)`}
         >
-          {/* LEFT 3-FROND HOT-PINK GILL PLUME (pivot 58, 86) */}
+          {/* LEFT LUSH PLUSH HOT-PINK CORAL GILLS (fuller, softly curved upward — Sanrio/Wooper charm!) */}
           <G transform={`rotate(${pose.leftGillAngle}, 58, 86)`}>
-            {/* Top gill frond */}
+            {/* Top plush frond */}
             <Path
-              d="M 62 72 C 42 54, 24 44, 20 52 C 16 60, 32 72, 56 80 Z"
+              d="M 64 71 C 50 52, 34 45, 29 53 C 24 61, 36 73, 57 79 Z"
               fill={PINK_MAIN}
             />
             <Path
-              d="M 46 61 C 36 55, 29 52, 26 55"
-              stroke={PINK_SOFT}
-              strokeWidth={3}
+              d="M 48 61 C 41 56, 36 54, 34 56"
+              stroke="#FF8AC4"
+              strokeWidth={3.2}
               strokeLinecap="round"
             />
-            {/* Middle gill frond */}
+            {/* Middle plush frond */}
             <Path
-              d="M 58 84 C 34 78, 14 78, 12 87 C 11 96, 32 98, 57 93 Z"
+              d="M 60 82 C 40 74, 22 76, 20 85 C 18 94, 36 98, 58 93 Z"
               fill={PINK_MAIN}
             />
             <Path
-              d="M 42 86 C 30 85, 22 86, 19 88"
-              stroke={PINK_SOFT}
-              strokeWidth={3}
+              d="M 44 84 C 35 83, 29 84, 27 86"
+              stroke="#FF8AC4"
+              strokeWidth={3.2}
               strokeLinecap="round"
             />
-            {/* Bottom gill frond */}
+            {/* Bottom plush frond */}
             <Path
-              d="M 62 97 C 42 103, 24 114, 27 121 C 31 128, 48 119, 64 106 Z"
+              d="M 63 95 C 45 99, 29 108, 32 116 C 35 123, 51 116, 65 104 Z"
               fill={PINK_DEEP}
             />
           </G>
 
-          {/* RIGHT 3-FROND HOT-PINK GILL PLUME (pivot 162, 86) */}
+          {/* RIGHT LUSH PLUSH HOT-PINK CORAL GILLS */}
           <G transform={`rotate(${pose.rightGillAngle}, 162, 86)`}>
-            {/* Top gill frond */}
+            {/* Top plush frond */}
             <Path
-              d="M 158 72 C 178 54, 196 44, 200 52 C 204 60, 188 72, 164 80 Z"
+              d="M 156 71 C 170 52, 186 45, 191 53 C 196 61, 184 73, 163 79 Z"
               fill={PINK_MAIN}
             />
             <Path
-              d="M 174 61 C 184 55, 191 52, 194 55"
-              stroke={PINK_SOFT}
-              strokeWidth={3}
+              d="M 172 61 C 179 56, 184 54, 186 56"
+              stroke="#FF8AC4"
+              strokeWidth={3.2}
               strokeLinecap="round"
             />
-            {/* Middle gill frond */}
+            {/* Middle plush frond */}
             <Path
-              d="M 162 84 C 186 78, 206 78, 208 87 C 209 96, 188 98, 163 93 Z"
+              d="M 160 82 C 180 74, 198 76, 200 85 C 202 94, 184 98, 162 93 Z"
               fill={PINK_MAIN}
             />
             <Path
-              d="M 178 86 C 190 85, 198 86, 201 88"
-              stroke={PINK_SOFT}
-              strokeWidth={3}
+              d="M 176 84 C 185 83, 191 84, 193 86"
+              stroke="#FF8AC4"
+              strokeWidth={3.2}
               strokeLinecap="round"
             />
-            {/* Bottom gill frond */}
+            {/* Bottom plush frond */}
             <Path
-              d="M 158 97 C 178 103, 196 114, 193 121 C 189 128, 172 119, 156 106 Z"
+              d="M 157 95 C 175 99, 191 108, 188 116 C 185 123, 169 116, 155 104 Z"
               fill={PINK_DEEP}
             />
           </G>
@@ -692,7 +708,7 @@ export function SloCompanion({
               },
             ]}
           >
-            <SloAxolotlRig pose={pose} mood={activeMood} sizePx={54} />
+            <SloAxolotlRig pose={pose} mood={activeMood} isPetted={isBeingPetted} sizePx={54} />
           </View>
         </Pressable>
         {message ? (
@@ -776,7 +792,7 @@ export function SloCompanion({
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
         ]}
       >
-        <SloAxolotlRig pose={pose} mood={activeMood} sizePx={rigSize} />
+        <SloAxolotlRig pose={pose} mood={activeMood} isPetted={isBeingPetted} sizePx={rigSize} />
 
         {message ? (
           <Text

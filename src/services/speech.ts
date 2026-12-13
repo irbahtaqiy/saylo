@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 export interface SpeakOptions {
   slow?: boolean;
+  rate?: number;
   onStart?: () => void;
   onDone?: () => void;
 }
@@ -21,7 +22,7 @@ export async function speakEnglish(
   text: string,
   options: SpeakOptions = {}
 ): Promise<void> {
-  const rate = options.slow ? 0.68 : 0.95;
+  const rate = options.rate ?? (options.slow ? 0.68 : 0.95);
 
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

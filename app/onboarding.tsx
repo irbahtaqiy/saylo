@@ -295,6 +295,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+      <LuminousBackdrop palette={palette} height={260} variant="subtle" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -360,6 +361,22 @@ export default function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <SloCompanion
+            palette={palette}
+            size="compact"
+            mood={step === 5 ? 'curious' : 'happy'}
+            message={
+              step === 1
+                ? 'Hi! I am Slo. What should I call you?'
+                : step === 2
+                ? 'I tailor grammar explanations to your home language.'
+                : step === 3
+                ? 'Pick your age range so text size and topics feel right.'
+                : step === 4
+                ? 'Choose what you want to speak English for!'
+                : 'Quick 3-question check so we start at the ideal CEFR level.'
+            }
+          />
           <SloCompanion
             cards={[]}
             palette={palette}

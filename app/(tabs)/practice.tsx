@@ -25,6 +25,7 @@ import {
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { getGrammarTip } from '../../src/data/grammarTips';
+import { LISTENING_PODCAST_CLIPS } from '../../src/data/listeningClips';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
 import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
 import { INTERACTIVE_STORIES } from '../../src/data/stories';
@@ -55,7 +56,7 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'chat' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
+type PracticeMode = 'chat' | 'listen' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const BLITZ_DECK = [
@@ -144,6 +145,14 @@ export default function UnifiedPracticeScreen() {
   const [chatSloMood, setChatSloMood] = useState<'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate'>('happy');
   const [chatListening, setChatListening] = useState(false);
   const stopChatMicRef = useRef<(() => void) | null>(null);
+
+  // 0C) Listening Micro-Podcasts state
+  const [podIdx, setPodIdx] = useState(0);
+  const [podRate, setPodRate] = useState<0.7 | 0.95 | 1.15>(0.95);
+  const [podPlayingLine, setPodPlayingLine] = useState<number | null>(null);
+  const [podHideScript, setPodHideScript] = useState(false);
+  const [podAnswer, setPodAnswer] = useState<string | null>(null);
+  const podCancelRef = useRef<boolean>(false);
 
   // 1) Speak state
   const [speakLevel, setSpeakLevel] = useState<CefrLevel>(profile.cefrLevel);
@@ -401,6 +410,33 @@ export default function UnifiedPracticeScreen() {
     });
   };
 
+  const activePodcast = LISTENING_PODCAST_CLIPS[podIdx % LISTENING_PODCAST_CLIPS.length];
+
+  const handlePlayPodcast = (startLine = 0) => {
+    podCancelRef.current = false;
+    const playLine = (idx: number) => {
+      if (podCancelRef.current || idx >= activePodcast.lines.length) {
+        setPodPlayingLine(null);
+        return;
+      }
+      setPodPlayingLine(idx);
+      void speakEnglish(activePodcast.lines[idx].text, {
+        rate: podRate,
+        onDone: () => {
+          if (!podCancelRef.current) {
+            playLine(idx + 1);
+          }
+        },
+      });
+    };
+    playLine(startLine);
+  };
+
+  const handleStopPodcast = () => {
+    podCancelRef.current = true;
+    setPodPlayingLine(null);
+  };
+
   const handleGradeRecall = async (grade: FsrsGrade) => {
     if (!recallCard) return;
     if (grade >= 3) playSuccessChime();
@@ -427,9 +463,20 @@ export default function UnifiedPracticeScreen() {
               <SloCompanion
                 palette={palette}
                 size="compact"
-                mood={mode === 'blitz' ? 'celebrate' : mode === 'fix' ? 'curious' : 'happy'}
+                mood={
+                  mode === 'blitz'
+                    ? 'celebrate'
+                    : mode === 'fix' || mode === 'mistakes'
+                    ? 'curious'
+                    : 'happy'
+                }
+                isSpeaking={mode === 'listen' && podPlayingLine !== null}
                 message={
-                  mode === 'speak'
+                  mode === 'listen'
+                    ? 'Listen with ears first, then toggle the transcript!'
+                    : mode === 'mistakes'
+                    ? 'Fix past mistakes permanently without losing hearts.'
+                    : mode === 'speak'
                     ? 'Repeat after me to sharpen your pronunciation.'
                     : mode === 'fix'
                     ? 'Type or say any sentence and I will polish it.'
@@ -445,7 +492,7 @@ export default function UnifiedPracticeScreen() {
             </View>
           ) : null}
 
-          {/* Clean Scrollable 8-Feature Studio Strip */}
+          {/* Clean Scrollable 9-Feature Studio Strip */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -454,6 +501,7 @@ export default function UnifiedPracticeScreen() {
             {(
               [
                 { id: 'chat', label: 'Talk with Slo' },
+                { id: 'listen', label: 'Listen' },
                 { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistake Clinic' },
                 { id: 'speak', label: 'Speak' },
                 { id: 'fix', label: 'Fix English' },
@@ -743,6 +791,219 @@ export default function UnifiedPracticeScreen() {
                   Send
                 </Text>
               </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {/* MODE 0C: LISTENING MICRO-PODCASTS (Ear Challenge + Speed Control) */}
+        {mode === 'listen' && activePodcast ? (
+          <View style={styles.sectionPad}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chatTopicStrip}
+            >
+              {LISTENING_PODCAST_CLIPS.map((clip, i) => {
+                const selected = podIdx === i;
+                return (
+                  <Pressable
+                    key={clip.id}
+                    onPress={() => {
+                      handleStopPodcast();
+                      playTapPop();
+                      setPodIdx(i);
+                      setPodAnswer(null);
+                    }}
+                    style={[
+                      styles.chatTopicChip,
+                      {
+                        backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+                        borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selected ? palette.ink : palette.inkMuted,
+                        fontSize: 12.5,
+                        fontWeight: selected ? '800' : '600',
+                      }}
+                    >
+                      {clip.level} · {clip.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View
+              style={[
+                styles.clinicCard,
+                { backgroundColor: palette.surface, borderColor: palette.borderSubtle, marginTop: 10 },
+              ]}
+            >
+              <View style={styles.podHeadRow}>
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                  {activePodcast.level} AUDIO CLIP · {activePodcast.durationLabel}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    setPodHideScript((h) => !h);
+                  }}
+                >
+                  <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                    {podHideScript ? 'Show Script' : 'Ear Challenge (Hide)'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', marginTop: 4 }}>
+                {activePodcast.title}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 2 }}>
+                {activePodcast.context}
+              </Text>
+
+              {/* Speed + Play Controls */}
+              <View style={styles.podControlRow}>
+                <ActionButton
+                  label={podPlayingLine !== null ? 'Stop Clip' : 'Play Full Clip'}
+                  onPress={() =>
+                    podPlayingLine !== null ? handleStopPodcast() : handlePlayPodcast(0)
+                  }
+                  palette={palette}
+                  variant="primary"
+                  fontSize={14}
+                  style={{ flex: 1, minHeight: 44 }}
+                />
+                {([0.7, 0.95, 1.15] as const).map((r) => {
+                  const active = podRate === r;
+                  return (
+                    <Pressable
+                      key={r}
+                      onPress={() => {
+                        playTapPop();
+                        setPodRate(r);
+                      }}
+                      style={[
+                        styles.podSpeedBtn,
+                        {
+                          backgroundColor: active ? palette.surfaceAlt : palette.surface,
+                          borderColor: active ? palette.primaryBright : palette.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: active ? palette.ink : palette.inkMuted,
+                          fontSize: 12,
+                          fontWeight: '800',
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {r === 0.95 ? '1.0x' : `${r}x`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Live Highlighted Dialogue Script */}
+              {!podHideScript ? (
+                <View style={{ gap: 8, marginTop: 14 }}>
+                  {activePodcast.lines.map((line, i) => {
+                    const active = podPlayingLine === i;
+                    return (
+                      <Pressable
+                        key={`${activePodcast.id}-${i}`}
+                        onPress={() => handlePlayPodcast(i)}
+                        style={[
+                          styles.podLine,
+                          {
+                            backgroundColor: active ? palette.primarySoft : palette.surfaceAlt,
+                            borderColor: active ? palette.primaryBright : 'transparent',
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                          {line.speaker}
+                        </Text>
+                        <Text style={{ color: palette.ink, fontSize: 13.5, lineHeight: 20, marginTop: 2 }}>
+                          {line.text}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={[styles.podLine, { backgroundColor: palette.surfaceAlt, marginTop: 14 }]}>
+                  <Text style={{ color: palette.inkMuted, fontSize: 13, textAlign: 'center' }}>
+                    Transcript hidden. Press “Play Full Clip” and test your listening ears!
+                  </Text>
+                </View>
+              )}
+
+              {/* Comprehension Check */}
+              <View style={{ marginTop: 16, gap: 8 }}>
+                <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
+                  Quick Check: {activePodcast.question}
+                </Text>
+                {activePodcast.options.map((opt) => {
+                  const picked = podAnswer === opt;
+                  const isCorrect = opt === activePodcast.correctOption;
+                  return (
+                    <Pressable
+                      key={opt}
+                      onPress={() => {
+                        setPodAnswer(opt);
+                        if (isCorrect) {
+                          playSuccessChime();
+                          triggerHaptic('success');
+                          void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
+                        } else {
+                          playGentleRetry();
+                        }
+                      }}
+                      style={[
+                        styles.podOption,
+                        {
+                          backgroundColor: picked
+                            ? isCorrect
+                              ? palette.successSoft
+                              : palette.dangerSoft
+                            : palette.surfaceAlt,
+                          borderColor: picked
+                            ? isCorrect
+                              ? palette.success
+                              : palette.danger
+                            : palette.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: picked
+                            ? isCorrect
+                              ? palette.successSoftText
+                              : palette.dangerSoftText
+                            : palette.ink,
+                          fontSize: 13.5,
+                          fontWeight: picked ? '800' : '600',
+                        }}
+                      >
+                        {opt}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                {podAnswer === activePodcast.correctOption ? (
+                  <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>
+                    +20 XP & Streak lit! {activePodcast.takeaway}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           </View>
         ) : null}
@@ -1717,5 +1978,36 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 9,
     borderRadius: 14,
+  },
+  podHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  podControlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  podSpeedBtn: {
+    minHeight: 44,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  podLine: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  podOption: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
   },
 });
