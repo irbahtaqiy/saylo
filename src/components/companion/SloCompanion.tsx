@@ -409,17 +409,14 @@ export function SloCompanion({
 }: SloCompanionProps) {
   const [pose, setPose] = useState<RigPose>(DEFAULT_POSE);
   const [tapExcited, setTapExcited] = useState(false);
+  const [isBeingPetted, setIsBeingPetted] = useState(false);
 
-  // Live animation refs (zero React effect restarts on pointer move)
+  // Live animation refs — 100% mobile-native autonomous & touch-driven (zero desktop cursor tracking)
   const moodRef = useRef<SloMood>(mood);
   const speakingRef = useRef<boolean>(isSpeaking);
+  const pettedRef = useRef<boolean>(false);
   const excitedUntilRef = useRef<number>(0);
   const tapStartRef = useRef<number>(0);
-  const pointerTargetRef = useRef<{ x: number; y: number; lastMove: number }>({
-    x: 0,
-    y: 0,
-    lastMove: 0,
-  });
   const smoothPupilRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -430,23 +427,9 @@ export function SloCompanion({
     speakingRef.current = isSpeaking;
   }, [isSpeaking]);
 
-  // Real pointer/cursor gaze tracking on Web (throttled cleanly inside ref)
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const onPointerMove = (e: PointerEvent) => {
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight * 0.34;
-      const dx = clamp((e.clientX - cx) / 140, -1, 1);
-      const dy = clamp((e.clientY - cy) / 140, -1, 1);
-      pointerTargetRef.current = {
-        x: dx * 3.6,
-        y: dy * 2.6,
-        lastMove: performance.now(),
-      };
-    };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onPointerMove);
-  }, []);
+    pettedRef.current = isBeingPetted;
+  }, [isBeingPetted]);
 
   // Main 60fps skeletal rig loop (respects prefers-reduced-motion)
   useEffect(() => {
@@ -478,7 +461,9 @@ export function SloCompanion({
       lastFrameMs = nowRaw;
 
       const t = (nowRaw - startMs) / 1000;
-      const activeMood = nowRaw < excitedUntilRef.current ? 'celebrate' : moodRef.current;
+      const petted = pettedRef.current;
+      const activeMood =
+        petted || nowRaw < excitedUntilRef.current ? 'celebrate' : moodRef.current;
       const talking = speakingRef.current || nowRaw < excitedUntilRef.current;
 
       // 1. Organic Blink Scheduler
@@ -499,21 +484,20 @@ export function SloCompanion({
         }
       }
 
-      // 2. Autonomous Curious Glances OR Live Cursor Tracking
+      // 2. Autonomous Mobile-Native Curious Glances (never tracks desktop mouse cursor)
       if (nowRaw >= nextGlanceMs) {
         const r = Math.random();
-        if (r < 0.35) autoGlanceTarget = { x: 0, y: 0 };
-        else if (r < 0.6) autoGlanceTarget = { x: 3.1, y: -0.6 };
-        else if (r < 0.85) autoGlanceTarget = { x: -3.1, y: -0.4 };
-        else autoGlanceTarget = { x: 0.6, y: -2.0 };
-        nextGlanceMs = nowRaw + 2200 + Math.random() * 2200;
+        if (r < 0.42) autoGlanceTarget = { x: 0, y: 0 };
+        else if (r < 0.64) autoGlanceTarget = { x: 2.8, y: -0.5 };
+        else if (r < 0.86) autoGlanceTarget = { x: -2.8, y: -0.4 };
+        else autoGlanceTarget = { x: 0.4, y: -1.8 };
+        nextGlanceMs = nowRaw + 2400 + Math.random() * 2400;
       }
 
-      const pointerFresh = nowRaw - pointerTargetRef.current.lastMove < 2600;
-      const goalX = pointerFresh ? pointerTargetRef.current.x : autoGlanceTarget.x;
-      const goalY = pointerFresh ? pointerTargetRef.current.y : autoGlanceTarget.y;
-      smoothPupilRef.current.x = lerp(smoothPupilRef.current.x, goalX, 0.14);
-      smoothPupilRef.current.y = lerp(smoothPupilRef.current.y, goalY, 0.14);
+      const goalX = talking || petted ? 0 : autoGlanceTarget.x;
+      const goalY = talking || petted ? 0 : autoGlanceTarget.y;
+      smoothPupilRef.current.x = lerp(smoothPupilRef.current.x, goalX, 0.12);
+      smoothPupilRef.current.y = lerp(smoothPupilRef.current.y, goalY, 0.12);
 
       // 3. Autonomous Friendly Wave Hello (every ~6.5s when calm/happy)
       if (nowRaw >= nextWaveMs && waveStartMs === 0 && activeMood !== 'celebrate') {
@@ -572,8 +556,10 @@ export function SloCompanion({
 
       // 5. Breathing, Head Tilt, Wings, Jaw, Crest, Tail, Feet
       const breath = Math.sin(t * 2.4);
-      const breathScaleX = (1 + breath * 0.018) * jumpSquashX;
-      const breathScaleY = (1 - breath * 0.015) * jumpSquashY;
+      const petSquishX = petted ? 1.07 + Math.sin(t * 10) * 0.02 : 1;
+      const petSquishY = petted ? 0.93 - Math.sin(t * 10) * 0.02 : 1;
+      const breathScaleX = (1 + breath * 0.018) * jumpSquashX * petSquishX;
+      const breathScaleY = (1 - breath * 0.015) * jumpSquashY * petSquishY;
 
       const headTiltBase =
         activeMood === 'curious'
@@ -609,12 +595,14 @@ export function SloCompanion({
         rightWingAngle = -14 + Math.cos(t * 8.5) * 12;
       }
 
-      // Real Syllable-Rhythm Talking Beak
+      // Real Syllable-Rhythm Talking Beak (plus cozy happy smile when petted on touch)
       let jawOpen = 0;
       if (talking) {
         const syllable =
           0.5 + 0.35 * Math.sin(t * 17.5) + 0.25 * Math.cos(t * 26.2);
         jawOpen = clamp(syllable, 0.12, 1);
+      } else if (petted) {
+        jawOpen = 0.45 + Math.sin(t * 7) * 0.15;
       } else if (activeMood === 'happy') {
         jawOpen = 0.22 + Math.max(0, Math.sin(t * 3.2)) * 0.15;
       }
@@ -660,7 +648,7 @@ export function SloCompanion({
     onPress?.();
   };
 
-  const activeMood: SloMood = tapExcited ? 'celebrate' : mood;
+  const activeMood: SloMood = tapExcited || isBeingPetted ? 'celebrate' : mood;
   const isCompact = size === 'compact';
   const isMedium = size === 'medium';
 
@@ -750,8 +738,16 @@ export function SloCompanion({
 
       <Pressable
         onPress={handlePress}
+        onLongPress={() => {
+          triggerHaptic('medium');
+          setIsBeingPetted(true);
+        }}
+        onPressOut={() => {
+          if (isBeingPetted) setIsBeingPetted(false);
+        }}
+        delayLongPress={220}
         accessibilityRole="button"
-        accessibilityLabel={`Tap Slo mascot (${activeMood})`}
+        accessibilityLabel={`Tap or hold Slo mascot (${activeMood})`}
         style={({ pressed }) => [
           styles.centerWrap,
           { opacity: pressed ? 0.96 : 1 },
