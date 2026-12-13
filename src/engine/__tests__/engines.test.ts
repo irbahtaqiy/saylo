@@ -8,6 +8,7 @@ import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
 import { polishEnglishSentence } from '../polisher';
 import { scorePronunciation } from '../pronunciation';
 import { generateSloChatReply } from '../sloChat';
+import { computeSkillRadar, computeStreakSnapshot, toLocalDateKey } from '../streak';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -375,5 +376,84 @@ describe('Engine 6: Offline Talk with Slo Conversational Coach', () => {
     expect(res.replyText.toLowerCase()).toMatch(/ambitious|trade-off|challenge/);
     expect(res.mood).toBe('curious');
     expect(res.polishedText).toBeUndefined();
+  });
+});
+
+describe('Engine 7: Streak, Free Freeze Shield & 5-Pillar Skill Radar', () => {
+  it('auto-protects 1 missed day with a Free Streak Freeze and builds 28-day heatmap', () => {
+    const now = new Date('2026-12-13T12:00:00Z').getTime();
+    const twoDaysAgoKey = toLocalDateKey(now - 2 * DAY_MS);
+    const snap = computeStreakSnapshot({
+      profile: {
+        displayName: 'Taqiy',
+        nativeLanguage: 'id',
+        ageGroup: '18_35',
+        goals: ['everyday'],
+        dailyMinutes: 10,
+        cefrLevel: 'A1',
+        fontScale: 'standard',
+        themeMode: 'light',
+        reducedMotion: false,
+        onboardingCompleted: true,
+        totalXp: 240,
+        currentStreak: 5,
+        lastActiveDate: twoDaysAgoKey,
+        createdAt: now - 10 * DAY_MS,
+        updatedAt: now - 2 * DAY_MS,
+      },
+      dailyActivity: {
+        [twoDaysAgoKey]: {
+          activityDate: twoDaysAgoKey,
+          minutesStudied: 10,
+          lessonsCompleted: 2,
+          reviewsCompleted: 3,
+          xpEarned: 80,
+        },
+      },
+      completedLessonsCount: 5,
+      nowMs: now,
+    });
+
+    expect(snap.status).toBe('frozen');
+    expect(snap.displayStreak).toBe(5);
+    expect(snap.freezesAvailable).toBe(2); // 3 earned - 1 used automatically
+    expect(snap.weekCells).toHaveLength(7);
+    expect(snap.monthCells).toHaveLength(28);
+    expect(snap.dailyQuests).toHaveLength(3);
+  });
+
+  it('computes 5-pillar CEFR skill radar scores bounded between 12 and 100', () => {
+    const radar = computeSkillRadar({
+      lessonProgress: {
+        'step-a1-1': {
+          lessonId: 'step-a1-1',
+          unitId: 'u1',
+          status: 'completed',
+          bestAccuracy: 1,
+          attempts: 1,
+          completedAt: BASE_TIME,
+          updatedAt: BASE_TIME,
+        },
+        'scene-cafe': {
+          lessonId: 'scene-cafe',
+          unitId: 'cafe',
+          status: 'completed',
+          bestAccuracy: 1,
+          attempts: 1,
+          completedAt: BASE_TIME,
+          updatedAt: BASE_TIME,
+        },
+      },
+      srsCards: [makeCard({ reps: 2 }), makeCard({ cardId: 'c2', reps: 0 })],
+      totalMasterySteps: 50,
+      totalScenes: 7,
+      streakDays: 7,
+      activeDaysInMonth: 10,
+    });
+
+    expect(radar.vocabulary).toBe(50);
+    expect(radar.consistency).toBeGreaterThanOrEqual(50);
+    expect(radar.grammar).toBeGreaterThanOrEqual(12);
+    expect(radar.speaking).toBeGreaterThanOrEqual(12);
   });
 });

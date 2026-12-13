@@ -24,6 +24,7 @@ import {
   SparkStarIcon,
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
+import { getGrammarTip } from '../../src/data/grammarTips';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
 import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
 import { INTERACTIVE_STORIES } from '../../src/data/stories';
@@ -54,7 +55,7 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'chat' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
+type PracticeMode = 'chat' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const BLITZ_DECK = [
@@ -111,7 +112,10 @@ export default function UnifiedPracticeScreen() {
   const profile = useSayloStore((s) => s.profile);
   const lessonProgress = useSayloStore((s) => s.lessonProgress);
   const srsCards = useSayloStore((s) => s.srsCards);
+  const mistakes = useSayloStore((s) => s.mistakes);
   const reviewSrsCard = useSayloStore((s) => s.reviewSrsCard);
+  const logPracticeActivity = useSayloStore((s) => s.logPracticeActivity);
+  const resolveMistake = useSayloStore((s) => s.resolveMistake);
 
   const palette = getPalette(profile.themeMode);
   const type = getTypography(profile.fontScale);
@@ -361,6 +365,8 @@ export default function UnifiedPracticeScreen() {
     if (!reply.polishedText) {
       playSuccessChime();
     }
+    // Every real conversation turn keeps the user's daily streak alive & logs +10 XP!
+    void logPracticeActivity({ minutes: 1, xp: 10, reviewsDelta: 1 });
     setChatSloSpeaking(true);
     void speakEnglish(reply.replyText, {
       onDone: () => setChatSloSpeaking(false),
@@ -439,7 +445,7 @@ export default function UnifiedPracticeScreen() {
             </View>
           ) : null}
 
-          {/* Clean Scrollable 7-Feature Studio Strip */}
+          {/* Clean Scrollable 8-Feature Studio Strip */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -448,6 +454,7 @@ export default function UnifiedPracticeScreen() {
             {(
               [
                 { id: 'chat', label: 'Talk with Slo' },
+                { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistake Clinic' },
                 { id: 'speak', label: 'Speak' },
                 { id: 'fix', label: 'Fix English' },
                 { id: 'blitz', label: '60s Blitz' },
@@ -737,6 +744,92 @@ export default function UnifiedPracticeScreen() {
                 </Text>
               </Pressable>
             </View>
+          </View>
+        ) : null}
+
+        {/* MODE 0B: MISTAKE CLINIC (Targeted Error Remediation — Better than Lost Hearts!) */}
+        {mode === 'mistakes' ? (
+          <View style={styles.sectionPad}>
+            {mistakes.length === 0 ? (
+              <View
+                style={[
+                  styles.clinicCard,
+                  { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                ]}
+              >
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                  ZERO UNRESOLVED MISTAKES
+                </Text>
+                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800', marginTop: 6 }}>
+                  Your Mistake Clinic is spotless!
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 14, lineHeight: 21, marginTop: 6 }}>
+                  Whenever you miss a challenge in a lesson, Saylo automatically captures it here with your Bahasa Indonesia grammar note so you can fix weak spots permanently—never losing hearts.
+                </Text>
+                <ActionButton
+                  label="Try a quick 60s Blitz check"
+                  onPress={() => setMode('blitz')}
+                  palette={palette}
+                  variant="primary"
+                  style={{ marginTop: 16 }}
+                />
+              </View>
+            ) : (
+              <View style={{ gap: 12 }}>
+                {mistakes.slice(0, 8).map((m) => {
+                  const tip = m.grammarTipId ? getGrammarTip(m.grammarTipId) : null;
+                  const note = tip?.l1Notes[profile.nativeLanguage];
+                  return (
+                    <View
+                      key={`${m.challengeId}-${m.createdAt}`}
+                      style={[
+                        styles.clinicCard,
+                        { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                      ]}
+                    >
+                      <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '800' }}>
+                        You wrote: “{m.userAnswer}”
+                      </Text>
+                      <Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', marginTop: 6 }}>
+                        Natural: “{m.expectedAnswer}”
+                      </Text>
+                      {tip ? (
+                        <Text style={{ color: palette.inkMuted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
+                          {note ?? tip.coreRule}
+                        </Text>
+                      ) : null}
+                      <View style={styles.clinicActions}>
+                        <Pressable
+                          onPress={() => {
+                            playTapPop();
+                            void speakEnglish(m.expectedAnswer);
+                          }}
+                          style={[styles.clinicListenBtn, { backgroundColor: palette.surfaceAlt }]}
+                        >
+                          <AudioWaveIcon size={15} color={palette.primaryInk} />
+                          <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                            Hear
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            playSuccessChime();
+                            triggerHaptic('success');
+                            void resolveMistake(m.createdAt);
+                          }}
+                          style={[styles.clinicResolveBtn, { backgroundColor: palette.primary }]}
+                        >
+                          <CheckMarkIcon size={14} color={palette.primaryText} />
+                          <Text style={{ color: palette.primaryText, fontSize: 12.5, fontWeight: '800' }}>
+                            Got it (+15 XP)
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         ) : null}
 
@@ -1596,5 +1689,33 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  clinicCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+  },
+  clinicActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+  },
+  clinicListenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 14,
+  },
+  clinicResolveBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 14,
   },
 });

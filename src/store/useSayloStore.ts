@@ -39,6 +39,11 @@ function computeNextStreak(
   if (lastActiveDate === yesterdayKey) {
     return currentStreak + 1;
   }
+  // Free Streak Freeze auto-protection: 1 missed day preserves continuity!
+  const twoDaysAgoKey = toLocalDateKey(nowMs - 2 * 86_400_000);
+  if (lastActiveDate === twoDaysAgoKey && currentStreak > 0) {
+    return currentStreak + 1;
+  }
   return 1;
 }
 
@@ -72,6 +77,13 @@ interface SayloState {
     minutes: number;
   }) => Promise<void>;
   reviewSrsCard: (cardId: string, grade: FsrsGrade) => Promise<void>;
+  logPracticeActivity: (params: {
+    minutes?: number;
+    xp?: number;
+    reviewsDelta?: number;
+    repairStreak?: boolean;
+  }) => Promise<void>;
+  resolveMistake: (createdAt: number) => Promise<void>;
   resetAllData: () => Promise<void>;
 }
 
@@ -278,6 +290,55 @@ export const useSayloStore = create<SayloState>((set, get) => ({
       repo.saveProfile(nextProfile),
       repo.saveDailyActivity(activity),
     ]);
+  },
+
+  logPracticeActivity: async ({
+    minutes = 1,
+    xp = 15,
+    reviewsDelta = 1,
+    repairStreak = false,
+  }) => {
+    const nowMs = Date.now();
+    const todayKey = toLocalDateKey(nowMs);
+    const repo = getSayloRepository();
+
+    const profile = get().profile;
+    const nextStreak = repairStreak
+      ? Math.max(1, profile.currentStreak + (profile.lastActiveDate === todayKey ? 0 : 1))
+      : computeNextStreak(profile.currentStreak, profile.lastActiveDate, todayKey, nowMs);
+
+    const nextProfile: LearnerProfile = {
+      ...profile,
+      totalXp: profile.totalXp + xp,
+      currentStreak: nextStreak,
+      lastActiveDate: todayKey,
+      updatedAt: nowMs,
+    };
+
+    const existingActivity = get().dailyActivity[todayKey];
+    const activity: DailyActivity = {
+      activityDate: todayKey,
+      minutesStudied: (existingActivity?.minutesStudied ?? 0) + minutes,
+      lessonsCompleted: existingActivity?.lessonsCompleted ?? 0,
+      reviewsCompleted: (existingActivity?.reviewsCompleted ?? 0) + reviewsDelta,
+      xpEarned: (existingActivity?.xpEarned ?? 0) + xp,
+    };
+
+    set({
+      profile: nextProfile,
+      dailyActivity: { ...get().dailyActivity, [todayKey]: activity },
+    });
+
+    await Promise.all([
+      repo.saveProfile(nextProfile),
+      repo.saveDailyActivity(activity),
+    ]);
+  },
+
+  resolveMistake: async (createdAt) => {
+    const remaining = get().mistakes.filter((m) => m.createdAt !== createdAt);
+    set({ mistakes: remaining });
+    await get().logPracticeActivity({ minutes: 1, xp: 15, reviewsDelta: 1 });
   },
 
   resetAllData: async () => {

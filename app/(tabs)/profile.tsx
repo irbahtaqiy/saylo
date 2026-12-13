@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton, SelectChip } from '../../src/components/ui/Primitives';
+import { SkillRadarChart } from '../../src/components/ui/SkillRadarChart';
+import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import {
   AwardMedalIcon,
   CheckMarkIcon,
@@ -15,6 +17,7 @@ import {
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
 import { computeLearnerReadiness } from '../../src/engine/personalizer';
+import { computeSkillRadar, computeStreakSnapshot } from '../../src/engine/streak';
 import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -47,6 +50,7 @@ export default function ProfileScreen() {
   const profile = useSayloStore((s) => s.profile);
   const lessonProgress = useSayloStore((s) => s.lessonProgress);
   const srsCards = useSayloStore((s) => s.srsCards);
+  const dailyActivity = useSayloStore((s) => s.dailyActivity);
   const updateProfile = useSayloStore((s) => s.updateProfile);
   const resetAllData = useSayloStore((s) => s.resetAllData);
 
@@ -72,6 +76,21 @@ export default function ProfileScreen() {
     totalScenes: LIVE_SCENES.length,
     practicedCards: practicedWords,
     totalCards: srsCards.length,
+  });
+
+  const streakSnap = computeStreakSnapshot({
+    profile,
+    dailyActivity,
+    completedLessonsCount: achievedCount,
+  });
+  const activeDaysCount = streakSnap.monthCells.filter((c) => c.status === 'lit').length;
+  const skillRadar = computeSkillRadar({
+    lessonProgress,
+    srsCards,
+    totalMasterySteps: MASTERY_STEPS.length,
+    totalScenes: LIVE_SCENES.length,
+    streakDays: streakSnap.displayStreak,
+    activeDaysInMonth: activeDaysCount,
   });
 
   const handleSaveName = async () => {
@@ -117,30 +136,54 @@ export default function ProfileScreen() {
 
           <View style={styles.statStrip}>
             <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.statNum, { color: palette.accent }]}>
-                {achievedCount}/{MASTERY_STEPS.length}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <FlameIcon size={16} lit={streakSnap.practicedToday} />
+                <Text style={[styles.statNum, { color: palette.accentPop }]}>
+                  {streakSnap.displayStreak}d
+                </Text>
+              </View>
               <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Milestones
+                Streak
               </Text>
             </View>
             <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
               <Text style={[styles.statNum, { color: palette.primaryInk }]}>
-                {stampedScenesCount}/{LIVE_SCENES.length}
+                {achievedCount}/{MASTERY_STEPS.length}
               </Text>
               <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Scenes
+                CEFR Steps
               </Text>
             </View>
             <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
               <Text style={[styles.statNum, { color: palette.ink }]}>
-                {practicedWords}
+                {profile.totalXp}
               </Text>
               <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Phrases
+                Total XP
               </Text>
             </View>
           </View>
+        </View>
+
+        {/* 5-Pillar Dynamic CEFR Skill Radar */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+          ]}
+        >
+          <View style={styles.cardHead}>
+            <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800' }}>
+              5-Pillar Skill Radar
+            </Text>
+            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+              {readiness.tierLabel}
+            </Text>
+          </View>
+          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginBottom: 8 }}>
+            Live competency balance across Grammar, Speaking, Vocab, Scenes, and Consistency.
+          </Text>
+          <SkillRadarChart scores={skillRadar} palette={palette} />
         </View>
 
         {/* Mastery Milestones Shelf */}
@@ -507,6 +550,19 @@ const styles = StyleSheet.create({
   heroHeader: {
     alignItems: 'center',
     paddingBottom: 20,
+    position: 'relative',
+  },
+  card: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+  },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
   statStrip: {
     flexDirection: 'row',

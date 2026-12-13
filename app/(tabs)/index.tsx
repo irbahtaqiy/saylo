@@ -15,6 +15,9 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import { AudioWaveIcon, CheckMarkIcon, MicIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
+import { FlameIcon } from '../../src/components/ui/StreakIcons';
+import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
+import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
 import {
   getStepsForLevel,
   getStepSpeakSentence,
@@ -23,6 +26,7 @@ import {
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
 import { isCardDue } from '../../src/engine/fsrs';
+import { computeStreakSnapshot } from '../../src/engine/streak';
 import { triggerHaptic } from '../../src/services/haptics';
 import { playTapPop } from '../../src/services/sound';
 import { speakEnglish } from '../../src/services/speech';
@@ -46,6 +50,7 @@ export default function LearnHomeScreen() {
   const dailyActivity = useSayloStore((s) => s.dailyActivity);
   const srsCards = useSayloStore((s) => s.srsCards);
   const updateProfile = useSayloStore((s) => s.updateProfile);
+  const logPracticeActivity = useSayloStore((s) => s.logPracticeActivity);
 
   const palette = getPalette(profile.themeMode);
   const type = getTypography(profile.fontScale);
@@ -53,12 +58,27 @@ export default function LearnHomeScreen() {
   const [activeLevel, setActiveLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [sloTalking, setSloTalking] = useState(false);
   const [slowAudio, setSlowAudio] = useState(false);
+  const [streakSheetOpen, setStreakSheetOpen] = useState(false);
+  const [idiomClaimed, setIdiomClaimed] = useState(false);
 
-  const todayKey = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
-  const todayMins = dailyActivity[todayKey]?.minutesStudied ?? 0;
+  const totalCompletedAll = useMemo(
+    () => MASTERY_STEPS.filter((st) => lessonProgress[st.id]?.status === 'completed').length,
+    [lessonProgress]
+  );
+
+  const streakSnap = useMemo(
+    () =>
+      computeStreakSnapshot({
+        profile,
+        dailyActivity,
+        completedLessonsCount: totalCompletedAll,
+      }),
+    [profile, dailyActivity, totalCompletedAll]
+  );
+
+  const todayIdiom = useMemo(() => getExpressionOfTheDay(), []);
+  const questsDoneCount = streakSnap.dailyQuests.filter((q) => q.completed).length;
+
   const dueReviewCount = useMemo(() => {
     const now = Date.now();
     return srsCards.filter((c) => isCardDue(c, now)).length;
@@ -71,11 +91,6 @@ export default function LearnHomeScreen() {
   const completedCount = useMemo(
     () => steps.filter((st) => lessonProgress[st.id]?.status === 'completed').length,
     [steps, lessonProgress]
-  );
-
-  const totalCompletedAll = useMemo(
-    () => MASTERY_STEPS.filter((st) => lessonProgress[st.id]?.status === 'completed').length,
-    [lessonProgress]
   );
 
   const nextStep =
@@ -134,26 +149,48 @@ export default function LearnHomeScreen() {
             </Text>
 
             <View style={styles.topRight}>
-              <View
-                style={[
-                  styles.statsChip,
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setStreakSheetOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Open daily streak: ${streakSnap.displayStreak} days`}
+                style={({ pressed }) => [
+                  styles.streakChip,
                   {
                     backgroundColor: palette.surfaceGlass,
-                    borderColor: palette.borderSubtle,
+                    borderColor: streakSnap.practicedToday
+                      ? palette.accentPop
+                      : palette.borderSubtle,
+                    opacity: pressed ? 0.8 : 1,
                   },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
+                <FlameIcon size={16} lit={streakSnap.practicedToday} />
                 <Text
                   style={{
                     color: palette.ink,
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: '800',
                     fontVariant: ['tabular-nums'],
                   }}
                 >
-                  {profile.currentStreak}d · {todayMins}/{profile.dailyMinutes}m · {profile.totalXp} XP
+                  {streakSnap.displayStreak}
                 </Text>
-              </View>
+                <Text
+                  style={{
+                    color: palette.inkMuted,
+                    fontSize: 11.5,
+                    fontWeight: '700',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  · {profile.totalXp} XP
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={() => {
                   playTapPop();
@@ -310,6 +347,90 @@ export default function LearnHomeScreen() {
               : null,
           ]}
         >
+          {/* Compact 7-Day Tactile Streak Strip + Quests Counter */}
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setStreakSheetOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View 28-day streak calendar and daily quests"
+            style={({ pressed }) => [
+              styles.weekStreakBar,
+              {
+                backgroundColor: palette.surfaceAlt,
+                borderColor: palette.borderSubtle,
+                opacity: pressed ? 0.86 : 1,
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={styles.weekHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <FlameIcon size={16} lit={streakSnap.practicedToday} />
+                <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800' }}>
+                  {streakSnap.displayStreak}-day streak · {streakSnap.tierLabel}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  color: palette.primaryInk,
+                  fontSize: 11.5,
+                  fontWeight: '800',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {questsDoneCount}/3 quests ›
+              </Text>
+            </View>
+
+            <View style={styles.weekDotsRow}>
+              {streakSnap.weekCells.map((cell) => {
+                const isLit = cell.status === 'lit';
+                const isFrozen = cell.status === 'frozen';
+                return (
+                  <View key={cell.dateKey} style={styles.weekDayCol}>
+                    <View
+                      style={[
+                        styles.weekDot,
+                        {
+                          backgroundColor: isLit
+                            ? palette.accentPop
+                            : isFrozen
+                            ? palette.primarySoft
+                            : palette.surface,
+                          borderColor: cell.isToday
+                            ? palette.ink
+                            : isLit
+                            ? palette.accentPop
+                            : isFrozen
+                            ? palette.primaryBright
+                            : palette.borderSubtle,
+                          borderWidth: cell.isToday ? 2 : 1.25,
+                        },
+                      ]}
+                    >
+                      {isLit ? (
+                        <CheckMarkIcon size={11} color="#FFFFFF" />
+                      ) : (
+                        <Text
+                          style={{
+                            color: cell.isToday ? palette.ink : palette.inkMuted,
+                            fontSize: 10,
+                            fontWeight: '800',
+                          }}
+                        >
+                          {cell.shortLabel}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </Pressable>
+
           {/* Current Step Editorial Focus */}
           <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
             {trackMeta.cambridgeExam} · {steps.length} lessons · {trackMeta.guidedHours}
@@ -408,6 +529,58 @@ export default function LearnHomeScreen() {
             </View>
             <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
               Open
+            </Text>
+          </Pressable>
+
+          {/* Native Expression of the Day Card (1-tap audio + XP ignition) */}
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setSloTalking(true);
+              void speakEnglish(todayIdiom.example, {
+                slow: slowAudio,
+                onDone: () => setSloTalking(false),
+              });
+              if (!idiomClaimed) {
+                setIdiomClaimed(true);
+                void logPracticeActivity({ minutes: 1, xp: 10, reviewsDelta: 1 });
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Hear phrase of the day: ${todayIdiom.phrase}`}
+            style={({ pressed }) => [
+              styles.idiomCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: idiomClaimed ? palette.primaryBright : palette.borderSubtle,
+                opacity: pressed ? 0.88 : 1,
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={styles.idiomHead}>
+              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                PHRASE OF THE DAY · {todayIdiom.level}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <AudioWaveIcon size={14} color={palette.primaryInk} />
+                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                  {idiomClaimed ? 'Practiced' : '+10 XP'}
+                </Text>
+              </View>
+            </View>
+            <Text style={{ color: palette.ink, fontSize: 16.5, fontWeight: '800', marginTop: 4 }}>
+              “{todayIdiom.phrase}”{' '}
+              <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '500' }}>
+                {todayIdiom.phonetic}
+              </Text>
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 3 }}>
+              {profile.nativeLanguage === 'id' ? todayIdiom.indoNote : todayIdiom.meaning}
+            </Text>
+            <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600', marginTop: 5 }}>
+              {todayIdiom.example}
             </Text>
           </Pressable>
 
@@ -594,6 +767,21 @@ export default function LearnHomeScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <StreakModalSheet
+        visible={streakSheetOpen}
+        onClose={() => setStreakSheetOpen(false)}
+        streak={streakSnap}
+        palette={palette}
+        onQuickAction={() => {
+          setStreakSheetOpen(false);
+          router.push(`/step/${nextStep.id}`);
+        }}
+        onRepairStreak={() => {
+          void logPracticeActivity({ minutes: 1, xp: 15, reviewsDelta: 1, repairStreak: true });
+          setStreakSheetOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -622,11 +810,54 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  statsChip: {
+  streakChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  weekStreakBar: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 18,
+    gap: 10,
+  },
+  weekHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  weekDotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  weekDayCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  weekDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  idiomCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    marginTop: 10,
+  },
+  idiomHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   iconCircle: {
     width: 38,
