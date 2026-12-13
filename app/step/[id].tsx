@@ -19,7 +19,7 @@ import { TypingExercise } from '../../src/components/lesson/TypingExercise';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordBankExercise } from '../../src/components/lesson/WordBankExercise';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
-import { AmbientAuraBackground } from '../../src/components/ui/AmbientAuraBackground';
+import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
@@ -172,7 +172,7 @@ export default function MasteryStepScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <AmbientAuraBackground palette={palette} height={320} />
+          <LuminousBackdrop palette={palette} height={320} variant="subtle" />
 
           <View style={styles.topBar}>
             <Pressable
@@ -195,8 +195,15 @@ export default function MasteryStepScreen() {
               cards={srsCards}
               palette={palette}
               size="medium"
-              mood="curious"
-              showOrbit={false}
+              mood={speakingExample ? 'happy' : 'curious'}
+              isSpeaking={speakingExample}
+              speechBubble={step.cefrCanDo}
+              onPress={() => {
+                setSpeakingExample(true);
+                void speakEnglish(tip.correctExample, {
+                  onDone: () => setSpeakingExample(false),
+                });
+              }}
             />
 
             <Text
@@ -273,11 +280,29 @@ export default function MasteryStepScreen() {
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <Text style={{ color: palette.successSoftText, fontSize: 12, fontWeight: '700' }}>
                       Natural (tap to hear)
                     </Text>
-                    <LiveWaveform active={speakingExample} palette={palette} barCount={5} height={13} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Pressable
+                        onPress={() => {
+                          playTapPop();
+                          setSpeakingExample(true);
+                          void speakEnglish(tip.correctExample, {
+                            slow: true,
+                            onDone: () => setSpeakingExample(false),
+                          });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Hear example slowly"
+                      >
+                        <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '800', textDecorationLine: 'underline' }}>
+                          0.7x Slow
+                        </Text>
+                      </Pressable>
+                      <LiveWaveform active={speakingExample} palette={palette} barCount={5} height={13} />
+                    </View>
                   </View>
                   <Text style={{ color: palette.successSoftText, fontSize: type.bodySmall + 0.5, fontWeight: '700', marginTop: 2 }}>
                     {tip.correctExample}
@@ -322,7 +347,7 @@ export default function MasteryStepScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <AmbientAuraBackground palette={palette} height={280} />
+          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
 
           <View style={styles.topBar}>
             <Pressable
@@ -417,7 +442,7 @@ export default function MasteryStepScreen() {
     const pct = Math.round((correctCount / step.practiceItems.length) * 100);
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-        <AmbientAuraBackground palette={palette} height={380} />
+        <LuminousBackdrop palette={palette} height={380} variant="hero" />
         <ScrollView contentContainerStyle={styles.achievedScroll}>
           <MotionReveal delayMs={0} distance={8} durationMs={220}>
             <View style={[styles.achieveBadge, { backgroundColor: palette.accentSoft, borderColor: palette.accentPop }]}>

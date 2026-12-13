@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
+import { AudioWaveIcon, CheckMarkIcon, MicIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
 import {
   getStepsForLevel,
   getStepSpeakSentence,
@@ -22,6 +22,7 @@ import {
   LEVEL_TRACK_GOALS,
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
+import { isCardDue } from '../../src/engine/fsrs';
 import { triggerHaptic } from '../../src/services/haptics';
 import { playTapPop } from '../../src/services/sound';
 import { speakEnglish } from '../../src/services/speech';
@@ -42,6 +43,8 @@ export default function LearnHomeScreen() {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
   const lessonProgress = useSayloStore((s) => s.lessonProgress);
+  const dailyActivity = useSayloStore((s) => s.dailyActivity);
+  const srsCards = useSayloStore((s) => s.srsCards);
   const updateProfile = useSayloStore((s) => s.updateProfile);
 
   const palette = getPalette(profile.themeMode);
@@ -49,6 +52,17 @@ export default function LearnHomeScreen() {
 
   const [activeLevel, setActiveLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [sloTalking, setSloTalking] = useState(false);
+  const [slowAudio, setSlowAudio] = useState(false);
+
+  const todayKey = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
+  const todayMins = dailyActivity[todayKey]?.minutesStudied ?? 0;
+  const dueReviewCount = useMemo(() => {
+    const now = Date.now();
+    return srsCards.filter((c) => isCardDue(c, now)).length;
+  }, [srsCards]);
 
   const trackMeta = LEVEL_TRACK_GOALS[activeLevel];
   const steps = useMemo(() => getStepsForLevel(activeLevel), [activeLevel]);
@@ -90,6 +104,7 @@ export default function LearnHomeScreen() {
   const handleTapSlo = () => {
     setSloTalking(true);
     void speakEnglish(nextSentence, {
+      slow: slowAudio,
       onDone: () => setSloTalking(false),
     });
   };
@@ -119,16 +134,26 @@ export default function LearnHomeScreen() {
             </Text>
 
             <View style={styles.topRight}>
-              <Text
-                style={{
-                  color: palette.inkMuted,
-                  fontSize: 12.5,
-                  fontWeight: '700',
-                  fontVariant: ['tabular-nums'],
-                }}
+              <View
+                style={[
+                  styles.statsChip,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                  },
+                ]}
               >
-                {totalCompletedAll}/{MASTERY_STEPS.length} CEFR
-              </Text>
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 11.5,
+                    fontWeight: '800',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {profile.currentStreak}d · {todayMins}/{profile.dailyMinutes}m · {profile.totalXp} XP
+                </Text>
+              </View>
               <Pressable
                 onPress={() => {
                   playTapPop();
@@ -174,6 +199,57 @@ export default function LearnHomeScreen() {
               }
               onPress={handleTapSlo}
             />
+
+            {/* Quick Voice Controls right below Hero Slo */}
+            <View style={styles.sloQuickRow}>
+              <Pressable
+                onPress={handleTapSlo}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.sloControlBtn,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <AudioWaveIcon size={14} color={palette.primaryInk} />
+                <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>
+                  Listen
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  setSlowAudio((s) => !s);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: slowAudio }}
+                style={({ pressed }) => [
+                  styles.sloControlBtn,
+                  {
+                    backgroundColor: slowAudio ? palette.primary : palette.surfaceGlass,
+                    borderColor: slowAudio ? palette.primary : palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <Text
+                  style={{
+                    color: slowAudio ? palette.primaryText : palette.inkMuted,
+                    fontSize: 12,
+                    fontWeight: '800',
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {slowAudio ? '0.7x Slow' : '1.0x Normal'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           {/* Minimal Borderless CEFR Level Rail (Zero pink pills) */}
@@ -298,6 +374,42 @@ export default function LearnHomeScreen() {
             fontSize={15.5}
             style={{ marginTop: 16 }}
           />
+
+          {/* 1-Tap Talk with Slo Coach & Due Review Strip */}
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              router.push('/(tabs)/practice');
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.talkStrip,
+              {
+                backgroundColor: palette.surfaceAlt,
+                borderColor: palette.borderSubtle,
+                opacity: pressed ? 0.84 : 1,
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={[styles.talkIconCircle, { backgroundColor: palette.surface }]}>
+              <MicIcon size={17} color={palette.primaryInk} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '800' }}>
+                Talk with Slo live
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 1 }}>
+                {dueReviewCount > 0
+                  ? `Free voice chat + ${dueReviewCount} due phrase reviews`
+                  : `Free offline voice chat · ${totalCompletedAll}/${MASTERY_STEPS.length} CEFR steps`}
+              </Text>
+            </View>
+            <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
+              Open
+            </Text>
+          </Pressable>
 
           {/* Clean Horizontal Unit Switcher (Sky + Obsidian, zero pink) */}
           <ScrollView
@@ -462,6 +574,17 @@ export default function LearnHomeScreen() {
                         >
                           {step.subtitle}
                         </Text>
+                        <Text
+                          style={{
+                            color: palette.primaryInk,
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            marginTop: 3,
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {step.estimatedMinutes} min · +{step.xpReward} XP
+                        </Text>
                       </View>
                     </Pressable>
                   </View>
@@ -497,7 +620,13 @@ const styles = StyleSheet.create({
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  statsChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   iconCircle: {
     width: 38,
@@ -512,6 +641,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 10,
     marginBottom: 4,
+  },
+  sloQuickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  sloControlBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  talkStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+  talkIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   levelRail: {
     flexDirection: 'row',

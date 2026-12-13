@@ -7,6 +7,7 @@ import {
 import { damerauLevenshtein, gradeAnswer, normalizeText } from '../grader';
 import { polishEnglishSentence } from '../polisher';
 import { scorePronunciation } from '../pronunciation';
+import { generateSloChatReply } from '../sloChat';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -347,5 +348,32 @@ describe('Engine 5: Isometric Projection & Slo Word Orbit', () => {
     expect(orbit).toHaveLength(2);
     expect(orbit[0].x).not.toBe(orbit[1].x);
     expect(orbit[1].fading).toBe(true);
+  });
+});
+
+describe('Engine 6: Offline Talk with Slo Conversational Coach', () => {
+  it('replies contextually to coffee orders and polishes grammar inline', () => {
+    const res = generateSloChatReply({
+      userText: 'Give me a iced coffee',
+      topic: 'travel',
+      cefrLevel: 'A1',
+      turnCount: 0,
+    });
+    expect(res.replyText.toLowerCase()).toMatch(/hot or iced|delicious|to go/);
+    expect(res.polishedText).toContain('Could I have');
+    expect(res.tipNote).toBeTruthy();
+    expect(res.quickSuggestions.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('adapts follow-up questions for advanced career learners without redundant fixes', () => {
+    const res = generateSloChatReply({
+      userText: 'I have been leading a design project for our mobile app this quarter.',
+      topic: 'career',
+      cefrLevel: 'C1',
+      turnCount: 1,
+    });
+    expect(res.replyText.toLowerCase()).toMatch(/ambitious|trade-off|challenge/);
+    expect(res.mood).toBe('curious');
+    expect(res.polishedText).toBeUndefined();
   });
 });

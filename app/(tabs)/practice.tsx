@@ -31,6 +31,13 @@ import { isCardDue } from '../../src/engine/fsrs';
 import { polishEnglishSentence, type EnglishPolishResult } from '../../src/engine/polisher';
 import { scorePronunciation } from '../../src/engine/pronunciation';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
+import {
+  generateSloChatReply,
+  getTopicConfig,
+  SLO_CHAT_TOPICS,
+  type SloChatTopic,
+  type SloChatTurn,
+} from '../../src/engine/sloChat';
 import { triggerHaptic } from '../../src/services/haptics';
 import {
   playAchievementFanfare,
@@ -47,7 +54,7 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
+type PracticeMode = 'chat' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const BLITZ_DECK = [
@@ -109,7 +116,30 @@ export default function UnifiedPracticeScreen() {
   const palette = getPalette(profile.themeMode);
   const type = getTypography(profile.fontScale);
 
-  const [mode, setMode] = useState<PracticeMode>('speak');
+  const [mode, setMode] = useState<PracticeMode>('chat');
+
+  // 0) Talk with Slo (Live Offline Voice & Text Coach)
+  const [chatTopic, setChatTopic] = useState<SloChatTopic>('daily');
+  const [chatTurns, setChatTurns] = useState<SloChatTurn[]>(() => {
+    const cfg = getTopicConfig('daily');
+    return [
+      {
+        id: 'slo-init-daily',
+        sender: 'slo',
+        text: cfg.opening,
+        mood: 'happy',
+        timestamp: Date.now(),
+      },
+    ];
+  });
+  const [chatInput, setChatInput] = useState('');
+  const [chatSuggestions, setChatSuggestions] = useState<string[]>(
+    () => getTopicConfig('daily').starters
+  );
+  const [chatSloSpeaking, setChatSloSpeaking] = useState(false);
+  const [chatSloMood, setChatSloMood] = useState<'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate'>('happy');
+  const [chatListening, setChatListening] = useState(false);
+  const stopChatMicRef = useRef<(() => void) | null>(null);
 
   // 1) Speak state
   const [speakLevel, setSpeakLevel] = useState<CefrLevel>(profile.cefrLevel);
@@ -269,6 +299,102 @@ export default function UnifiedPracticeScreen() {
     });
   };
 
+  const handleSwitchChatTopic = (nextTopic: SloChatTopic) => {
+    playTapPop();
+    triggerHaptic('light');
+    stopChatMicRef.current?.();
+    setChatListening(false);
+    setChatTopic(nextTopic);
+    const cfg = getTopicConfig(nextTopic);
+    setChatTurns([
+      {
+        id: `slo-init-${nextTopic}-${Date.now()}`,
+        sender: 'slo',
+        text: cfg.opening,
+        mood: 'happy',
+        timestamp: Date.now(),
+      },
+    ]);
+    setChatSuggestions(cfg.starters);
+    setChatSloMood('happy');
+    setChatSloSpeaking(true);
+    void speakEnglish(cfg.opening, {
+      onDone: () => setChatSloSpeaking(false),
+    });
+  };
+
+  const handleSendChat = (overrideText?: string) => {
+    const text = (overrideText ?? chatInput).trim();
+    if (!text) return;
+    playTapPop();
+    triggerHaptic('light');
+
+    const userTurnsSoFar = chatTurns.filter((t) => t.sender === 'user').length;
+    const reply = generateSloChatReply({
+      userText: text,
+      topic: chatTopic,
+      cefrLevel: profile.cefrLevel,
+      turnCount: userTurnsSoFar,
+    });
+
+    const now = Date.now();
+    const userTurn: SloChatTurn = {
+      id: `u-${now}`,
+      sender: 'user',
+      text,
+      polishedText: reply.polishedText,
+      tipNote: reply.tipNote,
+      timestamp: now,
+    };
+    const sloTurn: SloChatTurn = {
+      id: `s-${now + 1}`,
+      sender: 'slo',
+      text: reply.replyText,
+      mood: reply.mood,
+      timestamp: now + 1,
+    };
+
+    setChatTurns((prev) => [...prev, userTurn, sloTurn]);
+    setChatInput('');
+    setChatSuggestions(reply.quickSuggestions);
+    setChatSloMood(reply.mood);
+    if (!reply.polishedText) {
+      playSuccessChime();
+    }
+    setChatSloSpeaking(true);
+    void speakEnglish(reply.replyText, {
+      onDone: () => setChatSloSpeaking(false),
+    });
+  };
+
+  const handleToggleChatMic = () => {
+    if (chatListening) {
+      stopChatMicRef.current?.();
+      stopChatMicRef.current = null;
+      setChatListening(false);
+      return;
+    }
+    playTapPop();
+    setChatListening(true);
+    stopChatMicRef.current = startSpeechCapture({
+      onInterim: (partial) => setChatInput(partial),
+      onTranscript: (finalText) => {
+        setChatListening(false);
+        stopChatMicRef.current = null;
+        if (finalText.trim()) {
+          handleSendChat(finalText);
+        }
+      },
+      onError: () => {
+        setChatListening(false);
+        stopChatMicRef.current = null;
+      },
+      onEnd: () => {
+        setChatListening(false);
+      },
+    });
+  };
+
   const handleGradeRecall = async (grade: FsrsGrade) => {
     if (!recallCard) return;
     if (grade >= 3) playSuccessChime();
@@ -290,28 +416,30 @@ export default function UnifiedPracticeScreen() {
             Practice<Text style={{ color: palette.accentPop }}>.</Text>
           </Text>
 
-          <View style={{ paddingHorizontal: 18, marginTop: 10 }}>
-            <SloCompanion
-              palette={palette}
-              size="compact"
-              mood={mode === 'blitz' ? 'celebrate' : mode === 'fix' ? 'curious' : 'happy'}
-              message={
-                mode === 'speak'
-                  ? 'Repeat after me to sharpen your pronunciation.'
-                  : mode === 'fix'
-                  ? 'Type or say any sentence and I will polish it.'
-                  : mode === 'blitz'
-                  ? 'Beat the 60-second clock with fast instincts!'
-                  : mode === 'stories'
-                  ? 'Tap any word in the story to hear it instantly.'
-                  : mode === 'scenes'
-                  ? 'Jump into a real 3-turn English conversation.'
-                  : 'Review saved phrases with spaced repetition.'
-              }
-            />
-          </View>
+          {mode !== 'chat' ? (
+            <View style={{ paddingHorizontal: 18, marginTop: 10 }}>
+              <SloCompanion
+                palette={palette}
+                size="compact"
+                mood={mode === 'blitz' ? 'celebrate' : mode === 'fix' ? 'curious' : 'happy'}
+                message={
+                  mode === 'speak'
+                    ? 'Repeat after me to sharpen your pronunciation.'
+                    : mode === 'fix'
+                    ? 'Type or say any sentence and I will polish it.'
+                    : mode === 'blitz'
+                    ? 'Beat the 60-second clock with fast instincts!'
+                    : mode === 'stories'
+                    ? 'Tap any word in the story to hear it instantly.'
+                    : mode === 'scenes'
+                    ? 'Jump into a real 3-turn English conversation.'
+                    : 'Review saved phrases with spaced repetition.'
+                }
+              />
+            </View>
+          ) : null}
 
-          {/* Clean Scrollable 6-Feature Studio Strip */}
+          {/* Clean Scrollable 7-Feature Studio Strip */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -319,6 +447,7 @@ export default function UnifiedPracticeScreen() {
           >
             {(
               [
+                { id: 'chat', label: 'Talk with Slo' },
                 { id: 'speak', label: 'Speak' },
                 { id: 'fix', label: 'Fix English' },
                 { id: 'blitz', label: '60s Blitz' },
@@ -361,6 +490,255 @@ export default function UnifiedPracticeScreen() {
             })}
           </ScrollView>
         </View>
+
+        {/* MODE 0: TALK WITH SLO (Flagship Offline Voice & Text Coach) */}
+        {mode === 'chat' ? (
+          <View style={styles.sectionPad}>
+            {/* Topic Selector */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chatTopicStrip}
+            >
+              {SLO_CHAT_TOPICS.map((t) => {
+                const selected = chatTopic === t.id;
+                return (
+                  <Pressable
+                    key={t.id}
+                    onPress={() => handleSwitchChatTopic(t.id)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.chatTopicChip,
+                      {
+                        backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+                        borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: selected ? palette.ink : palette.inkMuted,
+                        fontSize: 12.5,
+                        fontWeight: selected ? '800' : '600',
+                      }}
+                    >
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Living Articulated Hero Slo Talking Stage */}
+            <View style={styles.chatSloStage}>
+              <SloCompanion
+                palette={palette}
+                size="medium"
+                mood={chatListening ? 'curious' : chatSloMood}
+                isSpeaking={chatSloSpeaking}
+                onPress={() => {
+                  const lastSlo = [...chatTurns].reverse().find((c) => c.sender === 'slo');
+                  if (lastSlo) {
+                    setChatSloSpeaking(true);
+                    void speakEnglish(lastSlo.text, {
+                      onDone: () => setChatSloSpeaking(false),
+                    });
+                  }
+                }}
+              />
+            </View>
+
+            {/* Conversation Thread */}
+            <View style={styles.chatThread}>
+              {chatTurns.map((turn) => {
+                const isSlo = turn.sender === 'slo';
+                return (
+                  <View
+                    key={turn.id}
+                    style={[
+                      styles.chatBubbleWrap,
+                      { alignItems: isSlo ? 'flex-start' : 'flex-end' },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.chatBubble,
+                        {
+                          backgroundColor: isSlo ? palette.surfaceAlt : palette.primary,
+                          borderColor: isSlo ? palette.borderSubtle : palette.primary,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: isSlo ? palette.ink : palette.primaryText,
+                          fontSize: type.body,
+                          lineHeight: 22,
+                          fontWeight: '500',
+                        }}
+                      >
+                        {turn.text}
+                      </Text>
+
+                      {isSlo ? (
+                        <View style={styles.chatAudioRow}>
+                          <Pressable
+                            onPress={() => {
+                              playTapPop();
+                              setChatSloSpeaking(true);
+                              void speakEnglish(turn.text, {
+                                onDone: () => setChatSloSpeaking(false),
+                              });
+                            }}
+                            style={styles.chatAudioBtn}
+                          >
+                            <AudioWaveIcon size={14} color={palette.primaryInk} />
+                            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
+                              Listen
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => {
+                              playTapPop();
+                              setChatSloSpeaking(true);
+                              void speakEnglish(turn.text, {
+                                slow: true,
+                                onDone: () => setChatSloSpeaking(false),
+                              });
+                            }}
+                            style={styles.chatAudioBtn}
+                          >
+                            <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700' }}>
+                              0.7x Slow
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    {/* Gentle Inline Natural Polish Feedback */}
+                    {!isSlo && turn.polishedText ? (
+                      <View
+                        style={[
+                          styles.chatPolishCard,
+                          {
+                            backgroundColor: palette.surface,
+                            borderColor: palette.primaryBright,
+                          },
+                        ]}
+                      >
+                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                          More natural phrasing
+                        </Text>
+                        <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>
+                          “{turn.polishedText}”
+                        </Text>
+                        {turn.tipNote ? (
+                          <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 3 }}>
+                            {turn.tipNote}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* Quick Suggested Replies */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chatSuggestionRow}
+            >
+              {chatSuggestions.map((s) => (
+                <Pressable
+                  key={s}
+                  onPress={() => handleSendChat(s)}
+                  style={({ pressed }) => [
+                    styles.chatSuggestionChip,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.borderSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600' }}>
+                    {s}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            {/* Voice + Text Composer */}
+            <View
+              style={[
+                styles.chatComposer,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: chatListening ? palette.primaryBright : palette.borderSubtle,
+                },
+              ]}
+            >
+              {supportsMic ? (
+                <Pressable
+                  onPress={handleToggleChatMic}
+                  accessibilityRole="button"
+                  accessibilityLabel={chatListening ? 'Stop voice input' : 'Speak to Slo'}
+                  style={[
+                    styles.chatMicBtn,
+                    {
+                      backgroundColor: chatListening ? palette.accentPop : palette.surfaceAlt,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <MicIcon size={18} color={chatListening ? '#FFFFFF' : palette.ink} />
+                </Pressable>
+              ) : null}
+
+              <TextInput
+                value={chatInput}
+                onChangeText={setChatInput}
+                onSubmitEditing={() => handleSendChat()}
+                placeholder={chatListening ? 'Listening...' : 'Reply in English...'}
+                placeholderTextColor={palette.inkMuted}
+                style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
+                returnKeyType="send"
+              />
+
+              <Pressable
+                onPress={() => handleSendChat()}
+                disabled={!chatInput.trim()}
+                accessibilityRole="button"
+                accessibilityLabel="Send message to Slo"
+                style={[
+                  styles.chatSendBtn,
+                  {
+                    backgroundColor: chatInput.trim() ? palette.primary : palette.surfaceAlt,
+                  },
+                  Platform.OS === 'web'
+                    ? ({ cursor: chatInput.trim() ? 'pointer' : 'default' } as ViewStyle)
+                    : null,
+                ]}
+              >
+                <Text
+                  style={{
+                    color: chatInput.trim() ? palette.primaryText : palette.inkMuted,
+                    fontSize: 13,
+                    fontWeight: '800',
+                  }}
+                >
+                  Send
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         {/* MODE 1: SPEAK */}
         {mode === 'speak' && activeDrill ? (
@@ -1134,5 +1512,89 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     borderBottomWidth: 1,
+  },
+  chatTopicStrip: {
+    gap: 8,
+    paddingBottom: 6,
+  },
+  chatTopicChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chatSloStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 4,
+  },
+  chatThread: {
+    gap: 10,
+    marginTop: 4,
+  },
+  chatBubbleWrap: {
+    gap: 6,
+  },
+  chatBubble: {
+    maxWidth: '88%',
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  chatAudioRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 8,
+  },
+  chatAudioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  chatPolishCard: {
+    maxWidth: '88%',
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  chatSuggestionRow: {
+    gap: 8,
+    paddingVertical: 14,
+  },
+  chatSuggestionChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chatComposer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 24,
+    borderWidth: 1.25,
+    padding: 6,
+  },
+  chatMicBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatInputField: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: 8,
+  },
+  chatSendBtn: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
