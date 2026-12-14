@@ -159,29 +159,13 @@ export function SoundLabPanel({
         })}
       </ScrollView>
 
-      {/* Card 1: Editorial Phoneme Studio & Minimal-Pair Ear Check */}
+      {/* Card 1: Clean Minimal Phoneme Studio & Minimal-Pair Ear Check */}
       <View
         style={[
           styles.card,
-          { backgroundColor: palette.surface, borderColor: palette.borderSubtle, position: 'relative', overflow: 'hidden' },
+          { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
         ]}
       >
-        <Text
-          pointerEvents="none"
-          style={[
-            styles.ipaWatermark,
-            {
-              color:
-                palette.mode === 'dark'
-                  ? 'rgba(56, 189, 248, 0.10)'
-                  : 'rgba(56, 189, 248, 0.16)',
-              fontFamily: DISPLAY_FONT,
-            },
-          ]}
-        >
-          {drill.ipa}
-        </Text>
-
         <View style={styles.cardTopRow}>
           <View style={[styles.ipaHeroBadge, { backgroundColor: palette.primarySoft }]}>
             <Text
@@ -197,16 +181,17 @@ export function SoundLabPanel({
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={[styles.pinkDot, { backgroundColor: palette.accentPop }]} />
-              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.4 }}>
-                SOUND LAB · {drill.level}
+              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '700' }}>
+                Sound Lab · {drill.level}
               </Text>
-              <VoiceWaveBars
-                active={playingAudio}
-                compact
-                skyColor={palette.primaryBright}
-                pinkColor={palette.accentPop}
-              />
+              {playingAudio ? (
+                <VoiceWaveBars
+                  active
+                  compact
+                  skyColor={palette.primaryBright}
+                  pinkColor={palette.accentPop}
+                />
+              ) : null}
             </View>
             <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', marginTop: 2 }}>
               {drill.title}

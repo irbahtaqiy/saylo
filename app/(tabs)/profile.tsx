@@ -157,7 +157,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          {/* SIGNATURE OBJECT: Collectible Saylo Fluency Passport Card */}
+          {/* Pure-White Clean Identity Card (Zero overlapping watermarks or dashed gimmicks) */}
           <View
             style={[
               styles.passportCard,
@@ -169,51 +169,12 @@ export default function ProfileScreen() {
                 ? ({
                     boxShadow:
                       palette.mode === 'dark'
-                        ? '0 14px 36px rgba(0, 0, 0, 0.34)'
-                        : '0 14px 36px rgba(14, 116, 178, 0.10)',
+                        ? '0 10px 28px rgba(0, 0, 0, 0.28)'
+                        : '0 10px 28px rgba(14, 116, 178, 0.07)',
                   } as unknown as ViewStyle)
                 : null,
             ]}
           >
-            {/* Oversized Architectural CEFR Watermark */}
-            <Text
-              pointerEvents="none"
-              style={[
-                styles.passportWatermark,
-                {
-                  color:
-                    palette.mode === 'dark'
-                      ? 'rgba(56, 189, 248, 0.10)'
-                      : 'rgba(56, 189, 248, 0.15)',
-                  fontFamily: DISPLAY_FONT,
-                },
-              ]}
-            >
-              {profile.cefrLevel}
-            </Text>
-
-            {/* Passport Micro Top Strip */}
-            <View style={styles.passportTopStrip}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={[styles.passportDot, { backgroundColor: palette.accentPop }]} />
-                <Text
-                  style={{
-                    color: palette.inkMuted,
-                    fontSize: 10.5,
-                    fontWeight: '800',
-                    letterSpacing: 1.2,
-                  }}
-                >
-                  SAYLO PASSPORT
-                </Text>
-              </View>
-              <View style={[styles.passportCefrBadge, { backgroundColor: palette.primarySoft }]}>
-                <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
-                  CEFR {profile.cefrLevel}
-                </Text>
-              </View>
-            </View>
-
             {/* Identity Row with Living Slo */}
             <View style={styles.passportIdentity}>
               <SloCompanion
@@ -226,7 +187,7 @@ export default function ProfileScreen() {
                 <Text
                   style={{
                     color: palette.ink,
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: '800',
                     letterSpacing: -0.5,
                     fontFamily: DISPLAY_FONT,
@@ -234,30 +195,15 @@ export default function ProfileScreen() {
                 >
                   {profile.displayName}
                 </Text>
-                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 1 }}>
-                  {readiness.tierLabel} · {readiness.overallPercent}% fluent
+                <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '600', marginTop: 2 }}>
+                  CEFR {profile.cefrLevel} · {readiness.tierLabel}
                 </Text>
               </View>
             </View>
 
-            {/* Perforated Boarding-Pass Seam with Left/Right Canvas Notches */}
-            <View style={styles.passportSeamWrap}>
-              <View
-                style={[
-                  styles.seamNotchLeft,
-                  { backgroundColor: palette.canvas, borderColor: palette.borderSubtle },
-                ]}
-              />
-              <View style={[styles.seamDashedLine, { borderColor: palette.borderSubtle }]} />
-              <View
-                style={[
-                  styles.seamNotchRight,
-                  { backgroundColor: palette.canvas, borderColor: palette.borderSubtle },
-                ]}
-              />
-            </View>
+            <View style={[styles.cleanHairline, { backgroundColor: palette.borderSubtle }]} />
 
-            {/* 3 Clean Tabular Passport Metrics */}
+            {/* 3 Clean Tabular Metrics */}
             <View style={styles.passportMetricsRow}>
               <Pressable
                 onPress={() => {
@@ -706,72 +652,19 @@ const styles = StyleSheet.create({
   },
   passportCard: {
     width: '100%',
-    borderRadius: 26,
+    borderRadius: 24,
     borderWidth: 1,
-    paddingTop: 16,
-    paddingBottom: 14,
-    paddingHorizontal: 18,
+    padding: 18,
     marginTop: 14,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  passportWatermark: {
-    position: 'absolute',
-    right: 14,
-    top: 30,
-    fontSize: 82,
-    fontWeight: '800',
-    letterSpacing: -4,
-    lineHeight: 84,
-  },
-  passportTopStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  passportDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  passportCefrBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
   },
   passportIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  passportSeamWrap: {
-    position: 'relative',
-    height: 22,
-    justifyContent: 'center',
-    marginHorizontal: -18,
-    marginVertical: 10,
-  },
-  seamDashedLine: {
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    marginHorizontal: 14,
-  },
-  seamNotchLeft: {
-    position: 'absolute',
-    left: -10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  seamNotchRight: {
-    position: 'absolute',
-    right: -10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
+  cleanHairline: {
+    height: 1,
+    marginVertical: 16,
   },
   passportMetricsRow: {
     flexDirection: 'row',

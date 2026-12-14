@@ -10,15 +10,13 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { GrammarGuideSheet } from '../../src/components/learn/GrammarGuideSheet';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon } from '../../src/components/ui/SayloIcons';
+import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon, ChevronRightIcon } from '../../src/components/ui/SayloIcons';
 import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
-import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
 import {
   getStepsForLevel,
@@ -40,8 +38,6 @@ const DISPLAY_FONT =
   Platform.OS === 'web'
     ? "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif"
     : undefined;
-
-const PATH_OFFSETS = [0, 22, 30, 10];
 
 export default function LearnHomeScreen() {
   const router = useRouter();
@@ -75,7 +71,6 @@ export default function LearnHomeScreen() {
   );
 
   const todayIdiom = useMemo(() => getExpressionOfTheDay(), []);
-  const questsDoneCount = streakSnap.dailyQuests.filter((q) => q.completed).length;
 
   const steps = useMemo(() => getStepsForLevel(activeLevel), [activeLevel]);
   const units = useMemo(() => getUnitsForLevel(activeLevel), [activeLevel]);
@@ -164,22 +159,12 @@ export default function LearnHomeScreen() {
                 <Text
                   style={{
                     color: palette.ink,
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: '800',
                     fontVariant: ['tabular-nums'],
                   }}
                 >
                   {streakSnap.displayStreak}d
-                </Text>
-                <Text
-                  style={{
-                    color: palette.inkMuted,
-                    fontSize: 12,
-                    fontWeight: '600',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  · {streakSnap.todayMinutes}/{streakSnap.dailyGoalMinutes}m
                 </Text>
               </Pressable>
               <Pressable
@@ -285,105 +270,21 @@ export default function LearnHomeScreen() {
               : null,
           ]}
         >
-          {/* Whisper-Clean 1-Line Weekly Streak & Quests Row (Zero heavy boxed cards!) */}
-          <Pressable
-            onPress={() => {
-              playTapPop();
-              triggerHaptic('light');
-              setStreakSheetOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="View 28-day streak calendar and daily quests"
-            style={({ pressed }) => [
-              styles.quietWeekBar,
-              {
-                borderBottomColor: palette.borderSubtle,
-                opacity: pressed ? 0.74 : 1,
-              },
-              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-            ]}
-          >
-            <View style={styles.quietDotsRow}>
-              {streakSnap.weekCells.map((cell) => {
-                const isLit = cell.status === 'lit';
-                const isFrozen = cell.status === 'frozen';
-                return (
-                  <View
-                    key={cell.dateKey}
-                    style={[
-                      styles.quietDot,
-                      {
-                        backgroundColor: isLit
-                          ? palette.accentPop
-                          : isFrozen
-                          ? palette.primarySoft
-                          : palette.surfaceAlt,
-                        borderColor: cell.isToday
-                          ? palette.primaryBright
-                          : isLit
-                          ? palette.accentPop
-                          : 'transparent',
-                        borderWidth: cell.isToday ? 1.75 : 0,
-                      },
-                    ]}
-                  >
-                    {isLit ? (
-                      <CheckMarkIcon size={9} color="#FFFFFF" />
-                    ) : (
-                      <Text
-                        style={{
-                          color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
-                          fontSize: 9.5,
-                          fontWeight: '700',
-                        }}
-                      >
-                        {cell.shortLabel}
-                      </Text>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-
-            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
-              {questsDoneCount}/3 quests ›
-            </Text>
-          </Pressable>
-
-          {/* Editorial Chapter Focus Block (Oversized architectural numeral + live target phrase preview) */}
+          {/* Clean Pure-White Focus Lesson Block (Zero watermarks, zero extra pill stacks) */}
           <View style={styles.cleanFocusBlock}>
-            <Text
-              pointerEvents="none"
-              style={[
-                styles.chapterWatermark,
-                {
-                  color:
-                    palette.mode === 'dark'
-                      ? 'rgba(56, 189, 248, 0.13)'
-                      : 'rgba(56, 189, 248, 0.18)',
-                  fontFamily: DISPLAY_FONT,
-                },
-              ]}
-            >
-              {String(nextStep.stepNumber).padStart(2, '0')}
-            </Text>
-
             <View style={styles.focusHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={[styles.liveChapterDot, { backgroundColor: palette.accentPop }]} />
-                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800', letterSpacing: 0.4 }}>
-                  {activeLevel} · CHAPTER {String(nextStep.stepNumber).padStart(2, '0')}
-                </Text>
-              </View>
+              <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                {activeLevel} · Step {nextStep.stepNumber}
+              </Text>
               <Text
                 style={{
                   color: palette.inkMuted,
-                  fontSize: 12,
-                  fontWeight: '700',
+                  fontSize: 12.5,
+                  fontWeight: '600',
                   fontVariant: ['tabular-nums'],
                 }}
               >
-                {completedCount}/{steps.length} done
+                {completedCount}/{steps.length}
               </Text>
             </View>
 
@@ -393,10 +294,9 @@ export default function LearnHomeScreen() {
                 fontSize: 23,
                 fontWeight: '800',
                 letterSpacing: -0.6,
-                lineHeight: 28,
+                lineHeight: 29,
                 fontFamily: DISPLAY_FONT,
-                marginTop: 7,
-                paddingRight: 58,
+                marginTop: 6,
               }}
             >
               {nextStep.title}
@@ -404,65 +304,25 @@ export default function LearnHomeScreen() {
             <Text
               style={{
                 color: palette.inkMuted,
-                fontSize: 13.5,
-                lineHeight: 19,
+                fontSize: 14,
+                lineHeight: 20,
                 marginTop: 4,
               }}
             >
               {nextStep.cefrCanDo}
             </Text>
 
-            {/* Interactive Target-Phrase Audio Preview right on Home */}
-            <Pressable
-              onPress={handleTapSlo}
-              accessibilityRole="button"
-              accessibilityLabel={`Listen to step phrase: ${nextSentence}`}
-              style={({ pressed }) => [
-                styles.phrasePreviewPill,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: sloTalking ? palette.primaryBright : palette.borderSubtle,
-                  opacity: pressed ? 0.78 : 1,
-                },
-                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-              ]}
-            >
-              <VoiceWaveBars
-                active={sloTalking}
-                compact
-                skyColor={palette.primaryBright}
-                pinkColor={palette.accentPop}
-              />
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: palette.ink,
-                  fontSize: 13,
-                  fontWeight: '700',
-                  flex: 1,
-                }}
+            <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt, marginTop: 14 }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    backgroundColor: palette.primaryBright,
+                    width: `${Math.max(8, progressPct)}%`,
+                  },
+                ]}
               >
-                “{nextSentence}”
-              </Text>
-              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                {sloTalking ? 'Playing' : 'Hear'}
-              </Text>
-            </Pressable>
-
-            {/* Thin Signature Progress Rail with Hot-Pink Live Tip Beacon */}
-            <View style={styles.progressWrap}>
-              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      backgroundColor: palette.primaryBright,
-                      width: `${Math.max(8, progressPct)}%`,
-                    },
-                  ]}
-                >
-                  <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
-                </View>
+                <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
               </View>
             </View>
 
@@ -472,11 +332,11 @@ export default function LearnHomeScreen() {
               palette={palette}
               variant="primary"
               fontSize={15.5}
-              style={{ marginTop: 14 }}
+              style={{ marginTop: 16 }}
             />
           </View>
 
-          {/* Clean Horizontal Unit Switcher (immediately visible right below Start CTA!) */}
+          {/* Clean Borderless Unit Tabs */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -484,9 +344,6 @@ export default function LearnHomeScreen() {
           >
             {units.map((unit) => {
               const isSelected = activeUnit?.unitId === unit.unitId;
-              const unitDone = unit.steps.filter(
-                (s) => lessonProgress[s.id]?.status === 'completed'
-              ).length;
               return (
                 <Pressable
                   key={unit.unitId}
@@ -498,151 +355,100 @@ export default function LearnHomeScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: isSelected }}
                   style={[
-                    styles.unitTabChip,
+                    styles.unitTabPlain,
                     {
-                      backgroundColor: isSelected ? palette.primarySoft : palette.surface,
-                      borderColor: isSelected ? palette.primaryBright : palette.borderSubtle,
+                      borderBottomColor: isSelected ? palette.primaryBright : 'transparent',
                     },
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
                   <Text
                     style={{
-                      color: isSelected ? palette.primarySoftText : palette.inkMuted,
-                      fontSize: 13,
+                      color: isSelected ? palette.ink : palette.inkMuted,
+                      fontSize: 13.5,
                       fontWeight: isSelected ? '800' : '600',
                     }}
                   >
-                    Unit {unit.unitNumber}: {unit.unitTitle}
-                  </Text>
-                  <Text
-                    style={{
-                      color: isSelected ? palette.primaryInk : palette.inkMuted,
-                      fontSize: 11.5,
-                      fontWeight: '800',
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {unitDone}/{unit.steps.length}
+                    {unit.unitNumber}. {unit.unitTitle}
                   </Text>
                 </Pressable>
               );
             })}
           </ScrollView>
 
-          {/* Cardless Organic Winding Path for Selected Unit */}
+          {/* Clean Vertical Step List (Zero overlapping dashed curves) */}
           {activeUnit ? (
-            <View style={styles.organicPathWrap}>
+            <View style={styles.stepListWrap}>
               {activeUnit.steps.map((step, index) => {
                 const done = lessonProgress[step.id]?.status === 'completed';
                 const isCurrent = step.id === nextStep.id && !done;
-                const isLast = index === activeUnit.steps.length - 1;
-                const offset = PATH_OFFSETS[index % PATH_OFFSETS.length];
-                const nextOffset = PATH_OFFSETS[(index + 1) % PATH_OFFSETS.length];
-
                 return (
-                  <View key={step.id} style={styles.organicRowWrap}>
-                    {!isLast ? (
-                      <View pointerEvents="none" style={styles.curveSvgWrap}>
-                        <Svg width={104} height={82} viewBox="0 0 104 82" fill="none">
-                          <Path
-                            d={`M ${26 + offset} 24 C ${26 + offset} 52, ${26 + nextOffset} 34, ${26 + nextOffset} 74`}
-                            stroke={done ? palette.primaryBright : palette.borderSubtle}
-                            strokeWidth={2.5}
-                            strokeDasharray={done ? undefined : '5 6'}
-                            strokeLinecap="round"
-                          />
-                        </Svg>
-                      </View>
-                    ) : null}
-
-                    <Pressable
-                      onPress={() => {
-                        playTapPop();
-                        triggerHaptic('light');
-                        router.push(`/step/${step.id}`);
-                      }}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.organicItem,
+                  <Pressable
+                    key={step.id}
+                    onPress={() => {
+                      playTapPop();
+                      triggerHaptic('light');
+                      router.push(`/step/${step.id}`);
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.stepRow,
+                      index > 0 ? { borderTopWidth: 1, borderTopColor: palette.borderSubtle } : null,
+                      { opacity: pressed ? 0.7 : 1 },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.stepIndexBadge,
                         {
-                          paddingLeft: Math.max(0, offset),
-                          opacity: pressed ? 0.72 : 1,
+                          backgroundColor: done
+                            ? palette.primaryBright
+                            : isCurrent
+                            ? palette.primarySoft
+                            : palette.surfaceAlt,
                         },
-                        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.nodeOuter,
-                          isCurrent
-                            ? {
-                                backgroundColor: palette.primarySoft,
-                                padding: 5,
-                              }
-                            : { padding: 5 },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.nodeCircle,
-                            {
-                              backgroundColor: done
-                                ? palette.primaryBright
-                                : isCurrent
-                                ? palette.primary
-                                : palette.surfaceAlt,
-                              borderColor: done
-                                ? palette.primaryBright
-                                : isCurrent
-                                ? palette.primaryDeep
-                                : palette.borderSubtle,
-                              borderWidth: isCurrent ? 2 : 1.5,
-                            },
-                          ]}
-                        >
-                          {done ? (
-                            <CheckMarkIcon size={15} color="#072B47" />
-                          ) : (
-                            <Text
-                              style={{
-                                color: isCurrent ? palette.primaryText : palette.inkMuted,
-                                fontSize: 13,
-                                fontWeight: '800',
-                                fontVariant: ['tabular-nums'],
-                                letterSpacing: -0.3,
-                              }}
-                            >
-                              {String(step.stepNumber).padStart(2, '0')}
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-
-                      <View style={styles.organicCopy}>
+                      {done ? (
+                        <CheckMarkIcon size={14} color="#072B47" />
+                      ) : (
                         <Text
                           style={{
-                            color: isCurrent || done ? palette.ink : palette.inkMuted,
-                            fontSize: type.body + (isCurrent ? 0.5 : 0),
-                            fontWeight: isCurrent ? '800' : '700',
-                            letterSpacing: -0.2,
-                          }}
-                        >
-                          {step.title}
-                        </Text>
-                        <Text
-                          style={{
-                            color: palette.inkMuted,
+                            color: isCurrent ? palette.primarySoftText : palette.inkMuted,
                             fontSize: 12.5,
-                            marginTop: 2,
+                            fontWeight: '800',
+                            fontVariant: ['tabular-nums'],
                           }}
-                          numberOfLines={1}
                         >
-                          {step.subtitle}
+                          {String(step.stepNumber).padStart(2, '0')}
                         </Text>
-                      </View>
-                    </Pressable>
-                  </View>
+                      )}
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          color: isCurrent || done ? palette.ink : palette.inkMuted,
+                          fontSize: type.body,
+                          fontWeight: isCurrent ? '700' : '600',
+                        }}
+                      >
+                        {step.title}
+                      </Text>
+                      <Text
+                        style={{
+                          color: palette.inkMuted,
+                          fontSize: 12.5,
+                          marginTop: 2,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {step.subtitle}
+                      </Text>
+                    </View>
+                    <ChevronRightIcon size={15} color={palette.inkMuted} />
+                  </Pressable>
                 );
               })}
             </View>
@@ -755,58 +561,33 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  quietWeekBar: {
+  cleanFocusBlock: {
+    paddingBottom: 4,
+  },
+  unitTabsRow: {
+    gap: 18,
+    paddingTop: 24,
+    paddingBottom: 6,
+  },
+  unitTabPlain: {
+    paddingBottom: 8,
+    borderBottomWidth: 2,
+  },
+  stepListWrap: {
+    marginTop: 4,
+  },
+  stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 14,
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    gap: 8,
+    gap: 13,
+    paddingVertical: 14,
   },
-  quietDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  quietDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  stepIndexBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  cleanFocusBlock: {
-    position: 'relative',
-    paddingBottom: 2,
-  },
-  chapterWatermark: {
-    position: 'absolute',
-    right: -2,
-    top: 12,
-    fontSize: 66,
-    fontWeight: '800',
-    letterSpacing: -3,
-    lineHeight: 68,
-    fontVariant: ['tabular-nums'],
-  },
-  liveChapterDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  phrasePreviewPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  progressWrap: {
-    marginTop: 12,
   },
   streakFooterRow: {
     flexDirection: 'row',
@@ -946,50 +727,5 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-  },
-  unitTabsRow: {
-    gap: 8,
-    paddingTop: 22,
-    paddingBottom: 12,
-  },
-  unitTabChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  organicPathWrap: {
-    paddingTop: 4,
-  },
-  organicRowWrap: {
-    position: 'relative',
-    minHeight: 76,
-  },
-  curveSvgWrap: {
-    position: 'absolute',
-    top: 22,
-    left: 0,
-  },
-  organicItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 5,
-  },
-  nodeOuter: {
-    borderRadius: 999,
-  },
-  nodeCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  organicCopy: {
-    flex: 1,
   },
 });

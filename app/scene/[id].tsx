@@ -614,7 +614,6 @@ export default function LiveSceneScreen() {
                 ]}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={[styles.sceneLiveDot, { backgroundColor: palette.accentPop }]} />
                   <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '700', flex: 1, lineHeight: 20 }}>
                     {softCorrection.specificFeedback}
                   </Text>
@@ -709,9 +708,6 @@ export default function LiveSceneScreen() {
                   >
                     {m.label}
                   </Text>
-                  {active ? (
-                    <View style={[styles.modeActiveDot, { backgroundColor: palette.accentPop }]} />
-                  ) : null}
                 </Pressable>
               );
             })}

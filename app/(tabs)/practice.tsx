@@ -30,7 +30,6 @@ import {
   SparkStarIcon,
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
-import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { LISTENING_PODCAST_CLIPS } from '../../src/data/listeningClips';
 import { buildChatCoachSummary } from '../../src/data/phonemeCoach';
@@ -621,9 +620,6 @@ export default function UnifiedPracticeScreen() {
                   >
                     {tab.label}
                   </Text>
-                  {active ? (
-                    <View style={[styles.pillarActiveDot, { backgroundColor: palette.accentPop }]} />
-                  ) : null}
                 </Pressable>
               );
             })}
@@ -633,45 +629,7 @@ export default function UnifiedPracticeScreen() {
         {/* PILLAR 1: TUTOR (AI Teacher Chat + Automatic Inline Grammar Fix + Roleplay Picker) */}
         {mode === 'tutor' ? (
           <View style={styles.sectionPad}>
-            {chatTurns.length <= 2 ? (
-              <View style={styles.tutorCompactHero}>
-                <SloCompanion
-                  palette={palette}
-                  size="compact"
-                  mood={chatListening ? 'curious' : chatSloMood}
-                  isSpeaking={chatSloSpeaking}
-                  onPress={() => {
-                    const lastSlo = [...chatTurns].reverse().find((c) => c.sender === 'slo');
-                    if (lastSlo) {
-                      setChatSloSpeaking(true);
-                      void speakEnglish(lastSlo.text, {
-                        onDone: () => setChatSloSpeaking(false),
-                      });
-                    }
-                  }}
-                />
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
-                      {profile.nativeLanguage === 'id' ? 'Guru Slo · Tutor Pribadi' : 'Teacher Slo · AI Tutor'}
-                    </Text>
-                    <VoiceWaveBars
-                      active={chatSloSpeaking || chatListening}
-                      compact
-                      skyColor={palette.primaryBright}
-                      pinkColor={palette.accentPop}
-                    />
-                  </View>
-                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, lineHeight: 17, marginTop: 2 }}>
-                    {profile.nativeLanguage === 'id'
-                      ? 'Ketik kalimat Inggris apa saja untuk koreksi otomatis & latihan.'
-                      : 'Write or speak any English sentence for live grammar coaching.'}
-                  </Text>
-                </View>
-              </View>
-            ) : null}
-
-            {/* Clean Conversation Thread (Zero Nested Boxes, Zero Duplicate Corrections) */}
+            {/* Clean Conversation Thread (Zero redundant intro bar, zero nested boxes) */}
             <View style={styles.chatThread}>
               {chatTurns.map((turn, idx) => {
                 const isSlo = turn.sender === 'slo';
@@ -801,8 +759,7 @@ export default function UnifiedPracticeScreen() {
                         ]}
                       >
                         <View style={styles.polishHeadRow}>
-                          <View style={[styles.fixPinkDot, { backgroundColor: palette.accentPop }]} />
-                          <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800', flex: 1 }}>
+                          <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '700', flex: 1 }}>
                             “{turn.polishedText}”
                           </Text>
                           <Pressable

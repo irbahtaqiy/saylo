@@ -182,30 +182,11 @@ export default function MasteryStepScreen() {
               {step.title}
             </Text>
 
-            {/* ONE Clean Editorial Chapter Lesson Card */}
+            {/* ONE Clean Minimal Lesson Card (Zero background watermarks) */}
             <View style={[styles.guideCard, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <Text
-                pointerEvents="none"
-                style={[
-                  styles.guideWatermark,
-                  {
-                    color:
-                      palette.mode === 'dark'
-                        ? 'rgba(56, 189, 248, 0.10)'
-                        : 'rgba(56, 189, 248, 0.16)',
-                  },
-                ]}
-              >
-                {String(step.stepNumber).padStart(2, '0')}
+              <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700', marginBottom: 10 }}>
+                {tip.pattern}
               </Text>
-
-              {/* Editorial Pattern Eyebrow */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, paddingRight: 64 }}>
-                <View style={[styles.guidePinkDot, { backgroundColor: palette.accentPop }]} />
-                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800', letterSpacing: 0.3, flex: 1 }}>
-                  {tip.pattern}
-                </Text>
-              </View>
 
               {/* Tap-Any-Word Interactive Example Sentence + Audio */}
               <TappableSentence

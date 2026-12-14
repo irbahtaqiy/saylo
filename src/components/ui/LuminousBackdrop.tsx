@@ -24,8 +24,8 @@ export function LuminousBackdrop({
 
   if (Platform.OS === 'web') {
     // Strict 60-30-10 glow: airy 30% Pastel Sky Blue wash + crisp 10% Hot Pink accent glow fading to 60% Pure White
-    const pinkStrong = variant === 'hero' ? (isDark ? 0.24 : 0.19) : isDark ? 0.18 : 0.14;
-    const skyStrong = variant === 'hero' ? (isDark ? 0.28 : 0.42) : isDark ? 0.22 : 0.32;
+    const pinkStrong = variant === 'hero' ? (isDark ? 0.18 : 0.13) : isDark ? 0.12 : 0.08;
+    const skyStrong = variant === 'hero' ? (isDark ? 0.22 : 0.30) : isDark ? 0.16 : 0.20;
 
     const webBg = {
       backgroundImage: [
@@ -37,8 +37,8 @@ export function LuminousBackdrop({
     return <View pointerEvents="none" style={[styles.wrap, { height }, webBg]} />;
   }
 
-  const pinkPeak = variant === 'hero' ? (isDark ? 0.24 : 0.19) : isDark ? 0.18 : 0.14;
-  const skyPeak = variant === 'hero' ? (isDark ? 0.28 : 0.42) : isDark ? 0.22 : 0.32;
+  const pinkPeak = variant === 'hero' ? (isDark ? 0.18 : 0.13) : isDark ? 0.12 : 0.08;
+  const skyPeak = variant === 'hero' ? (isDark ? 0.22 : 0.30) : isDark ? 0.16 : 0.20;
 
   return (
     <View pointerEvents="none" style={[styles.wrap, { height }]}>

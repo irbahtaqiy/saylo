@@ -791,18 +791,21 @@ export function SloCompanion({
           ]}
         >
           <View style={styles.speechBubbleInner}>
-            <VoiceWaveBars
-              active={Boolean(isSpeaking)}
-              compact
-              skyColor={palette.primaryBright}
-              pinkColor={palette.accentPop}
-            />
+            {isSpeaking ? (
+              <VoiceWaveBars
+                active
+                compact
+                skyColor={palette.primaryBright}
+                pinkColor={palette.accentPop}
+              />
+            ) : null}
             <Text
               style={{
                 color: palette.ink,
                 fontSize: 13.5,
                 fontWeight: '700',
                 flexShrink: 1,
+                textAlign: 'center',
               }}
             >
               {speechBubble}
@@ -843,7 +846,7 @@ export function SloCompanion({
           mood={activeMood}
           isPetted={isBeingPetted}
           sizePx={rigSize}
-          showAcousticHalo={!isMedium}
+          showAcousticHalo={false}
           isSpeaking={Boolean(isSpeaking)}
         />
 
