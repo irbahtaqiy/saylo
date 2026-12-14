@@ -394,6 +394,7 @@ export default function UnifiedPracticeScreen() {
       cefrLevel: profile.cefrLevel,
       turnCount: userTurnsSoFar,
       nativeLanguage: profile.nativeLanguage,
+      history: chatTurns,
     });
 
     const seq = turnSeqRef.current++;

@@ -5,6 +5,7 @@ export interface WordGloss {
   id: string; // Bahasa Indonesia natural meaning
   en: string; // Concise simple English meaning
   pos?: string; // e.g., verb, noun, adj, idiom
+  found?: boolean;
 }
 
 /**
@@ -303,6 +304,134 @@ const WORD_MAP: Record<string, { id: string; en: string; pos?: string }> = {
   practice: { id: 'latihan', en: 'repeated skill building', pos: 'noun' },
   fluency: { id: 'kelancaran berbahasa', en: 'smooth natural speech', pos: 'noun' },
   natural: { id: 'alami / wajar', en: 'like a native speaker', pos: 'adj' },
+
+  // Expanded everyday high-frequency vocabulary for bilingual Tutor Q&A
+  awkward: { id: 'canggung / kikuk', en: 'uncomfortable or socially clumsy', pos: 'adj' },
+  reliable: { id: 'dapat diandalkan', en: 'consistent and trustworthy', pos: 'adj' },
+  confident: { id: 'percaya diri', en: 'feeling sure of yourself', pos: 'adj' },
+  grateful: { id: 'bersyukur / berterima kasih', en: 'feeling thankful', pos: 'adj' },
+  crowded: { id: 'ramai / penuh sesak', en: 'filled with too many people', pos: 'adj' },
+  delicious: { id: 'lezat / enak sekali', en: 'tasting very good', pos: 'adj' },
+  expensive: { id: 'mahal', en: 'costing a lot of money', pos: 'adj' },
+  cheap: { id: 'murah', en: 'low in price', pos: 'adj' },
+  polite: { id: 'sopan', en: 'showing good manners and respect', pos: 'adj' },
+  rude: { id: 'kasar / tidak sopan', en: 'impolite or disrespectful', pos: 'adj' },
+  tired: { id: 'lelah / capek', en: 'needing rest or sleep', pos: 'adj' },
+  hungry: { id: 'lapar', en: 'wanting food', pos: 'adj' },
+  thirsty: { id: 'haus', en: 'wanting a drink', pos: 'adj' },
+  sleepy: { id: 'mengantuk', en: 'ready to fall asleep', pos: 'adj' },
+  bored: { id: 'bosan (perasaan orang)', en: 'feeling uninterested', pos: 'adj' },
+  boring: { id: 'membosankan (sifat benda/hal)', en: 'not interesting', pos: 'adj' },
+  excited: { id: 'bersemangat / antusias', en: 'feeling eager and happy', pos: 'adj' },
+  exciting: { id: 'seru / menegangkan', en: 'causing enthusiasm', pos: 'adj' },
+  nervous: { id: 'gugup / grogi', en: 'anxious or slightly worried', pos: 'adj' },
+  worried: { id: 'khawatir / cemas', en: 'troubled about possible problems', pos: 'adj' },
+  stressed: { id: 'stres / tertekan', en: 'feeling mental pressure', pos: 'adj' },
+  proud: { id: 'bangga', en: 'feeling pleased with achievement', pos: 'adj' },
+  curious: { id: 'penasaran / ingin tahu', en: 'eager to learn or know', pos: 'adj' },
+  patient: { id: 'sabar', en: 'able to wait calmly', pos: 'adj' },
+  honest: { id: 'jujur', en: 'truthful and sincere', pos: 'adj' },
+  brave: { id: 'berani', en: 'showing courage', pos: 'adj' },
+  shy: { id: 'pemalu / malu', en: 'quiet around new people', pos: 'adj' },
+  lazy: { id: 'malas', en: 'unwilling to work or move', pos: 'adj' },
+  smart: { id: 'pintar / cerdas', en: 'intelligent and quick to learn', pos: 'adj' },
+  funny: { id: 'lucu', en: 'making people laugh', pos: 'adj' },
+  weird: { id: 'aneh', en: 'unusual or strange', pos: 'adj' },
+  awesome: { id: 'keren banget / luar biasa', en: 'impressive and great', pos: 'adj' },
+  amazing: { id: 'menakjubkan / luar biasa', en: 'causing great wonder', pos: 'adj' },
+  terrible: { id: 'buruk sekali / parah', en: 'extremely bad', pos: 'adj' },
+  difficult: { id: 'sulit / susah', en: 'hard to do or understand', pos: 'adj' },
+  hard: { id: 'sulit / keras', en: 'challenging or firm', pos: 'adj' },
+  easy: { id: 'mudah / gampang', en: 'not difficult', pos: 'adj' },
+  simple: { id: 'sederhana / simpel', en: 'easy to understand, not complex', pos: 'adj' },
+  important: { id: 'penting', en: 'having great value or effect', pos: 'adj' },
+  useful: { id: 'berguna / bermanfaat', en: 'helpful for a purpose', pos: 'adj' },
+  possible: { id: 'mungkin / bisa dilakukan', en: 'able to happen or be done', pos: 'adj' },
+  free: { id: 'gratis / bebas / luang', en: 'costing nothing or not busy', pos: 'adj' },
+  ready: { id: 'siap', en: 'prepared to act', pos: 'adj' },
+  fast: { id: 'cepat', en: 'moving quickly', pos: 'adj' },
+  slow: { id: 'lambat / pelan', en: 'not fast', pos: 'adj' },
+  warm: { id: 'hangat', en: 'pleasantly hot / friendly', pos: 'adj' },
+  beautiful: { id: 'indah / cantik', en: 'very pleasing to look at', pos: 'adj' },
+  clean: { id: 'bersih / rapi', en: 'free from dirt or clutter', pos: 'adj' },
+  loud: { id: 'keras / berisik', en: 'high volume of sound', pos: 'adj' },
+  safe: { id: 'aman', en: 'protected from danger', pos: 'adj' },
+  healthy: { id: 'sehat', en: 'in good physical condition', pos: 'adj' },
+  sick: { id: 'sakit', en: 'not feeling well', pos: 'adj' },
+  strong: { id: 'kuat', en: 'having physical or mental power', pos: 'adj' },
+  weak: { id: 'lemah', en: 'lacking strength', pos: 'adj' },
+  actually: { id: 'sebenarnya / sesungguhnya', en: 'in fact, really', pos: 'adverb' },
+  probably: { id: 'mungkin / kemungkinan besar', en: 'very likely', pos: 'adverb' },
+  however: { id: 'namun / akan tetapi', en: 'used to introduce contrast', pos: 'adverb' },
+  improve: { id: 'meningkatkan / memperbaiki', en: 'make or become better', pos: 'verb' },
+  understand: { id: 'mengerti / memahami', en: 'know the meaning of', pos: 'verb' },
+  explain: { id: 'menjelaskan', en: 'make something clear', pos: 'verb' },
+  remember: { id: 'mengingat', en: 'keep in mind or recall', pos: 'verb' },
+  forget: { id: 'lupa / melupakan', en: 'fail to remember', pos: 'verb' },
+  achieve: { id: 'mencapai / meraih', en: 'reach a goal through effort', pos: 'verb' },
+  learn: { id: 'belajar', en: 'gain knowledge or skill', pos: 'verb' },
+  study: { id: 'belajar (mendalam)', en: 'spend time learning a subject', pos: 'verb' },
+  work: { id: 'bekerja / pekerjaan', en: 'do a job or effort', pos: 'verb' },
+  sleep: { id: 'tidur', en: 'rest with eyes closed', pos: 'verb' },
+  wake: { id: 'bangun (tidur)', en: 'stop sleeping', pos: 'verb' },
+  eat: { id: 'makan', en: 'consume food', pos: 'verb' },
+  ate: { id: 'makan (lampau)', en: 'past tense of eat', pos: 'verb' },
+  drank: { id: 'minum (lampau)', en: 'past tense of drink', pos: 'verb' },
+  buy: { id: 'membeli', en: 'get by paying money', pos: 'verb' },
+  cook: { id: 'memasak', en: 'prepare food with heat', pos: 'verb' },
+  travel: { id: 'bepergian / jalan-jalan', en: 'go from one place to another', pos: 'verb' },
+  watch: { id: 'menonton', en: 'look at something attentively', pos: 'verb' },
+  listen: { id: 'mendengarkan', en: 'pay attention to sound', pos: 'verb' },
+  hear: { id: 'mendengar', en: 'perceive sound', pos: 'verb' },
+  read: { id: 'membaca', en: 'look at and understand written words', pos: 'verb' },
+  write: { id: 'menulis', en: 'put words on paper or screen', pos: 'verb' },
+  play: { id: 'bermain', en: 'do something for fun or sport', pos: 'verb' },
+  run: { id: 'berlari / menjalankan', en: 'move fast on foot', pos: 'verb' },
+  love: { id: 'sangat suka / mencintai', en: 'feel deep affection or enjoyment', pos: 'verb' },
+  like: { id: 'suka / seperti', en: 'enjoy or similar to', pos: 'verb' },
+  hate: { id: 'benci / tidak suka sama sekali', en: 'strongly dislike', pos: 'verb' },
+  want: { id: 'ingin / mau', en: 'desire or wish for', pos: 'verb' },
+  hope: { id: 'berharap', en: 'want something to happen', pos: 'verb' },
+  wish: { id: 'berharap / menginginkan', en: 'desire something', pos: 'verb' },
+  try: { id: 'mencoba', en: 'make an effort to do', pos: 'verb' },
+  agree: { id: 'setuju', en: 'have the same opinion', pos: 'verb' },
+  disagree: { id: 'tidak setuju', en: 'have a different opinion', pos: 'verb' },
+  miss: { id: 'kangen / rindu / ketinggalan', en: 'feel sad without someone or fail to catch', pos: 'verb' },
+  wait: { id: 'menunggu', en: 'stay until something happens', pos: 'verb' },
+  live: { id: 'tinggal / hidup', en: 'reside or be alive', pos: 'verb' },
+  feel: { id: 'merasa / merasakan', en: 'experience an emotion or touch', pos: 'verb' },
+  think: { id: 'berpikir / menurut saya', en: 'have an opinion or consider', pos: 'verb' },
+  know: { id: 'tahu / mengenal', en: 'be aware of or familiar with', pos: 'verb' },
+  believe: { id: 'percaya', en: 'accept as true', pos: 'verb' },
+  say: { id: 'mengatakan / bilang', en: 'speak words', pos: 'verb' },
+  talk: { id: 'berbicara / ngobrol', en: 'have a conversation', pos: 'verb' },
+  ask: { id: 'bertanya / meminta', en: 'request information or help', pos: 'verb' },
+  answer: { id: 'menjawab / jawaban', en: 'reply to a question', pos: 'verb' },
+  bring: { id: 'membawa (ke sini)', en: 'carry toward the speaker', pos: 'verb' },
+  give: { id: 'memberi', en: 'hand over to someone', pos: 'verb' },
+  come: { id: 'datang', en: 'move toward the speaker', pos: 'verb' },
+  leave: { id: 'pergi meninggalkan / berangkat', en: 'depart from a place', pos: 'verb' },
+  arrive: { id: 'tiba / sampai', en: 'reach a destination', pos: 'verb' },
+  mistake: { id: 'kesalahan', en: 'an error or wrong choice', pos: 'noun' },
+  journey: { id: 'perjalanan', en: 'a trip or long process of growth', pos: 'noun' },
+  hobby: { id: 'hobi', en: 'activity done for fun in free time', pos: 'noun' },
+  friend: { id: 'teman', en: 'person you know well and like', pos: 'noun' },
+  family: { id: 'keluarga', en: 'parents, siblings, and relatives', pos: 'noun' },
+  weather: { id: 'cuaca', en: 'sun, rain, heat, or wind outside', pos: 'noun' },
+  rain: { id: 'hujan', en: 'water falling from clouds', pos: 'noun' },
+  cafe: { id: 'kafe / kedai kopi', en: 'casual coffee shop', pos: 'noun' },
+  food: { id: 'makanan', en: 'something you eat', pos: 'noun' },
+  music: { id: 'musik', en: 'melody and rhythm', pos: 'noun' },
+  song: { id: 'lagu', en: 'piece of music with lyrics', pos: 'noun' },
+  game: { id: 'permainan / gim', en: 'play activity or match', pos: 'noun' },
+  book: { id: 'buku / memesan', en: 'written pages or reserve', pos: 'noun' },
+  dream: { id: 'mimpi / impian', en: 'sleeping vision or big goal', pos: 'noun' },
+  goal: { id: 'tujuan / target', en: 'something you aim to achieve', pos: 'noun' },
+  habit: { id: 'kebiasaan', en: 'something you do regularly', pos: 'noun' },
+  challenge: { id: 'tantangan', en: 'something difficult that tests you', pos: 'noun' },
+  advice: { id: 'saran / nasihat', en: 'helpful suggestion (uncountable)', pos: 'noun' },
+  sorry: { id: 'maaf', en: 'apology or regret', pos: 'adj' },
+  congratulations: { id: 'selamat!', en: 'praise for an achievement', pos: 'interjection' },
 };
 
 // Exact natural Bahasa Indonesia translations for key lesson & conversation sentences
@@ -391,9 +520,14 @@ export function lookupWordGloss(
 
   const hit =
     WORD_MAP[clean] ??
+    (clean.endsWith('ies') ? WORD_MAP[`${clean.slice(0, -3)}y`] : undefined) ??
+    (clean.endsWith('ied') ? WORD_MAP[`${clean.slice(0, -3)}y`] : undefined) ??
+    (clean.endsWith('es') ? WORD_MAP[clean.slice(0, -2)] : undefined) ??
     (clean.endsWith('s') ? WORD_MAP[clean.slice(0, -1)] : undefined) ??
-    (clean.endsWith('ed') ? WORD_MAP[clean.slice(0, -2)] : undefined) ??
-    (clean.endsWith('ing') ? WORD_MAP[clean.slice(0, -3)] : undefined);
+    (clean.endsWith('ed') ? WORD_MAP[clean.slice(0, -2)] ?? WORD_MAP[clean.slice(0, -1)] : undefined) ??
+    (clean.endsWith('ing')
+      ? WORD_MAP[clean.slice(0, -3)] ?? WORD_MAP[`${clean.slice(0, -3)}e`] ?? WORD_MAP[clean.slice(0, -4)]
+      : undefined);
 
   if (hit) {
     return {
@@ -401,6 +535,7 @@ export function lookupWordGloss(
       id: hit.id,
       en: hit.en,
       pos: hit.pos,
+      found: true,
     };
   }
 
@@ -408,6 +543,7 @@ export function lookupWordGloss(
     word: rawWord.replace(/^[“"']+|[”"',.?!]+$/g, ''),
     id: nativeLanguage === 'id' ? 'Ketuk suara untuk dengar pelafalannya' : 'Tap speaker to hear pronunciation',
     en: 'Tap audio to hear natural pronunciation',
+    found: false,
   };
 }
 

@@ -550,7 +550,7 @@ describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
     expect(fixReply.polishedText).toContain('I am very hungry');
     expect(fixReply.isNatural).toBe(false);
     expect(fixReply.replyText.toLowerCase()).not.toContain('meet you, like');
-    expect(fixReply.replyText.toLowerCase()).toMatch(/hot|iced|delicious|yum/);
+    expect(fixReply.replyText.toLowerCase()).not.toContain('hot or iced');
 
     // 4. Self-intro by name -> greets student personally (NO airport Gate 12 trap!)
     const introReply = generateSloChatReply({
@@ -562,5 +562,142 @@ describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
     });
     expect(introReply.replyText).toContain('Taqiy');
     expect(introReply.replyText.toLowerCase()).not.toContain('gate 12');
+  });
+
+  it('understands context memory, prevents cafe/gate misfires, translates ID->EN, and grades multi-turn quizzes', () => {
+    // A. Visiting a cafe yesterday MUST NOT trigger barista "hot or iced?"
+    const cafeVisit = generateSloChatReply({
+      userText: 'Yesterday I go to cafe with friend',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(cafeVisit.polishedText).toBe('Yesterday I went to a cafe with a friend.');
+    expect(cafeVisit.replyText.toLowerCase()).toContain('cafe');
+    expect(cafeVisit.replyText.toLowerCase()).not.toContain('hot or iced');
+
+    // B. Real cafe order + multi-turn Barista memory continuity
+    const baristaAsk = generateSloChatReply({
+      userText: 'Could I have an iced latte, please?',
+      topic: 'travel',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(baristaAsk.replyText.toLowerCase()).toContain('hot or iced');
+
+    const baristaFollowUp = generateSloChatReply({
+      userText: 'Iced, please, and to go.',
+      topic: 'travel',
+      cefrLevel: 'A1',
+      turnCount: 1,
+      nativeLanguage: 'id',
+      history: [
+        { id: 'u1', sender: 'user', text: 'Could I have an iced latte, please?', timestamp: 1 },
+        { id: 's1', sender: 'slo', text: baristaAsk.replyText, timestamp: 2 },
+      ],
+    });
+    expect(baristaFollowUp.replyText.toLowerCase()).toContain('coming right up');
+
+    // C. Travel dream ("Japan") MUST NOT trigger "Gate 12"
+    const japanTrip = generateSloChatReply({
+      userText: 'I want to go to Japan next year',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(japanTrip.replyText).toContain('Japan');
+    expect(japanTrip.replyText.toLowerCase()).not.toContain('gate 12');
+
+    // D. Direct question TO Slo ("How are you?")
+    const howAreYou = generateSloChatReply({
+      userText: 'How are you?',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(howAreYou.replyText.toLowerCase()).toContain('thanks for asking');
+
+    // E. Grammar comparison ("have vs has")
+    const haveHas = generateSloChatReply({
+      userText: 'Apa bedanya have dan has?',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(haveHas.replyText.toLowerCase()).toContain('have');
+    expect(haveHas.replyText.toLowerCase()).toContain('has');
+
+    // F. Indonesian -> English translation request
+    const transReply = generateSloChatReply({
+      userText: 'Bahasa inggrisnya saya mau makan nasi goreng',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(transReply.replyText.toLowerCase()).toContain('fried rice');
+
+    // G. Vocab lookup: known word ("awkward") AND unknown word (never fake UI hint!)
+    const knownWord = generateSloChatReply({
+      userText: 'apa arti awkward?',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(knownWord.replyText.toLowerCase()).toContain('canggung');
+
+    const unknownWord = generateSloChatReply({
+      userText: 'apa arti flibbertigibbet?',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(unknownWord.replyText.toLowerCase()).not.toContain('ketuk suara');
+    expect(unknownWord.replyText.toLowerCase()).toContain('dictionary');
+
+    // H. Tricky Indonesian-L1 grammar fixes ("I am boring", "didn't went", "she don't")
+    expect(polishEnglishSentence('I am boring').naturalRewrite).toBe('I am bored.');
+    expect(polishEnglishSentence("Yesterday I didn't went to school").naturalRewrite).toBe(
+      "Yesterday I didn't go to school."
+    );
+    expect(polishEnglishSentence("She don't like coffee").naturalRewrite).toBe(
+      "She doesn't like coffee."
+    );
+    expect(polishEnglishSentence('I want go to Japan').naturalRewrite).toBe(
+      'I want to go to Japan.'
+    );
+
+    // I. Interactive multi-turn Quiz + Name memory across turns
+    const quizStart = generateSloChatReply({
+      userText: 'Kasih aku kuis 5 soal!',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 1,
+      nativeLanguage: 'id',
+      history: [{ id: 'u0', sender: 'user', text: 'My name is Taqiy', timestamp: 1 }],
+    });
+    expect(quizStart.replyText).toContain('Quiz 1/5');
+    expect(quizStart.replyText).toContain('Taqiy');
+
+    const quizAnswer = generateSloChatReply({
+      userText: 'B',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 2,
+      nativeLanguage: 'id',
+      history: [
+        { id: 'u0', sender: 'user', text: 'My name is Taqiy', timestamp: 1 },
+        { id: 's0', sender: 'slo', text: quizStart.replyText, timestamp: 2 },
+      ],
+    });
+    expect(quizAnswer.replyText).toContain('Spot on, Taqiy');
+    expect(quizAnswer.replyText).toContain('Quiz 2/5');
   });
 });
