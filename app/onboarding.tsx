@@ -173,32 +173,6 @@ export default function OnboardingScreen() {
               >
                 Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
               </Text>
-
-              <Pressable
-                onPress={() =>
-                  void updateProfile({
-                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                  })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-                style={({ pressed }) => [
-                  styles.circleBtn,
-                  {
-                    backgroundColor: palette.surfaceGlass,
-                    borderColor: palette.borderSubtle,
-                    borderWidth: 1,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <ThemeToggleIcon
-                  size={17}
-                  color={palette.ink}
-                  isDark={palette.mode === 'dark'}
-                />
-              </Pressable>
             </View>
 
             {/* HERO LIVING MASCOT — The Centerpiece Object of Saylo */}
@@ -255,26 +229,13 @@ export default function OnboardingScreen() {
             <Text
               style={{
                 color: palette.inkMuted,
-                fontSize: 14.5,
-                lineHeight: 21,
-                marginTop: 8,
+                fontSize: 15,
+                lineHeight: 22,
+                marginTop: 10,
               }}
             >
-              Real-world Cambridge CEFR lessons, pronunciation Sound Lab, and your personal English Teacher Slo.
+              Structured CEFR lessons, pronunciation coaching, and your personal English Teacher Slo.
             </Text>
-
-            <View style={styles.welcomePillsRow}>
-              {['50 CEFR Steps', 'Sound Lab', '100% Free'].map((tag) => (
-                <View
-                  key={tag}
-                  style={[styles.welcomeFeaturePill, { backgroundColor: palette.primarySoft }]}
-                >
-                  <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '800' }}>
-                    {tag}
-                  </Text>
-                </View>
-              ))}
-            </View>
 
             <View style={styles.sheetActions}>
               <ActionButton

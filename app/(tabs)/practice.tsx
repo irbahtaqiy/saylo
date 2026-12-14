@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -23,6 +24,7 @@ import { ActionButton } from '../../src/components/ui/Primitives';
 import {
   AudioWaveIcon,
   CheckMarkIcon,
+  ChevronRightIcon,
   CloseIcon,
   MicIcon,
   SparkStarIcon,
@@ -36,7 +38,6 @@ import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
 import { INTERACTIVE_STORIES } from '../../src/data/stories';
 import { lookupWordGloss } from '../../src/data/wordDictionary';
 import { isCardDue } from '../../src/engine/fsrs';
-import { polishEnglishSentence, type EnglishPolishResult } from '../../src/engine/polisher';
 import { scorePronunciation } from '../../src/engine/pronunciation';
 import { OfflineVocabSearchEngine } from '../../src/engine/search';
 import {
@@ -62,7 +63,10 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'chat' | 'sounds' | 'listen' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
+type PracticeMode = 'tutor' | 'speak' | 'read' | 'review';
+type SpeakSubMode = 'shadow' | 'sounds' | 'listen';
+type ReadSubMode = 'stories' | 'blitz';
+type ReviewSubMode = 'words' | 'phrases' | 'mistakes';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const BLITZ_DECK = [
@@ -138,12 +142,6 @@ const BLITZ_DECK = [
   },
 ];
 
-const FIX_SAMPLES = [
-  'Yesterday I go to office and the coffee very hot',
-  'Although it is tight, but you should to rest',
-  'Give me a iced coffee',
-];
-
 export default function UnifiedPracticeScreen() {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
@@ -157,7 +155,11 @@ export default function UnifiedPracticeScreen() {
   const palette = getPalette(profile.themeMode);
   const type = getTypography(profile.fontScale);
 
-  const [mode, setMode] = useState<PracticeMode>('chat');
+  const [mode, setMode] = useState<PracticeMode>('tutor');
+  const [speakSub, setSpeakSub] = useState<SpeakSubMode>('shadow');
+  const [readSub, setReadSub] = useState<ReadSubMode>('stories');
+  const [reviewSub, setReviewSub] = useState<ReviewSubMode>('words');
+  const [topicSheetOpen, setTopicSheetOpen] = useState(false);
 
   // 0) Talk with Slo (Live Offline Personal English Teacher)
   const [chatTopic, setChatTopic] = useState<SloChatTopic>('daily');
@@ -205,12 +207,6 @@ export default function UnifiedPracticeScreen() {
   const [drillIdx, setDrillIdx] = useState(0);
   const [transcript, setTranscript] = useState('');
   const [guidedDone, setGuidedDone] = useState(false);
-
-  // 2) AI Fix My English state
-  const [fixInput, setFixInput] = useState('');
-  const [fixResult, setFixResult] = useState<EnglishPolishResult | null>(null);
-  const [fixListening, setFixListening] = useState(false);
-  const stopFixMicRef = useRef<(() => void) | null>(null);
   const supportsMic = isLiveSpeechRecognitionSupported();
 
   // 3) 60s Blitz state
@@ -228,15 +224,13 @@ export default function UnifiedPracticeScreen() {
   const [storyCompletedIds, setStoryCompletedIds] = useState<string[]>([]);
   const [tappedWord, setTappedWord] = useState<{ word: string; meaning: string; note?: string } | null>(null);
 
-  // 5) Scenes state
+  // 5) Scenes & Review state
   const orderedScenes = useMemo(
     () => rankScenesForLearner(LIVE_SCENES, profile.goals, profile.cefrLevel),
     [profile.goals, profile.cefrLevel]
   );
-  const [selectedSceneId, setSelectedSceneId] = useState(orderedScenes[0]?.id ?? LIVE_SCENES[0].id);
 
   // 6) Words & Phrasebook state
-  const [wordsSubTab, setWordsSubTab] = useState<'vocab' | 'phrasebook'>('vocab');
   const [query, setQuery] = useState('');
   const [recallOpen, setRecallOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -267,9 +261,7 @@ export default function UnifiedPracticeScreen() {
       : null;
 
   const activeStory = INTERACTIVE_STORIES[storyIdx % INTERACTIVE_STORIES.length];
-  const activeScene =
-    orderedScenes.find((s) => s.id === selectedSceneId) ?? orderedScenes[0];
-  const isSceneStamped = lessonProgress[`scene-${activeScene.id}`]?.status === 'completed';
+  const activeTopicCfg = useMemo(() => getTopicConfig(chatTopic), [chatTopic]);
 
   const nowMs = Date.now();
   const dueCards = useMemo(() => srsCards.filter((c) => isCardDue(c, nowMs)), [srsCards, nowMs]);
@@ -296,35 +288,6 @@ export default function UnifiedPracticeScreen() {
       .hits.map((h) => byId.get(h.id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
   }, [query, srsCards, searchEngine]);
-
-  const handleRunPolish = (text?: string) => {
-    const raw = (text ?? fixInput).trim();
-    if (!raw) return;
-    const res = polishEnglishSentence(raw);
-    setFixResult(res);
-    playSuccessChime();
-    triggerHaptic('success');
-  };
-
-  const toggleFixMic = () => {
-    if (fixListening) {
-      stopFixMicRef.current?.();
-      setFixListening(false);
-      return;
-    }
-    playTapPop();
-    setFixListening(true);
-    stopFixMicRef.current = startSpeechCapture({
-      onInterim: (p) => setFixInput(p),
-      onTranscript: (t) => {
-        setFixInput(t);
-        setFixListening(false);
-        handleRunPolish(t);
-      },
-      onError: () => setFixListening(false),
-      onEnd: () => setFixListening(false),
-    });
-  };
 
   const startBlitz = () => {
     playTapPop();
@@ -541,63 +504,84 @@ export default function UnifiedPracticeScreen() {
         ref={practiceScrollRef}
         contentContainerStyle={[
           styles.scrollContent,
-          mode === 'chat' ? { paddingBottom: 230 } : null,
+          mode === 'tutor' ? { paddingBottom: 230 } : null,
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topArea}>
-          <LuminousBackdrop palette={palette} height={260} variant="subtle" />
+          <LuminousBackdrop palette={palette} height={220} variant="subtle" />
 
           <View style={styles.topHeaderRow}>
             <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
               Practice<Text style={{ color: palette.accentPop }}>.</Text>
             </Text>
 
-            {mode === 'chat' && chatCoachSummary.turnsSpoken > 0 ? (
-              <Pressable
-                onPress={() => {
-                  playTapPop();
-                  triggerHaptic('light');
-                  setCoachReportOpen(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Open chat coach fluency report"
-                style={[
-                  styles.reportPill,
-                  {
-                    backgroundColor: palette.primarySoft,
-                    borderColor: palette.primaryBright,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <SparkStarIcon size={13} color={palette.accentPop} />
-                <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
-                  Report · {chatCoachSummary.fluencyScore}%
-                </Text>
-              </Pressable>
+            {mode === 'tutor' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    triggerHaptic('light');
+                    setTopicSheetOpen(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Switch tutor topic or launch roleplay scene"
+                  style={({ pressed }) => [
+                    styles.topicTriggerPill,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.borderSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                    {activeTopicCfg.label} ▾
+                  </Text>
+                </Pressable>
+
+                {chatCoachSummary.turnsSpoken > 0 ? (
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      triggerHaptic('light');
+                      setCoachReportOpen(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open chat coach fluency report"
+                    style={({ pressed }) => [
+                      styles.reportPill,
+                      {
+                        backgroundColor: palette.primarySoft,
+                        borderColor: palette.borderSubtle,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <SparkStarIcon size={12} color={palette.accentPop} />
+                    <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
+                      {chatCoachSummary.fluencyScore}%
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
 
-          {/* Ultra-Clean Scrollable Mode Strip (zero heavy instructional banner above) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.modeStrip}
-          >
+          {/* Clean Fixed 4-Pillar Segmented Control (Zero horizontal overflow!) */}
+          <View style={[styles.pillarSegment, { backgroundColor: palette.surfaceAlt }]}>
             {(
               [
-                { id: 'chat', label: 'Chat' },
-                { id: 'sounds', label: 'Sounds' },
-                { id: 'listen', label: 'Listen' },
+                { id: 'tutor', label: 'Tutor' },
                 { id: 'speak', label: 'Speak' },
-                { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
-                { id: 'fix', label: 'Fix' },
-                { id: 'blitz', label: 'Blitz' },
-                { id: 'stories', label: 'Stories' },
-                { id: 'scenes', label: 'Scenes' },
-                { id: 'words', label: 'Words' },
+                { id: 'read', label: 'Read' },
+                {
+                  id: 'review',
+                  label: mistakes.length > 0 ? `Review (${mistakes.length})` : 'Review',
+                },
               ] as const
             ).map((tab) => {
               const active = mode === tab.id;
@@ -612,19 +596,26 @@ export default function UnifiedPracticeScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   style={[
-                    styles.modePill,
-                    {
-                      backgroundColor: active ? palette.primary : palette.surfaceGlass,
-                      borderColor: active ? palette.primary : palette.borderSubtle,
-                    },
+                    styles.pillarSegBtn,
+                    active
+                      ? [
+                          { backgroundColor: palette.surface },
+                          Platform.OS === 'web'
+                            ? ({
+                                boxShadow: '0 2px 8px rgba(14, 116, 178, 0.09)',
+                              } as unknown as ViewStyle)
+                            : null,
+                        ]
+                      : null,
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={{
-                      color: active ? palette.primaryText : palette.ink,
+                      color: active ? palette.primarySoftText : palette.inkMuted,
                       fontSize: 13,
-                      fontWeight: '700',
+                      fontWeight: active ? '800' : '600',
                     }}
                   >
                     {tab.label}
@@ -632,72 +623,49 @@ export default function UnifiedPracticeScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
         </View>
 
-        {/* MODE 0: TALK WITH SLO (Flagship Offline Voice & Text Coach) */}
-        {mode === 'chat' ? (
+        {/* PILLAR 1: TUTOR (AI Teacher Chat + Automatic Inline Grammar Fix + Roleplay Picker) */}
+        {mode === 'tutor' ? (
           <View style={styles.sectionPad}>
-            {/* Topic Selector */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chatTopicStrip}
-            >
-              {SLO_CHAT_TOPICS.map((t) => {
-                const selected = chatTopic === t.id;
-                return (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => handleSwitchChatTopic(t.id)}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    style={[
-                      styles.chatTopicChip,
-                      {
-                        backgroundColor: selected ? palette.surfaceAlt : palette.surface,
-                        borderColor: selected ? palette.primaryBright : palette.borderSubtle,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? palette.ink : palette.inkMuted,
-                        fontSize: 12.5,
-                        fontWeight: selected ? '800' : '600',
-                      }}
-                    >
-                      {t.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            {chatTurns.length <= 2 ? (
+              <View style={styles.tutorCompactHero}>
+                <SloCompanion
+                  palette={palette}
+                  size="compact"
+                  mood={chatListening ? 'curious' : chatSloMood}
+                  isSpeaking={chatSloSpeaking}
+                  onPress={() => {
+                    const lastSlo = [...chatTurns].reverse().find((c) => c.sender === 'slo');
+                    if (lastSlo) {
+                      setChatSloSpeaking(true);
+                      void speakEnglish(lastSlo.text, {
+                        onDone: () => setChatSloSpeaking(false),
+                      });
+                    }
+                  }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
+                    {profile.nativeLanguage === 'id' ? 'Guru Slo · Tutor Pribadi' : 'Teacher Slo · AI Tutor'}
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, lineHeight: 17, marginTop: 2 }}>
+                    {profile.nativeLanguage === 'id'
+                      ? 'Ketik kalimat Inggris apa saja untuk koreksi otomatis & latihan.'
+                      : 'Write or speak any English sentence for live grammar coaching.'}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
-            {/* Living Articulated Hero Slo Talking Stage */}
-            <View style={styles.chatSloStage}>
-              <SloCompanion
-                palette={palette}
-                size="medium"
-                mood={chatListening ? 'curious' : chatSloMood}
-                isSpeaking={chatSloSpeaking}
-                onPress={() => {
-                  const lastSlo = [...chatTurns].reverse().find((c) => c.sender === 'slo');
-                  if (lastSlo) {
-                    setChatSloSpeaking(true);
-                    void speakEnglish(lastSlo.text, {
-                      onDone: () => setChatSloSpeaking(false),
-                    });
-                  }
-                }}
-              />
-            </View>
-
-            {/* Conversation Thread */}
+            {/* Clean Conversation Thread (Zero Nested Boxes, Zero Duplicate Corrections) */}
             <View style={styles.chatThread}>
-              {chatTurns.map((turn) => {
+              {chatTurns.map((turn, idx) => {
                 const isSlo = turn.sender === 'slo';
+                const prevTurn = idx > 0 ? chatTurns[idx - 1] : null;
+                const prevHadInlineFix = Boolean(prevTurn && prevTurn.sender === 'user' && prevTurn.polishedText);
+
                 return (
                   <View
                     key={turn.id}
@@ -711,21 +679,18 @@ export default function UnifiedPracticeScreen() {
                         styles.chatBubble,
                         {
                           backgroundColor: isSlo ? palette.surface : palette.primary,
-                          borderColor: isSlo ? palette.borderSubtle : palette.primaryDeep,
-                          maxWidth: isSlo ? '96%' : '85%',
+                          borderColor: isSlo ? palette.borderSubtle : 'transparent',
+                          maxWidth: isSlo ? '95%' : '84%',
                         },
                       ]}
                     >
                       {isSlo ? (
                         <>
-                          {/* Teacher Header + Inline Audio Controls */}
                           <View style={styles.teacherBubbleHead}>
-                            <View style={[styles.teacherRolePill, { backgroundColor: palette.primarySoft }]}>
-                              <Text style={{ color: palette.primarySoftText, fontSize: 10.5, fontWeight: '800' }}>
-                                {profile.nativeLanguage === 'id' ? 'GURU SLO' : 'TEACHER SLO'}
-                              </Text>
-                            </View>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                              {profile.nativeLanguage === 'id' ? 'Guru Slo' : 'Teacher Slo'}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                               <Pressable
                                 onPress={() => {
                                   playTapPop();
@@ -737,7 +702,7 @@ export default function UnifiedPracticeScreen() {
                                 style={styles.chatAudioBtn}
                               >
                                 <AudioWaveIcon size={13} color={palette.primaryInk} />
-                                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '700' }}>
                                   Listen
                                 </Text>
                               </Pressable>
@@ -767,41 +732,34 @@ export default function UnifiedPracticeScreen() {
                             showTranslateToggle
                           />
 
-                          {/* Structured Teacher Explanation Box */}
-                          {turn.teacherNote ? (
-                            <View style={[styles.teacherNoteBox, { backgroundColor: palette.surfaceAlt }]}>
-                              <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
-                                {profile.nativeLanguage === 'id' ? 'CATATAN GURU' : 'TEACHER NOTE'}
-                              </Text>
-                              <Text
-                                style={{
-                                  color: palette.ink,
-                                  fontSize: 13,
-                                  lineHeight: 19,
-                                  marginTop: 3,
-                                  fontWeight: '500',
-                                }}
-                              >
-                                {turn.teacherNote}
-                              </Text>
-                            </View>
-                          ) : null}
-
-                          {/* Guided Student Practice Task */}
-                          {turn.practiceTask ? (
+                          {/* Show calm divider note ONLY when it adds new info (not duplicating user fix!) */}
+                          {((!prevHadInlineFix && turn.teacherNote) || turn.practiceTask) ? (
                             <View
                               style={[
-                                styles.teacherTaskBox,
-                                {
-                                  backgroundColor: palette.primarySoft,
-                                  borderLeftColor: palette.primaryBright,
-                                },
+                                styles.cleanTeacherFooter,
+                                { borderTopColor: palette.borderSubtle },
                               ]}
                             >
-                              <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
-                                {profile.nativeLanguage === 'id' ? 'Giliranmu: ' : 'Your turn: '}
-                                <Text style={{ fontWeight: '600' }}>{turn.practiceTask}</Text>
-                              </Text>
+                              {!prevHadInlineFix && turn.teacherNote ? (
+                                <Text
+                                  style={{
+                                    color: palette.inkMuted,
+                                    fontSize: 12.5,
+                                    lineHeight: 18,
+                                    marginBottom: turn.practiceTask ? 6 : 0,
+                                  }}
+                                >
+                                  {turn.teacherNote}
+                                </Text>
+                              ) : null}
+                              {turn.practiceTask ? (
+                                <Text style={{ color: palette.primarySoftText, fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>
+                                  {profile.nativeLanguage === 'id' ? 'Giliranmu: ' : 'Your turn: '}
+                                  <Text style={{ fontWeight: '500', color: palette.ink }}>
+                                    {turn.practiceTask}
+                                  </Text>
+                                </Text>
+                              ) : null}
                             </View>
                           ) : null}
                         </>
@@ -819,20 +777,20 @@ export default function UnifiedPracticeScreen() {
                       )}
                     </View>
 
-                    {/* Gentle Inline Teacher Correction OR Natural Praise Badge */}
+                    {/* Clean Minimal Inline Correction Strip (No heavy duplicate card) */}
                     {!isSlo && turn.polishedText ? (
                       <View
                         style={[
-                          styles.chatPolishCard,
+                          styles.cleanFixStrip,
                           {
-                            backgroundColor: palette.surface,
-                            borderColor: palette.primaryBright,
+                            borderLeftColor: palette.primaryBright,
+                            backgroundColor: palette.surfaceAlt,
                           },
                         ]}
                       >
                         <View style={styles.polishHeadRow}>
-                          <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                            {profile.nativeLanguage === 'id' ? 'KOREKSI GURU' : 'TEACHER CORRECTION'}
+                          <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800', flex: 1 }}>
+                            → “{turn.polishedText}”
                           </Text>
                           <Pressable
                             onPress={() => {
@@ -841,15 +799,9 @@ export default function UnifiedPracticeScreen() {
                             }}
                             style={styles.chatAudioBtn}
                           >
-                            <AudioWaveIcon size={12} color={palette.primaryInk} />
-                            <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                              Hear
-                            </Text>
+                            <AudioWaveIcon size={13} color={palette.primaryInk} />
                           </Pressable>
                         </View>
-                        <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '800', marginTop: 3 }}>
-                          “{turn.polishedText}”
-                        </Text>
                         {turn.tipNote ? (
                           <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
                             {turn.tipNote}
@@ -857,10 +809,10 @@ export default function UnifiedPracticeScreen() {
                         ) : null}
                       </View>
                     ) : !isSlo && turn.isNatural ? (
-                      <View style={[styles.naturalCheckPill, { backgroundColor: palette.successSoft }]}>
+                      <View style={styles.naturalMicroRow}>
                         <CheckMarkIcon size={12} color={palette.success} />
-                        <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '800' }}>
-                          {profile.nativeLanguage === 'id' ? 'Kalimat natural!' : 'Natural phrasing!'}
+                        <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '700' }}>
+                          {profile.nativeLanguage === 'id' ? 'Natural' : 'Natural phrasing'}
                         </Text>
                       </View>
                     ) : null}
@@ -871,886 +823,32 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* MODE 0B-SOUNDS: ELSA-STYLE OFFLINE PHONEME SOUND LAB */}
-        {mode === 'sounds' ? (
-          <SoundLabPanel
-            palette={palette}
-            nativeLanguage={profile.nativeLanguage}
-            bodyFontSize={type.body}
-            onActivityReward={(xp) => {
-              void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
-            }}
-          />
-        ) : null}
-
-        {/* MODE 0C: LISTENING MICRO-PODCASTS (Ear Challenge + Speed Control) */}
-        {mode === 'listen' && activePodcast ? (
+        {/* PILLAR 2: SPEAK (Unified Voice & Audio Studio: Shadow | Sounds | Listen) */}
+        {mode === 'speak' ? (
           <View style={styles.sectionPad}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chatTopicStrip}
-            >
-              {LISTENING_PODCAST_CLIPS.map((clip, i) => {
-                const selected = podIdx === i;
-                return (
-                  <Pressable
-                    key={clip.id}
-                    onPress={() => {
-                      handleStopPodcast();
-                      playTapPop();
-                      setPodIdx(i);
-                      setPodAnswer(null);
-                    }}
-                    style={[
-                      styles.chatTopicChip,
-                      {
-                        backgroundColor: selected ? palette.surfaceAlt : palette.surface,
-                        borderColor: selected ? palette.primaryBright : palette.borderSubtle,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? palette.ink : palette.inkMuted,
-                        fontSize: 12.5,
-                        fontWeight: selected ? '800' : '600',
-                      }}
-                    >
-                      {clip.level} · {clip.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <View
-              style={[
-                styles.clinicCard,
-                { backgroundColor: palette.surface, borderColor: palette.borderSubtle, marginTop: 10 },
-              ]}
-            >
-              <View style={styles.podHeadRow}>
-                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-                  {activePodcast.level} AUDIO CLIP · {activePodcast.durationLabel}
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    playTapPop();
-                    setPodHideScript((h) => !h);
-                  }}
-                >
-                  <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-                    {podHideScript ? 'Show Script' : 'Ear Challenge (Hide)'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', marginTop: 4 }}>
-                {activePodcast.title}
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 2 }}>
-                {activePodcast.context}
-              </Text>
-
-              {/* Speed + Play Controls */}
-              <View style={styles.podControlRow}>
-                <ActionButton
-                  label={podPlayingLine !== null ? 'Stop Clip' : 'Play Full Clip'}
-                  onPress={() =>
-                    podPlayingLine !== null ? handleStopPodcast() : handlePlayPodcast(0)
-                  }
-                  palette={palette}
-                  variant="primary"
-                  fontSize={14}
-                  style={{ flex: 1, minHeight: 44 }}
-                />
-                {([0.7, 0.95, 1.15] as const).map((r) => {
-                  const active = podRate === r;
-                  return (
-                    <Pressable
-                      key={r}
-                      onPress={() => {
-                        playTapPop();
-                        setPodRate(r);
-                      }}
-                      style={[
-                        styles.podSpeedBtn,
-                        {
-                          backgroundColor: active ? palette.surfaceAlt : palette.surface,
-                          borderColor: active ? palette.primaryBright : palette.borderSubtle,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: active ? palette.ink : palette.inkMuted,
-                          fontSize: 12,
-                          fontWeight: '800',
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {r === 0.95 ? '1.0x' : `${r}x`}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Live Highlighted Dialogue Script */}
-              {!podHideScript ? (
-                <View style={{ gap: 8, marginTop: 14 }}>
-                  {activePodcast.lines.map((line, i) => {
-                    const active = podPlayingLine === i;
-                    return (
-                      <Pressable
-                        key={`${activePodcast.id}-${i}`}
-                        onPress={() => handlePlayPodcast(i)}
-                        style={[
-                          styles.podLine,
-                          {
-                            backgroundColor: active ? palette.primarySoft : palette.surfaceAlt,
-                            borderColor: active ? palette.primaryBright : 'transparent',
-                          },
-                        ]}
-                      >
-                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>
-                          {line.speaker}
-                        </Text>
-                        <TappableSentence
-                          sentence={line.text}
-                          palette={palette}
-                          nativeLanguage={profile.nativeLanguage}
-                          fontSize={14}
-                          showTranslateToggle={false}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : (
-                <View style={[styles.podLine, { backgroundColor: palette.surfaceAlt, marginTop: 14 }]}>
-                  <Text style={{ color: palette.inkMuted, fontSize: 13, textAlign: 'center' }}>
-                    Transcript hidden. Press “Play Full Clip” and test your listening ears!
-                  </Text>
-                </View>
-              )}
-
-              {/* Comprehension Check */}
-              <View style={{ marginTop: 16, gap: 8 }}>
-                <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
-                  Quick Check: {activePodcast.question}
-                </Text>
-                {activePodcast.options.map((opt) => {
-                  const picked = podAnswer === opt;
-                  const isCorrect = opt === activePodcast.correctOption;
-                  return (
-                    <Pressable
-                      key={opt}
-                      onPress={() => {
-                        setPodAnswer(opt);
-                        if (isCorrect) {
-                          playSuccessChime();
-                          triggerHaptic('success');
-                          void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
-                        } else {
-                          playGentleRetry();
-                        }
-                      }}
-                      style={[
-                        styles.podOption,
-                        {
-                          backgroundColor: picked
-                            ? isCorrect
-                              ? palette.successSoft
-                              : palette.dangerSoft
-                            : palette.surfaceAlt,
-                          borderColor: picked
-                            ? isCorrect
-                              ? palette.success
-                              : palette.danger
-                            : palette.borderSubtle,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: picked
-                            ? isCorrect
-                              ? palette.successSoftText
-                              : palette.dangerSoftText
-                            : palette.ink,
-                          fontSize: 13.5,
-                          fontWeight: picked ? '800' : '600',
-                        }}
-                      >
-                        {opt}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-                {podAnswer === activePodcast.correctOption ? (
-                  <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>
-                    +20 XP & Streak lit! {activePodcast.takeaway}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        {/* MODE 0B: MISTAKE CLINIC (Targeted Error Remediation — Better than Lost Hearts!) */}
-        {mode === 'mistakes' ? (
-          <View style={styles.sectionPad}>
-            {mistakes.length === 0 ? (
-              <View
-                style={[
-                  styles.clinicCard,
-                  { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
-                ]}
-              >
-                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-                  ZERO UNRESOLVED MISTAKES
-                </Text>
-                <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800', marginTop: 6 }}>
-                  Your Mistake Clinic is spotless!
-                </Text>
-                <Text style={{ color: palette.inkMuted, fontSize: 14, lineHeight: 21, marginTop: 6 }}>
-                  Whenever you miss a challenge in a lesson, Saylo automatically captures it here with your Bahasa Indonesia grammar note so you can fix weak spots permanently—never losing hearts.
-                </Text>
-                <ActionButton
-                  label="Try a quick 60s Blitz check"
-                  onPress={() => setMode('blitz')}
-                  palette={palette}
-                  variant="primary"
-                  style={{ marginTop: 16 }}
-                />
-              </View>
-            ) : (
-              <View style={{ gap: 12 }}>
-                {mistakes.slice(0, 8).map((m) => {
-                  const tip = m.grammarTipId ? getGrammarTip(m.grammarTipId) : null;
-                  const note = tip?.l1Notes[profile.nativeLanguage];
-                  return (
-                    <View
-                      key={`${m.challengeId}-${m.createdAt}`}
-                      style={[
-                        styles.clinicCard,
-                        { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
-                      ]}
-                    >
-                      <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '800' }}>
-                        You wrote: “{m.userAnswer}”
-                      </Text>
-                      <Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', marginTop: 6 }}>
-                        Natural: “{m.expectedAnswer}”
-                      </Text>
-                      {tip ? (
-                        <Text style={{ color: palette.inkMuted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
-                          {note ?? tip.coreRule}
-                        </Text>
-                      ) : null}
-                      <View style={styles.clinicActions}>
-                        <Pressable
-                          onPress={() => {
-                            playTapPop();
-                            void speakEnglish(m.expectedAnswer);
-                          }}
-                          style={[styles.clinicListenBtn, { backgroundColor: palette.surfaceAlt }]}
-                        >
-                          <AudioWaveIcon size={15} color={palette.primaryInk} />
-                          <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
-                            Hear
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => {
-                            playSuccessChime();
-                            triggerHaptic('success');
-                            void resolveMistake(m.createdAt);
-                          }}
-                          style={[styles.clinicResolveBtn, { backgroundColor: palette.primary }]}
-                        >
-                          <CheckMarkIcon size={14} color={palette.primaryText} />
-                          <Text style={{ color: palette.primaryText, fontSize: 12.5, fontWeight: '800' }}>
-                            Got it (+15 XP)
-                          </Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        ) : null}
-
-        {/* MODE 1: SPEAK */}
-        {mode === 'speak' && activeDrill ? (
-          <View style={styles.sectionPad}>
-            <View style={styles.sloMiniRow}>
-              <SloCompanion
-                palette={palette}
-                size="medium"
-                mood={speakScore?.passed || guidedDone ? 'celebrate' : 'curious'}
-              />
-            </View>
-
-            <View style={[styles.levelRow, { backgroundColor: palette.surfaceAlt }]}>
-              {LEVELS.map((lvl) => {
-                const selected = speakLevel === lvl;
-                return (
-                  <Pressable
-                    key={lvl}
-                    onPress={() => {
-                      playTapPop();
-                      setSpeakLevel(lvl);
-                      setDrillIdx(0);
-                      setTranscript('');
-                      setGuidedDone(false);
-                    }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    style={[
-                      styles.levelBtn,
-                      { backgroundColor: selected ? palette.surface : 'transparent' },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: selected ? palette.primarySoftText : palette.inkMuted,
-                        fontSize: 12.5,
-                        fontWeight: selected ? '800' : '600',
-                      }}
-                    >
-                      {lvl}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <ShadowingExercise
-              targetSentence={activeDrill.sentence}
-              phonetic={activeDrill.phonetic}
-              stressGuide={activeDrill.stressGuide}
-              transcript={transcript}
-              guidedConfirmed={guidedDone}
-              onTranscriptCaptured={setTranscript}
-              onGuidedConfirm={() => {
-                playSuccessChime();
-                setGuidedDone(true);
-              }}
-              disabled={false}
-              palette={palette}
-              bodyFontSize={type.body}
-              smallFontSize={type.bodySmall}
-            />
-
-            <ActionButton
-              label="Next phrase →"
-              onPress={() => {
-                setDrillIdx((i) => (i + 1) % drills.length);
-                setTranscript('');
-                setGuidedDone(false);
-              }}
-              palette={palette}
-              variant="primary"
-              fontSize={type.body}
-            />
-          </View>
-        ) : null}
-
-        {/* MODE 2: AI FIX MY ENGLISH (Offline Natural Sentence Polisher) */}
-        {mode === 'fix' ? (
-          <View style={styles.sectionPad}>
-            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800' }}>
-                Fix My English
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 13.5, marginTop: 3 }}>
-                Type or speak any sentence. Get instant grammar fix + native & pro rewrites offline.
-              </Text>
-
-              <TextInput
-                value={fixInput}
-                onChangeText={setFixInput}
-                multiline
-                placeholder="Try: Yesterday I go to office and the coffee very hot"
-                placeholderTextColor={palette.inkMuted}
-                accessibilityLabel="Enter an English sentence to polish"
-                style={[
-                  styles.fixInput,
-                  {
-                    backgroundColor: palette.surfaceAlt,
-                    color: palette.ink,
-                    fontSize: type.body,
-                  },
-                ]}
-              />
-
-              <View style={styles.sampleRow}>
-                {FIX_SAMPLES.map((s) => (
-                  <Pressable
-                    key={s}
-                    onPress={() => {
-                      playTapPop();
-                      setFixInput(s);
-                      handleRunPolish(s);
-                    }}
-                    style={[styles.sampleChip, { backgroundColor: palette.accentSoft }]}
-                  >
-                    <Text numberOfLines={1} style={{ color: palette.accentSoftText, fontSize: 11.5, fontWeight: '700' }}>
-                      {s}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <View style={styles.fixActions}>
-                {supportsMic ? (
-                  <ActionButton
-                    label={fixListening ? 'Listening...' : 'Speak'}
-                    onPress={toggleFixMic}
-                    palette={palette}
-                    variant="secondary"
-                    fontSize={14}
-                    icon={<MicIcon size={16} color={palette.primarySoftText} />}
-                    style={{ flex: 0.7 }}
-                  />
-                ) : null}
-                <ActionButton
-                  label="Polish sentence"
-                  onPress={() => handleRunPolish()}
-                  disabled={fixInput.trim().length === 0}
-                  palette={palette}
-                  variant="primary"
-                  fontSize={14.5}
-                  style={{ flex: 1.3 }}
-                />
-              </View>
-            </View>
-
-            {fixResult ? (
-              <MotionReveal durationMs={200} distance={6}>
-                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.accentPop }]}>
-                  <View style={styles.rowBetween}>
-                    <Text style={{ color: palette.accent, fontSize: 13, fontWeight: '800' }}>
-                      {fixResult.scoreLabel}
-                    </Text>
-                    <Pressable
-                      onPress={() => {
-                        playTapPop();
-                        void speakEnglish(fixResult.naturalRewrite);
-                      }}
-                      style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
-                    >
-                      <AudioWaveIcon size={15} color={palette.primaryInk} />
-                      <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
-                        Hear
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <View style={[styles.rewriteBox, { backgroundColor: palette.successSoft }]}>
-                    <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '700' }}>
-                      Natural Native
-                    </Text>
-                    <Text style={{ color: palette.successSoftText, fontSize: 15.5, fontWeight: '800', marginTop: 2 }}>
-                      {fixResult.naturalRewrite}
-                    </Text>
-                  </View>
-
-                  {fixResult.proRewrite !== fixResult.naturalRewrite ? (
-                    <View style={[styles.rewriteBox, { backgroundColor: palette.primarySoft }]}>
-                      <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '700' }}>
-                        Professional Tone
-                      </Text>
-                      <Text style={{ color: palette.primarySoftText, fontSize: 15, fontWeight: '700', marginTop: 2 }}>
-                        {fixResult.proRewrite}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {fixResult.fixes.map((f, i) => (
-                    <View key={i} style={[styles.fixItem, { backgroundColor: palette.surfaceAlt }]}>
-                      <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '700' }}>
-                        "{f.original}" → "{f.fixed}"
-                      </Text>
-                      <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 2 }}>
-                        {f.reason}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </MotionReveal>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* MODE 3: 60-SECOND BLITZ REFLEX CHALLENGE */}
-        {mode === 'blitz' ? (
-          <View style={styles.sectionPad}>
-            {!blitzRunning ? (
-              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle, alignItems: 'center' }]}>
-                <View style={{ position: 'relative' }}>
-                  <SparkBurst active={blitzDone} />
-                  <SloCompanion palette={palette} size="medium" mood={blitzDone ? 'celebrate' : 'happy'} />
-                </View>
-                <Text style={{ color: palette.ink, fontSize: type.h1 - 1, fontWeight: '800', marginTop: 8 }}>
-                  {blitzDone ? `Time's up! ${blitzScore} pts` : '60-Second English Blitz'}
-                </Text>
-                <Text style={{ color: palette.inkMuted, fontSize: 14, textAlign: 'center', marginTop: 4 }}>
-                  {blitzDone
-                    ? `Personal best: ${Math.max(blitzBest, blitzScore)} pts. Beat your reflex speed!`
-                    : 'Spot natural English fast. Chain combos up to x4 before the pink bar runs out.'}
-                </Text>
-                <ActionButton
-                  label={blitzDone ? 'Play Blitz again' : 'Start 60s Blitz'}
-                  onPress={startBlitz}
-                  palette={palette}
-                  variant="primary"
-                  fontSize={type.body}
-                  style={{ marginTop: 18, width: '100%' }}
-                />
-              </View>
-            ) : (
-              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.accentPop }]}>
-                <View style={styles.rowBetween}>
-                  <Text style={{ color: palette.accent, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
-                    {blitzSeconds}s
-                  </Text>
-                  <View style={styles.comboWrap}>
-                    {blitzCombo >= 2 ? (
-                      <View style={[styles.comboBadge, { backgroundColor: palette.accentSoft }]}>
-                        <SparkStarIcon size={11} color={palette.accentPop} />
-                        <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>
-                          x{Math.min(4, blitzCombo)}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
-                      {blitzScore} pts
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={[styles.timerTrack, { backgroundColor: palette.surfaceAlt }]}>
-                  <View
-                    style={[
-                      styles.timerFill,
-                      {
-                        backgroundColor: blitzSeconds <= 15 ? palette.accentPop : palette.primaryBright,
-                        width: `${(blitzSeconds / 60) * 100}%`,
-                      },
-                    ]}
-                  />
-                </View>
-
-                <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700', marginTop: 16 }}>
-                  {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].prompt}
-                </Text>
-
-                <View style={{ gap: 10, marginTop: 12 }}>
-                  {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].options.map((opt) => (
-                    <Pressable
-                      key={opt}
-                      onPress={() => answerBlitz(opt)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.blitzOpt,
-                        {
-                          backgroundColor: palette.surfaceAlt,
-                          borderColor: palette.borderSubtle,
-                          transform: [{ scale: pressed ? 0.97 : 1 }],
-                        },
-                        Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                      ]}
-                    >
-                      <Text style={{ color: palette.ink, fontSize: 15.5, fontWeight: '700' }}>
-                        {opt}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )}
-          </View>
-        ) : null}
-
-        {/* MODE 4: INTERACTIVE TAP-ANY-WORD STORIES */}
-        {mode === 'stories' ? (
-          <View style={styles.sectionPad}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
-              {INTERACTIVE_STORIES.map((st, idx) => {
-                const active = idx === storyIdx;
-                return (
-                  <Pressable
-                    key={st.id}
-                    onPress={() => {
-                      playTapPop();
-                      setStoryIdx(idx);
-                      setTappedWord(null);
-                    }}
-                    style={[
-                      styles.sceneChip,
-                      { backgroundColor: active ? palette.primary : palette.surfaceAlt },
-                    ]}
-                  >
-                    <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13, fontWeight: '700' }}>
-                      {st.level} · {st.title.split(' ').slice(0, 2).join(' ')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <View style={styles.rowBetween}>
-                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
-                  {activeStory.level} Story · {activeStory.readTime}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Pressable
-                    onPress={() => {
-                      playTapPop();
-                      setStorySlow((s) => !s);
-                    }}
-                    style={[
-                      styles.miniAudio,
-                      {
-                        backgroundColor: storySlow ? palette.primary : palette.surfaceAlt,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: storySlow ? palette.primaryText : palette.inkMuted,
-                        fontSize: 12,
-                        fontWeight: '800',
-                      }}
-                    >
-                      {storySlow ? '0.7x' : '1.0x'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      playTapPop();
-                      void speakEnglish(activeStory.paragraphs.join(' '), { slow: storySlow });
-                    }}
-                    style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
-                  >
-                    <AudioWaveIcon size={15} color={palette.primaryInk} />
-                    <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '800' }}>
-                      Read aloud
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
-                {activeStory.title}
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2, marginBottom: 12 }}>
-                Tap any word for instant Bahasa Indonesia translation + audio
-              </Text>
-
-              {activeStory.paragraphs.map((para, pIdx) => (
-                <View key={pIdx} style={styles.storyWordFlow}>
-                  {para.split(' ').map((word, wIdx) => {
-                    const clean = word.toLowerCase().replace(/[^a-z']/g, '');
-                    const hasGloss = Boolean(activeStory.glossary[clean]);
-                    return (
-                      <Pressable
-                        key={`${pIdx}-${wIdx}`}
-                        onPress={() => handleTapStoryWord(word)}
-                        style={[
-                          styles.storyWordBtn,
-                          hasGloss ? { backgroundColor: palette.primarySoft } : null,
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: hasGloss ? palette.primarySoftText : palette.ink,
-                            fontSize: type.body + 0.5,
-                            fontWeight: hasGloss ? '700' : '500',
-                          }}
-                        >
-                          {word}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-
-              {tappedWord ? (
-                <MotionReveal durationMs={180} distance={4}>
-                  <View style={[styles.glossBanner, { backgroundColor: palette.primarySoft }]}>
-                    <Text style={{ color: palette.primarySoftText, fontSize: 14, fontWeight: '800' }}>
-                      {tappedWord.word}: {tappedWord.meaning}
-                    </Text>
-                    {tappedWord.note ? (
-                      <Text style={{ color: palette.primaryInk, fontSize: 12.5, marginTop: 2 }}>
-                        {tappedWord.note}
-                      </Text>
-                    ) : null}
-                  </View>
-                </MotionReveal>
-              ) : null}
-
-              {/* Speak Summary Line & Claim +20 XP */}
-              <View style={[styles.storySummaryBox, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                  KEY LINE TO SPEAK ALOUD
-                </Text>
-                <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 2 }}>
-                  {activeStory.speakSummaryPrompt}
-                </Text>
-                <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800', marginTop: 5 }}>
-                  “{activeStory.sampleSummary}”
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <ActionButton
-                    label="Hear key line"
-                    onPress={() => void speakEnglish(activeStory.sampleSummary, { slow: storySlow })}
-                    palette={palette}
-                    variant="secondary"
-                    fontSize={13}
-                    style={{ flex: 1, minHeight: 42, paddingVertical: 8 }}
-                  />
-                  <ActionButton
-                    label={
-                      storyCompletedIds.includes(activeStory.id)
-                        ? 'Finished'
-                        : 'Done (+20 XP)'
-                    }
-                    onPress={() => {
-                      if (!storyCompletedIds.includes(activeStory.id)) {
-                        setStoryCompletedIds((prev) => [...prev, activeStory.id]);
-                        playSuccessChime();
-                        triggerHaptic('success');
-                        void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
-                      }
-                    }}
-                    palette={palette}
-                    variant={storyCompletedIds.includes(activeStory.id) ? 'outline' : 'primary'}
-                    fontSize={13}
-                    style={{ flex: 1.2, minHeight: 42, paddingVertical: 8 }}
-                  />
-                </View>
-              </View>
-            </View>
-          </View>
-        ) : null}
-
-        {/* MODE 5: LIVE SCENES */}
-        {mode === 'scenes' ? (
-          <View style={styles.sectionPad}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
-              {orderedScenes.map((scene) => {
-                const active = scene.id === activeScene.id;
-                const stamped = lessonProgress[`scene-${scene.id}`]?.status === 'completed';
-                return (
-                  <Pressable
-                    key={scene.id}
-                    onPress={() => {
-                      playTapPop();
-                      setSelectedSceneId(scene.id);
-                    }}
-                    style={[
-                      styles.sceneChip,
-                      { backgroundColor: active ? palette.primary : palette.surfaceAlt },
-                    ]}
-                  >
-                    <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13.5, fontWeight: '700' }}>
-                      {scene.shortTab}
-                    </Text>
-                    {stamped ? (
-                      <CheckMarkIcon size={13} color={active ? palette.primaryText : palette.accentPop} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
-                {activeScene.locationLabel} · {activeScene.cefr}
-              </Text>
-              <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
-                {activeScene.title}
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 4, lineHeight: 20 }}>
-                {activeScene.realWorldOutcome}
-              </Text>
-
-              <Pressable
-                onPress={() => {
-                  playTapPop();
-                  void speakEnglish(activeScene.openingPreviewLine);
-                }}
-                style={[styles.quoteTapBox, { backgroundColor: palette.surfaceAlt }]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '600' }}>
-                    {activeScene.partnerRole}
-                  </Text>
-                  <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700', marginTop: 3 }}>
-                    "{activeScene.openingPreviewLine}"
-                  </Text>
-                </View>
-                <AudioWaveIcon size={18} color={palette.accent} />
-              </Pressable>
-
-              <ActionButton
-                label={isSceneStamped ? 'Practice again' : 'Start conversation'}
-                onPress={() => router.push(`/scene/${activeScene.id}`)}
-                palette={palette}
-                variant="primary"
-                fontSize={type.body}
-                style={{ marginTop: 16 }}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {/* MODE 6: WORDS & SURVIVAL PHRASEBOOK */}
-        {mode === 'words' ? (
-          <View style={styles.sectionPad}>
-            {/* Clean iOS Segmented Switcher: My Words | Phrasebook (30) */}
-            <View style={[styles.wordsSegment, { backgroundColor: palette.surfaceAlt }]}>
+            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
               {(
                 [
-                  { id: 'vocab', label: `My Words (${srsCards.length})` },
-                  { id: 'phrasebook', label: 'Phrasebook (30)' },
+                  { id: 'shadow', label: 'Shadow' },
+                  { id: 'sounds', label: 'Sounds' },
+                  { id: 'listen', label: 'Listen' },
                 ] as const
               ).map((seg) => {
-                const active = wordsSubTab === seg.id;
+                const active = speakSub === seg.id;
                 return (
                   <Pressable
                     key={seg.id}
                     onPress={() => {
                       playTapPop();
-                      setWordsSubTab(seg.id);
+                      setSpeakSub(seg.id);
                     }}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     style={[
-                      styles.wordsSegBtn,
-                      active
-                        ? [
-                            styles.wordsSegActive,
-                            { backgroundColor: palette.surface },
-                            Platform.OS === 'web'
-                              ? ({
-                                  boxShadow: '0 2px 8px rgba(14, 116, 178, 0.10)',
-                                } as unknown as ViewStyle)
-                              : null,
-                          ]
-                        : null,
+                      styles.subSegBtn,
+                      {
+                        borderBottomColor: active ? palette.primaryBright : 'transparent',
+                      },
                       Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                     ]}
                   >
@@ -1768,7 +866,637 @@ export default function UnifiedPracticeScreen() {
               })}
             </View>
 
-            {wordsSubTab === 'phrasebook' ? (
+            {speakSub === 'sounds' ? (
+              <View style={{ marginHorizontal: -20 }}>
+                <SoundLabPanel
+                  palette={palette}
+                  nativeLanguage={profile.nativeLanguage}
+                  bodyFontSize={type.body}
+                  onActivityReward={(xp) => {
+                    void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
+                  }}
+                />
+              </View>
+            ) : null}
+
+            {speakSub === 'listen' && activePodcast ? (
+              <>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chatTopicStrip}
+                >
+                  {LISTENING_PODCAST_CLIPS.map((clip, i) => {
+                    const selected = podIdx === i;
+                    return (
+                      <Pressable
+                        key={clip.id}
+                        onPress={() => {
+                          handleStopPodcast();
+                          playTapPop();
+                          setPodIdx(i);
+                          setPodAnswer(null);
+                        }}
+                        style={[
+                          styles.chatTopicChip,
+                          {
+                            backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+                            borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+                          },
+                          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? palette.ink : palette.inkMuted,
+                            fontSize: 12.5,
+                            fontWeight: selected ? '800' : '600',
+                          }}
+                        >
+                          {clip.level} · {clip.title}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                <View
+                  style={[
+                    styles.clinicCard,
+                    { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                  ]}
+                >
+                  <View style={styles.podHeadRow}>
+                    <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                      {activePodcast.level} · {activePodcast.durationLabel}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        playTapPop();
+                        setPodHideScript((h) => !h);
+                      }}
+                    >
+                      <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                        {podHideScript ? 'Show Script' : 'Hide Script'}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', marginTop: 4 }}>
+                    {activePodcast.title}
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 2 }}>
+                    {activePodcast.context}
+                  </Text>
+
+                  <View style={styles.podControlRow}>
+                    <ActionButton
+                      label={podPlayingLine !== null ? 'Stop Clip' : 'Play Clip'}
+                      onPress={() =>
+                        podPlayingLine !== null ? handleStopPodcast() : handlePlayPodcast(0)
+                      }
+                      palette={palette}
+                      variant="primary"
+                      fontSize={14}
+                      style={{ flex: 1, minHeight: 44 }}
+                    />
+                    {([0.7, 0.95, 1.15] as const).map((r) => {
+                      const active = podRate === r;
+                      return (
+                        <Pressable
+                          key={r}
+                          onPress={() => {
+                            playTapPop();
+                            setPodRate(r);
+                          }}
+                          style={[
+                            styles.podSpeedBtn,
+                            {
+                              backgroundColor: active ? palette.surfaceAlt : palette.surface,
+                              borderColor: active ? palette.primaryBright : palette.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: active ? palette.ink : palette.inkMuted,
+                              fontSize: 12,
+                              fontWeight: '800',
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {r === 0.95 ? '1.0x' : `${r}x`}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  {!podHideScript ? (
+                    <View style={{ gap: 8, marginTop: 14 }}>
+                      {activePodcast.lines.map((line, i) => {
+                        const active = podPlayingLine === i;
+                        return (
+                          <Pressable
+                            key={`${activePodcast.id}-${i}`}
+                            onPress={() => handlePlayPodcast(i)}
+                            style={[
+                              styles.podLine,
+                              {
+                                backgroundColor: active ? palette.primarySoft : palette.surfaceAlt,
+                                borderColor: active ? palette.primaryBright : 'transparent',
+                              },
+                            ]}
+                          >
+                            <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>
+                              {line.speaker}
+                            </Text>
+                            <TappableSentence
+                              sentence={line.text}
+                              palette={palette}
+                              nativeLanguage={profile.nativeLanguage}
+                              fontSize={14}
+                              showTranslateToggle={false}
+                            />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <View style={[styles.podLine, { backgroundColor: palette.surfaceAlt, marginTop: 14 }]}>
+                      <Text style={{ color: palette.inkMuted, fontSize: 13, textAlign: 'center' }}>
+                        Transcript hidden. Press Play Clip to test your listening!
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={{ marginTop: 16, gap: 8 }}>
+                    <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
+                      Quick Check: {activePodcast.question}
+                    </Text>
+                    {activePodcast.options.map((opt) => {
+                      const picked = podAnswer === opt;
+                      const isCorrect = opt === activePodcast.correctOption;
+                      return (
+                        <Pressable
+                          key={opt}
+                          onPress={() => {
+                            setPodAnswer(opt);
+                            if (isCorrect) {
+                              playSuccessChime();
+                              triggerHaptic('success');
+                              void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
+                            } else {
+                              playGentleRetry();
+                            }
+                          }}
+                          style={[
+                            styles.podOption,
+                            {
+                              backgroundColor: picked
+                                ? isCorrect
+                                  ? palette.successSoft
+                                  : palette.dangerSoft
+                                : palette.surfaceAlt,
+                              borderColor: picked
+                                ? isCorrect
+                                  ? palette.success
+                                  : palette.danger
+                                : palette.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: picked
+                                ? isCorrect
+                                  ? palette.successSoftText
+                                  : palette.dangerSoftText
+                                : palette.ink,
+                              fontSize: 13.5,
+                              fontWeight: picked ? '800' : '600',
+                            }}
+                          >
+                            {opt}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                    {podAnswer === activePodcast.correctOption ? (
+                      <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>
+                        +20 XP & Streak lit! {activePodcast.takeaway}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              </>
+            ) : null}
+
+            {speakSub === 'shadow' && activeDrill ? (
+              <>
+                <View style={[styles.levelRow, { backgroundColor: palette.surfaceAlt }]}>
+                  {LEVELS.map((lvl) => {
+                    const selected = speakLevel === lvl;
+                    return (
+                      <Pressable
+                        key={lvl}
+                        onPress={() => {
+                          playTapPop();
+                          setSpeakLevel(lvl);
+                          setDrillIdx(0);
+                          setTranscript('');
+                          setGuidedDone(false);
+                        }}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected }}
+                        style={[
+                          styles.levelBtn,
+                          { backgroundColor: selected ? palette.surface : 'transparent' },
+                          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? palette.primarySoftText : palette.inkMuted,
+                            fontSize: 12.5,
+                            fontWeight: selected ? '800' : '600',
+                          }}
+                        >
+                          {lvl}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <ShadowingExercise
+                  targetSentence={activeDrill.sentence}
+                  phonetic={activeDrill.phonetic}
+                  stressGuide={activeDrill.stressGuide}
+                  transcript={transcript}
+                  guidedConfirmed={guidedDone}
+                  onTranscriptCaptured={setTranscript}
+                  onGuidedConfirm={() => {
+                    playSuccessChime();
+                    setGuidedDone(true);
+                  }}
+                  disabled={false}
+                  palette={palette}
+                  bodyFontSize={type.body}
+                  smallFontSize={type.bodySmall}
+                />
+
+                <ActionButton
+                  label="Next phrase →"
+                  onPress={() => {
+                    setDrillIdx((i) => (i + 1) % drills.length);
+                    setTranscript('');
+                    setGuidedDone(false);
+                  }}
+                  palette={palette}
+                  variant="primary"
+                  fontSize={type.body}
+                />
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* PILLAR 3: READ (Unified Reading & Reflex: Stories | 60s Blitz) */}
+        {mode === 'read' ? (
+          <View style={styles.sectionPad}>
+            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
+              {(
+                [
+                  { id: 'stories', label: 'Stories (A1–C1)' },
+                  { id: 'blitz', label: '60s Blitz' },
+                ] as const
+              ).map((seg) => {
+                const active = readSub === seg.id;
+                return (
+                  <Pressable
+                    key={seg.id}
+                    onPress={() => {
+                      playTapPop();
+                      setReadSub(seg.id);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.subSegBtn,
+                      {
+                        borderBottomColor: active ? palette.primaryBright : 'transparent',
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? palette.primarySoftText : palette.inkMuted,
+                        fontSize: 13,
+                        fontWeight: active ? '800' : '600',
+                      }}
+                    >
+                      {seg.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {readSub === 'blitz' ? (
+              !blitzRunning ? (
+                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle, alignItems: 'center' }]}>
+                  <View style={{ position: 'relative' }}>
+                    <SparkBurst active={blitzDone} />
+                    <SloCompanion palette={palette} size="compact" mood={blitzDone ? 'celebrate' : 'happy'} />
+                  </View>
+                  <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 8 }}>
+                    {blitzDone ? `Time's up! ${blitzScore} pts` : '60-Second Blitz'}
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 13.5, textAlign: 'center', marginTop: 4 }}>
+                    {blitzDone
+                      ? `Best: ${Math.max(blitzBest, blitzScore)} pts`
+                      : 'Spot natural English fast and build combo streaks.'}
+                  </Text>
+                  <ActionButton
+                    label={blitzDone ? 'Play again' : 'Start 60s Blitz'}
+                    onPress={startBlitz}
+                    palette={palette}
+                    variant="primary"
+                    fontSize={type.body}
+                    style={{ marginTop: 16, width: '100%' }}
+                  />
+                </View>
+              ) : (
+                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.accentPop }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ color: palette.accent, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                      {blitzSeconds}s
+                    </Text>
+                    <View style={styles.comboWrap}>
+                      {blitzCombo >= 2 ? (
+                        <View style={[styles.comboBadge, { backgroundColor: palette.accentSoft }]}>
+                          <SparkStarIcon size={11} color={palette.accentPop} />
+                          <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>
+                            x{Math.min(4, blitzCombo)}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                        {blitzScore} pts
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.timerTrack, { backgroundColor: palette.surfaceAlt }]}>
+                    <View
+                      style={[
+                        styles.timerFill,
+                        {
+                          backgroundColor: blitzSeconds <= 15 ? palette.accentPop : palette.primaryBright,
+                          width: `${(blitzSeconds / 60) * 100}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700', marginTop: 16 }}>
+                    {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].prompt}
+                  </Text>
+
+                  <View style={{ gap: 10, marginTop: 12 }}>
+                    {BLITZ_DECK[blitzIdx % BLITZ_DECK.length].options.map((opt) => (
+                      <Pressable
+                        key={opt}
+                        onPress={() => answerBlitz(opt)}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          styles.blitzOpt,
+                          {
+                            backgroundColor: palette.surfaceAlt,
+                            borderColor: palette.borderSubtle,
+                            transform: [{ scale: pressed ? 0.97 : 1 }],
+                          },
+                          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                        ]}
+                      >
+                        <Text style={{ color: palette.ink, fontSize: 15.5, fontWeight: '700' }}>
+                          {opt}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )
+            ) : (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
+                  {INTERACTIVE_STORIES.map((st, idx) => {
+                    const active = idx === storyIdx;
+                    return (
+                      <Pressable
+                        key={st.id}
+                        onPress={() => {
+                          playTapPop();
+                          setStoryIdx(idx);
+                          setTappedWord(null);
+                        }}
+                        style={[
+                          styles.sceneChip,
+                          { backgroundColor: active ? palette.primary : palette.surfaceAlt },
+                        ]}
+                      >
+                        <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13, fontWeight: '700' }}>
+                          {st.level} · {st.title.split(' ').slice(0, 2).join(' ')}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
+                      {activeStory.level} · {activeStory.readTime}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Pressable
+                        onPress={() => {
+                          playTapPop();
+                          setStorySlow((s) => !s);
+                        }}
+                        style={[
+                          styles.miniAudio,
+                          {
+                            backgroundColor: storySlow ? palette.primary : palette.surfaceAlt,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: storySlow ? palette.primaryText : palette.inkMuted,
+                            fontSize: 12,
+                            fontWeight: '800',
+                          }}
+                        >
+                          {storySlow ? '0.7x' : '1.0x'}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          playTapPop();
+                          void speakEnglish(activeStory.paragraphs.join(' '), { slow: storySlow });
+                        }}
+                        style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
+                      >
+                        <AudioWaveIcon size={15} color={palette.primaryInk} />
+                        <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '800' }}>
+                          Listen
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
+                    {activeStory.title}
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2, marginBottom: 12 }}>
+                    Tap any word to hear & translate
+                  </Text>
+
+                  {activeStory.paragraphs.map((para, pIdx) => (
+                    <View key={pIdx} style={styles.storyWordFlow}>
+                      {para.split(' ').map((word, wIdx) => {
+                        const clean = word.toLowerCase().replace(/[^a-z']/g, '');
+                        const hasGloss = Boolean(activeStory.glossary[clean]);
+                        return (
+                          <Pressable
+                            key={`${pIdx}-${wIdx}`}
+                            onPress={() => handleTapStoryWord(word)}
+                            style={[
+                              styles.storyWordBtn,
+                              hasGloss ? { backgroundColor: palette.primarySoft } : null,
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                color: hasGloss ? palette.primarySoftText : palette.ink,
+                                fontSize: type.body + 0.5,
+                                fontWeight: hasGloss ? '700' : '500',
+                              }}
+                            >
+                              {word}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
+
+                  {tappedWord ? (
+                    <MotionReveal durationMs={180} distance={4}>
+                      <View style={[styles.glossBanner, { backgroundColor: palette.primarySoft }]}>
+                        <Text style={{ color: palette.primarySoftText, fontSize: 14, fontWeight: '800' }}>
+                          {tappedWord.word}: {tappedWord.meaning}
+                        </Text>
+                        {tappedWord.note ? (
+                          <Text style={{ color: palette.primaryInk, fontSize: 12.5, marginTop: 2 }}>
+                            {tappedWord.note}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </MotionReveal>
+                  ) : null}
+
+                  <View style={[styles.storySummaryBox, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+                    <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                      KEY LINE TO SPEAK
+                    </Text>
+                    <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800', marginTop: 4 }}>
+                      “{activeStory.sampleSummary}”
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <ActionButton
+                        label="Hear"
+                        onPress={() => void speakEnglish(activeStory.sampleSummary, { slow: storySlow })}
+                        palette={palette}
+                        variant="secondary"
+                        fontSize={13}
+                        style={{ flex: 0.9, minHeight: 42, paddingVertical: 8 }}
+                      />
+                      <ActionButton
+                        label={
+                          storyCompletedIds.includes(activeStory.id)
+                            ? 'Finished'
+                            : 'Done (+20 XP)'
+                        }
+                        onPress={() => {
+                          if (!storyCompletedIds.includes(activeStory.id)) {
+                            setStoryCompletedIds((prev) => [...prev, activeStory.id]);
+                            playSuccessChime();
+                            triggerHaptic('success');
+                            void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
+                          }
+                        }}
+                        palette={palette}
+                        variant={storyCompletedIds.includes(activeStory.id) ? 'outline' : 'primary'}
+                        fontSize={13}
+                        style={{ flex: 1.3, minHeight: 42, paddingVertical: 8 }}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
+        ) : null}
+
+        {/* PILLAR 4: REVIEW (Unified Memory Hub: Words | Phrases | Mistakes) */}
+        {mode === 'review' ? (
+          <View style={styles.sectionPad}>
+            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
+              {(
+                [
+                  { id: 'words', label: `Words (${srsCards.length})` },
+                  { id: 'phrases', label: 'Phrases' },
+                  { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
+                ] as const
+              ).map((seg) => {
+                const active = reviewSub === seg.id;
+                return (
+                  <Pressable
+                    key={seg.id}
+                    onPress={() => {
+                      playTapPop();
+                      setReviewSub(seg.id);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.subSegBtn,
+                      {
+                        borderBottomColor: active ? palette.primaryBright : 'transparent',
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: active ? palette.primarySoftText : palette.inkMuted,
+                        fontSize: 13,
+                        fontWeight: active ? '800' : '600',
+                      }}
+                    >
+                      {seg.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {reviewSub === 'phrases' ? (
               <PhrasebookPanel
                 palette={palette}
                 nativeLanguage={profile.nativeLanguage}
@@ -1776,6 +1504,90 @@ export default function UnifiedPracticeScreen() {
                   void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
                 }}
               />
+            ) : reviewSub === 'mistakes' ? (
+              mistakes.length === 0 ? (
+                <View
+                  style={[
+                    styles.clinicCard,
+                    { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                  ]}
+                >
+                  <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                    ALL CLEAR
+                  </Text>
+                  <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', marginTop: 4 }}>
+                    Zero unresolved mistakes
+                  </Text>
+                  <Text style={{ color: palette.inkMuted, fontSize: 13.5, lineHeight: 20, marginTop: 4 }}>
+                    Missed answers from lessons appear here automatically with explanations so you can master weak spots.
+                  </Text>
+                  <ActionButton
+                    label="Try 60s Blitz"
+                    onPress={() => {
+                      setMode('read');
+                      setReadSub('blitz');
+                    }}
+                    palette={palette}
+                    variant="primary"
+                    style={{ marginTop: 14 }}
+                  />
+                </View>
+              ) : (
+                <View style={{ gap: 10 }}>
+                  {mistakes.slice(0, 8).map((m) => {
+                    const tip = m.grammarTipId ? getGrammarTip(m.grammarTipId) : null;
+                    const note = tip?.l1Notes[profile.nativeLanguage];
+                    return (
+                      <View
+                        key={`${m.challengeId}-${m.createdAt}`}
+                        style={[
+                          styles.clinicCard,
+                          { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                        ]}
+                      >
+                        <Text style={{ color: palette.danger, fontSize: 12, fontWeight: '700' }}>
+                          You wrote: “{m.userAnswer}”
+                        </Text>
+                        <Text style={{ color: palette.ink, fontSize: 15.5, fontWeight: '800', marginTop: 4 }}>
+                          Natural: “{m.expectedAnswer}”
+                        </Text>
+                        {tip ? (
+                          <Text style={{ color: palette.inkMuted, fontSize: 13, lineHeight: 19, marginTop: 4 }}>
+                            {note ?? tip.coreRule}
+                          </Text>
+                        ) : null}
+                        <View style={styles.clinicActions}>
+                          <Pressable
+                            onPress={() => {
+                              playTapPop();
+                              void speakEnglish(m.expectedAnswer);
+                            }}
+                            style={[styles.clinicListenBtn, { backgroundColor: palette.surfaceAlt }]}
+                          >
+                            <AudioWaveIcon size={15} color={palette.primaryInk} />
+                            <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                              Hear
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => {
+                              playSuccessChime();
+                              triggerHaptic('success');
+                              void resolveMistake(m.createdAt);
+                            }}
+                            style={[styles.clinicResolveBtn, { backgroundColor: palette.primary }]}
+                          >
+                            <CheckMarkIcon size={14} color={palette.primaryText} />
+                            <Text style={{ color: palette.primaryText, fontSize: 12.5, fontWeight: '800' }}>
+                              Got it (+15 XP)
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )
             ) : (
               <>
                 {/* Compact Mastery Overview Bar */}
@@ -1950,8 +1762,13 @@ export default function UnifiedPracticeScreen() {
               </View>
             ) : null}
 
-            <View style={{ gap: 8 }}>
-              {visibleCards.map((card) => {
+            <View
+              style={[
+                styles.wordGroupCard,
+                { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+              ]}
+            >
+              {visibleCards.map((card, cIdx) => {
                 const mastered = card.reps >= 2;
                 return (
                   <Pressable
@@ -1961,18 +1778,15 @@ export default function UnifiedPracticeScreen() {
                       void speakEnglish(card.exampleSentence);
                     }}
                     style={({ pressed }) => [
-                      styles.wordCardItem,
-                      {
-                        backgroundColor: palette.surface,
-                        borderColor: mastered ? palette.primaryBright : palette.borderSubtle,
-                        opacity: pressed ? 0.82 : 1,
-                      },
+                      styles.wordGroupRow,
+                      cIdx > 0 ? { borderTopWidth: 1, borderTopColor: palette.borderSubtle } : null,
+                      { opacity: pressed ? 0.72 : 1 },
                       Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                     ]}
                   >
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '800' }}>
+                        <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700' }}>
                           {card.term}
                         </Text>
                         {mastered ? (
@@ -1997,7 +1811,7 @@ export default function UnifiedPracticeScreen() {
       </ScrollView>
 
       {/* STICKY LIQUID-GLASS CHAT COMPOSER (Anchored smoothly above floating bottom dock!) */}
-      {mode === 'chat' ? (
+      {mode === 'tutor' ? (
         <View
           style={[
             styles.stickyComposerWrap,
@@ -2132,6 +1946,120 @@ export default function UnifiedPracticeScreen() {
         summary={chatCoachSummary}
         palette={palette}
       />
+
+      {/* CLEAN TOPIC & ROLEPLAY SCENES BOTTOM SHEET */}
+      <Modal
+        visible={topicSheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTopicSheetOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setTopicSheetOpen(false)} />
+          <View
+            style={[
+              styles.sheetCard,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
+            <View style={styles.sheetHead}>
+              <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800' }}>
+                Tutor Focus & Roleplay
+              </Text>
+              <Pressable
+                onPress={() => setTopicSheetOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close topic selector"
+                style={[styles.sheetCloseBtn, { backgroundColor: palette.surfaceAlt }]}
+              >
+                <CloseIcon size={16} color={palette.ink} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 20 }}>
+              <View style={{ gap: 6 }}>
+                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '800' }}>
+                  TEACHER TOPICS
+                </Text>
+                <View style={styles.topicChipGrid}>
+                  {SLO_CHAT_TOPICS.map((t) => {
+                    const selected = chatTopic === t.id;
+                    return (
+                      <Pressable
+                        key={t.id}
+                        onPress={() => {
+                          handleSwitchChatTopic(t.id);
+                          setTopicSheetOpen(false);
+                        }}
+                        style={[
+                          styles.sheetTopicChip,
+                          {
+                            backgroundColor: selected ? palette.primarySoft : palette.surfaceAlt,
+                            borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+                          },
+                          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? palette.primarySoftText : palette.ink,
+                            fontSize: 13,
+                            fontWeight: selected ? '800' : '600',
+                          }}
+                        >
+                          {t.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ gap: 6 }}>
+                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '800' }}>
+                  REAL-WORLD ROLEPLAY SCENES ({orderedScenes.length})
+                </Text>
+                <View style={[styles.sceneGroupBox, { borderColor: palette.borderSubtle }]}>
+                  {orderedScenes.map((scene, sIdx) => {
+                    const stamped = lessonProgress[`scene-${scene.id}`]?.status === 'completed';
+                    return (
+                      <Pressable
+                        key={scene.id}
+                        onPress={() => {
+                          playTapPop();
+                          setTopicSheetOpen(false);
+                          router.push(`/scene/${scene.id}`);
+                        }}
+                        style={({ pressed }) => [
+                          styles.sceneListRow,
+                          sIdx > 0 ? { borderTopWidth: 1, borderTopColor: palette.borderSubtle } : null,
+                          { opacity: pressed ? 0.72 : 1 },
+                          Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                        ]}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '700' }}>
+                            {scene.shortTab}
+                          </Text>
+                          <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 1 }}>
+                            {scene.locationLabel} · {scene.cefr}
+                          </Text>
+                        </View>
+                        {stamped ? (
+                          <CheckMarkIcon size={14} color={palette.accentPop} />
+                        ) : (
+                          <ChevronRightIcon size={15} color={palette.inkMuted} />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -2161,10 +2089,134 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  topicTriggerPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  pillarSegment: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    borderRadius: 14,
+    padding: 3,
+    gap: 2,
+  },
+  pillarSegBtn: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  subSegment: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    gap: 18,
+    marginBottom: 2,
+  },
+  subSegBtn: {
+    paddingVertical: 8,
+    borderBottomWidth: 2,
+    marginBottom: -1,
+  },
+  wordGroupCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  wordGroupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+  },
+  tutorCompactHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 2,
+  },
+  cleanTeacherFooter: {
+    borderTopWidth: 1,
+    marginTop: 10,
+    paddingTop: 9,
+  },
+  cleanFixStrip: {
+    maxWidth: '90%',
+    borderLeftWidth: 3,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  naturalMicroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 43, 71, 0.34)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    maxHeight: '78%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topicChipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sheetTopicChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  sceneGroupBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  sceneListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   modeStrip: {
     paddingHorizontal: 20,

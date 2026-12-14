@@ -15,7 +15,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { SettingsModalSheet } from '../../src/components/ui/SettingsModalSheet';
 import { SkillRadarChart } from '../../src/components/ui/SkillRadarChart';
-import { FlameIcon, ShieldFreezeIcon } from '../../src/components/ui/StreakIcons';
+import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import {
   AwardMedalIcon,
@@ -24,6 +24,7 @@ import {
   CloseIcon,
   CompassIcon,
   SettingsIcon,
+  SparkStarIcon,
 } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
@@ -42,7 +43,7 @@ const DISPLAY_FONT =
 
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
-type ActiveSheet = 'none' | 'settings' | 'streak' | 'milestones' | 'passport';
+type ActiveSheet = 'none' | 'settings' | 'streak' | 'milestones' | 'passport' | 'skills';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -104,9 +105,6 @@ export default function ProfileScreen() {
       MASTERY_STEPS[0],
     [lessonProgress]
   );
-
-  const milestonePct = Math.round((achievedCount / MASTERY_STEPS.length) * 100);
-  const passportPct = Math.round((stampedScenesCount / LIVE_SCENES.length) * 100);
 
   const handleConfirmReset = async () => {
     await resetAllData();
@@ -185,8 +183,13 @@ export default function ProfileScreen() {
             </Text>
           </View>
 
-          {/* 2026 Asymmetric Bento Stats Grid (Featured Streak Tile + Stacked Lessons & XP) */}
-          <View style={styles.bentoStatsRow}>
+          {/* Surface 1: Single Unified 3-Column Hairline Stat Bar */}
+          <View
+            style={[
+              styles.unifiedStatBar,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
             <Pressable
               onPress={() => {
                 playTapPop();
@@ -196,75 +199,52 @@ export default function ProfileScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open streak hub"
               style={({ pressed }) => [
-                styles.bentoStreakHero,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: streakSnap.practicedToday
-                    ? palette.accentPop
-                    : palette.borderSubtle,
-                  opacity: pressed ? 0.86 : 1,
-                  transform: [{ scale: pressed ? 0.985 : 1 }],
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      cursor: 'pointer',
-                      transition: 'transform 120ms cubic-bezier(0.23, 1, 0.32, 1)',
-                    } as unknown as ViewStyle)
-                  : null,
+                styles.statCol,
+                { opacity: pressed ? 0.72 : 1 },
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
               ]}
             >
-              <View style={styles.bentoHeroTop}>
-                <FlameIcon size={22} lit={streakSnap.practicedToday} />
-                <View style={[styles.bentoShieldChip, { backgroundColor: palette.primarySoft }]}>
-                  <ShieldFreezeIcon size={12} color={palette.primaryInk} />
-                  <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
-                    {streakSnap.freezesAvailable}
-                  </Text>
-                </View>
-              </View>
-              <View style={{ marginTop: 10 }}>
-                <Text style={[styles.bentoHeroNum, { color: palette.accentPop }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <FlameIcon size={16} lit={streakSnap.practicedToday} />
+                <Text
+                  style={[
+                    styles.statVal,
+                    { color: streakSnap.practicedToday ? palette.accentPop : palette.ink },
+                  ]}
+                >
                   {streakSnap.displayStreak}d
                 </Text>
-                <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800', marginTop: 1 }}>
-                  Daily Streak ›
-                </Text>
-                <Text style={{ color: palette.inkMuted, fontSize: 11, marginTop: 1 }}>
-                  Best {streakSnap.longestStreak}d · {streakSnap.tierLabel}
-                </Text>
               </View>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Streak ›</Text>
             </Pressable>
 
-            <View style={styles.bentoRightCol}>
-              <View
-                style={[
-                  styles.bentoMiniStat,
-                  { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
-                ]}
-              >
-                <Text style={[styles.statVal, { color: palette.primaryInk }]}>
-                  {achievedCount}/{MASTERY_STEPS.length}
-                </Text>
-                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>CEFR Lessons</Text>
-              </View>
+            <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
 
-              <View
-                style={[
-                  styles.bentoMiniStat,
-                  { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
-                ]}
-              >
-                <Text style={[styles.statVal, { color: palette.ink }]}>
-                  {profile.totalXp} XP
-                </Text>
-                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total Earned</Text>
-              </View>
+            <View style={styles.statCol}>
+              <Text style={[styles.statVal, { color: palette.primaryInk }]}>
+                {achievedCount}/{MASTERY_STEPS.length}
+              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Lessons</Text>
+            </View>
+
+            <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
+
+            <View style={styles.statCol}>
+              <Text style={[styles.statVal, { color: palette.ink }]}>
+                {profile.totalXp}
+              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total XP</Text>
             </View>
           </View>
         </View>
 
-        {/* Compact 2-Card Progress Shelf */}
-        <View style={styles.summaryRow}>
+        {/* Surface 2: Single Unified iOS Grouped Progress Card */}
+        <View
+          style={[
+            styles.groupedListCard,
+            { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+          ]}
+        >
           <Pressable
             onPress={() => {
               playTapPop();
@@ -274,38 +254,24 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="View all 50 CEFR milestones"
             style={({ pressed }) => [
-              styles.summaryTile,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
-                opacity: pressed ? 0.84 : 1,
-                transform: [{ scale: pressed ? 0.985 : 1 }],
-              },
+              styles.groupRow,
+              { opacity: pressed ? 0.72 : 1 },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
-            <View style={styles.summaryTileTop}>
-              <View style={[styles.summaryIconBox, { backgroundColor: palette.primarySoft }]}>
-                <AwardMedalIcon size={17} color={palette.primaryInk} />
-              </View>
-              <ChevronRightIcon size={15} color={palette.inkMuted} />
+            <View style={[styles.rowIconCircle, { backgroundColor: palette.primarySoft }]}>
+              <AwardMedalIcon size={17} color={palette.primaryInk} />
             </View>
-            <Text style={[styles.summaryTitle, { color: palette.ink }]}>Milestones</Text>
-            <Text style={[styles.summaryMeta, { color: palette.primaryInk }]}>
-              {achievedCount} of {MASTERY_STEPS.length}
-            </Text>
-            <View style={[styles.miniBarTrack, { backgroundColor: palette.surfaceAlt }]}>
-              <View
-                style={[
-                  styles.miniBarFill,
-                  {
-                    backgroundColor: palette.primaryBright,
-                    width: `${Math.max(6, milestonePct)}%`,
-                  },
-                ]}
-              />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>Milestones</Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
+                {achievedCount} of {MASTERY_STEPS.length} CEFR steps completed
+              </Text>
             </View>
+            <ChevronRightIcon size={16} color={palette.inkMuted} />
           </Pressable>
+
+          <View style={[styles.rowDivider, { backgroundColor: palette.borderSubtle }]} />
 
           <Pressable
             onPress={() => {
@@ -316,56 +282,54 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="View real-world scenes passport"
             style={({ pressed }) => [
-              styles.summaryTile,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
-                opacity: pressed ? 0.84 : 1,
-                transform: [{ scale: pressed ? 0.985 : 1 }],
-              },
+              styles.groupRow,
+              { opacity: pressed ? 0.72 : 1 },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
-            <View style={styles.summaryTileTop}>
-              <View style={[styles.summaryIconBox, { backgroundColor: palette.accentSoft }]}>
-                <CompassIcon size={17} color={palette.accentPop} />
-              </View>
-              <ChevronRightIcon size={15} color={palette.inkMuted} />
+            <View style={[styles.rowIconCircle, { backgroundColor: palette.accentSoft }]}>
+              <CompassIcon size={17} color={palette.accentPop} />
             </View>
-            <Text style={[styles.summaryTitle, { color: palette.ink }]}>Passport</Text>
-            <Text style={[styles.summaryMeta, { color: palette.accent }]}>
-              {stampedScenesCount} of {LIVE_SCENES.length} scenes
-            </Text>
-            <View style={[styles.miniBarTrack, { backgroundColor: palette.surfaceAlt }]}>
-              <View
-                style={[
-                  styles.miniBarFill,
-                  {
-                    backgroundColor: palette.accentPop,
-                    width: `${Math.max(6, passportPct)}%`,
-                  },
-                ]}
-              />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>
+                Roleplay Passport
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
+                {stampedScenesCount} of {LIVE_SCENES.length} conversation stamps
+              </Text>
             </View>
+            <ChevronRightIcon size={16} color={palette.inkMuted} />
           </Pressable>
-        </View>
 
-        {/* Clean 5-Pillar CEFR Skill Radar Card */}
-        <View
-          style={[
-            styles.radarCard,
-            { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
-          ]}
-        >
-          <View style={styles.cardHead}>
-            <Text style={{ color: palette.ink, fontSize: type.h3, fontWeight: '800' }}>
-              Skill Balance
-            </Text>
-            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-              {readiness.overallPercent}% ready
-            </Text>
-          </View>
-          <SkillRadarChart scores={skillRadar} palette={palette} />
+          <View style={[styles.rowDivider, { backgroundColor: palette.borderSubtle }]} />
+
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setActiveSheet('skills');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View 5-pillar CEFR skill balance"
+            style={({ pressed }) => [
+              styles.groupRow,
+              { opacity: pressed ? 0.72 : 1 },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={[styles.rowIconCircle, { backgroundColor: palette.primarySoft }]}>
+              <SparkStarIcon size={16} color={palette.primaryInk} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>
+                Skill Balance
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
+                {readiness.overallPercent}% CEFR readiness radar
+              </Text>
+            </View>
+            <ChevronRightIcon size={16} color={palette.inkMuted} />
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -599,6 +563,45 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* SKILL BALANCE RADAR SHEET */}
+      <Modal
+        visible={activeSheet === 'skills'}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveSheet('none')}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSheet('none')} />
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', fontFamily: DISPLAY_FONT }}>
+                  Skill Balance
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2 }}>
+                  {readiness.overallPercent}% overall CEFR readiness
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setActiveSheet('none')}
+                accessibilityRole="button"
+                accessibilityLabel="Close skill balance"
+                style={[styles.closeCircle, { backgroundColor: palette.surfaceAlt }]}
+              >
+                <CloseIcon size={17} color={palette.ink} />
+              </Pressable>
+            </View>
+            <SkillRadarChart scores={skillRadar} palette={palette} />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -640,52 +643,26 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  bentoStatsRow: {
+  unifiedStatBar: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'center',
     width: '100%',
-    marginTop: 16,
-  },
-  bentoStreakHero: {
-    flex: 1.35,
+    marginTop: 18,
     borderRadius: 20,
     borderWidth: 1,
-    padding: 14,
-    justifyContent: 'space-between',
+    paddingVertical: 14,
   },
-  bentoHeroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  bentoShieldChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  bentoHeroNum: {
-    fontSize: 24,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    lineHeight: 28,
-  },
-  bentoRightCol: {
+  statCol: {
     flex: 1,
-    gap: 8,
-  },
-  bentoMiniStat: {
-    flex: 1,
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    alignItems: 'center',
     justifyContent: 'center',
   },
+  statDivider: {
+    width: 1,
+    height: 28,
+  },
   statVal: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
@@ -694,59 +671,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  summaryTile: {
-    flex: 1,
-    borderRadius: 20,
+  groupedListCard: {
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 14,
+    overflow: 'hidden',
   },
-  summaryTileTop: {
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    gap: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
   },
-  summaryIconBox: {
-    width: 34,
-    height: 34,
+  rowIconCircle: {
+    width: 36,
+    height: 36,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  summaryMeta: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  miniBarTrack: {
-    height: 5,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 10,
-  },
-  miniBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  radarCard: {
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 16,
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
+  rowDivider: {
+    height: 1,
+    marginLeft: 65,
   },
   modalBackdrop: {
     flex: 1,

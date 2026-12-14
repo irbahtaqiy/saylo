@@ -84,8 +84,7 @@ export function TappableSentence({
                 styles.wordBtn,
                 {
                   backgroundColor: active ? palette.primarySoft : 'transparent',
-                  borderBottomColor: active ? palette.primaryBright : palette.borderControl,
-                  opacity: pressed ? 0.72 : 1,
+                  opacity: pressed ? 0.65 : 1,
                 },
                 Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
               ]}
@@ -184,16 +183,14 @@ const styles = StyleSheet.create({
   wordFlow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: 6,
-    rowGap: 5,
+    columnGap: 4,
+    rowGap: 2,
     alignItems: 'baseline',
   },
   wordBtn: {
-    borderBottomWidth: 1.5,
-    borderStyle: 'dotted',
     borderRadius: 6,
     paddingHorizontal: 2,
-    paddingBottom: 1,
+    paddingVertical: 1,
   },
   glossCard: {
     marginTop: 10,

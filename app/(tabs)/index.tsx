@@ -15,15 +15,14 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { GrammarGuideSheet } from '../../src/components/learn/GrammarGuideSheet';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
-import { FlameIcon, ShieldFreezeIcon, StreakGoalRing } from '../../src/components/ui/StreakIcons';
+import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon } from '../../src/components/ui/SayloIcons';
+import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
 import {
   getStepsForLevel,
   getStepSpeakSentence,
   getUnitsForLevel,
-  LEVEL_TRACK_GOALS,
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
 import { computeStreakSnapshot } from '../../src/engine/streak';
@@ -48,7 +47,6 @@ export default function LearnHomeScreen() {
   const profile = useSayloStore((s) => s.profile);
   const lessonProgress = useSayloStore((s) => s.lessonProgress);
   const dailyActivity = useSayloStore((s) => s.dailyActivity);
-  const updateProfile = useSayloStore((s) => s.updateProfile);
   const logPracticeActivity = useSayloStore((s) => s.logPracticeActivity);
 
   const palette = getPalette(profile.themeMode);
@@ -78,7 +76,6 @@ export default function LearnHomeScreen() {
   const todayIdiom = useMemo(() => getExpressionOfTheDay(), []);
   const questsDoneCount = streakSnap.dailyQuests.filter((q) => q.completed).length;
 
-  const trackMeta = LEVEL_TRACK_GOALS[activeLevel];
   const steps = useMemo(() => getStepsForLevel(activeLevel), [activeLevel]);
   const units = useMemo(() => getUnitsForLevel(activeLevel), [activeLevel]);
 
@@ -123,11 +120,11 @@ export default function LearnHomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* UPPER LIVING MASCOT SKY — Slo is the Hero Centerpiece Object */}
+        {/* UPPER LIVING MASCOT SKY — Clean & Airy Hero */}
         <View style={styles.skyStage}>
-          <LuminousBackdrop palette={palette} height={380} variant="hero" />
+          <LuminousBackdrop palette={palette} height={340} variant="hero" />
 
-          {/* Ultra-Clean Top Header */}
+          {/* Minimal 2-Action Header */}
           <View style={styles.topRow}>
             <Text
               style={{
@@ -149,7 +146,7 @@ export default function LearnHomeScreen() {
                   setStreakSheetOpen(true);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={`Open daily streak: ${streakSnap.displayStreak} days`}
+                accessibilityLabel={`Open daily streak and goal: ${streakSnap.displayStreak} days`}
                 style={({ pressed }) => [
                   styles.streakChip,
                   {
@@ -162,7 +159,7 @@ export default function LearnHomeScreen() {
                   Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <FlameIcon size={16} lit={streakSnap.practicedToday} />
+                <FlameIcon size={15} lit={streakSnap.practicedToday} />
                 <Text
                   style={{
                     color: palette.ink,
@@ -171,17 +168,17 @@ export default function LearnHomeScreen() {
                     fontVariant: ['tabular-nums'],
                   }}
                 >
-                  {streakSnap.displayStreak}
+                  {streakSnap.displayStreak}d
                 </Text>
                 <Text
                   style={{
                     color: palette.inkMuted,
-                    fontSize: 11.5,
-                    fontWeight: '700',
+                    fontSize: 12,
+                    fontWeight: '600',
                     fontVariant: ['tabular-nums'],
                   }}
                 >
-                  · {profile.totalXp} XP
+                  · {streakSnap.todayMinutes}/{streakSnap.dailyGoalMinutes}m
                 </Text>
               </Pressable>
               <Pressable
@@ -203,28 +200,6 @@ export default function LearnHomeScreen() {
                 ]}
               >
                 <BookSearchIcon size={17} color={palette.primaryInk} />
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  playTapPop();
-                  triggerHaptic('light');
-                  void updateProfile({
-                    themeMode: palette.mode === 'dark' ? 'light' : 'dark',
-                  });
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Switch to ${palette.mode === 'dark' ? 'light' : 'dark'} theme`}
-                style={({ pressed }) => [
-                  styles.iconCircle,
-                  {
-                    backgroundColor: palette.surfaceGlass,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <ThemeToggleIcon size={17} color={palette.ink} isDark={palette.mode === 'dark'} />
               </Pressable>
             </View>
           </View>
@@ -309,198 +284,82 @@ export default function LearnHomeScreen() {
               : null,
           ]}
         >
-          {/* 2026 Asymmetric 2-Tile Bento Strip: Connected Streak Chain + Live Daily Goal Ring */}
-          <View style={styles.bentoTopRow}>
-            <Pressable
-              onPress={() => {
-                playTapPop();
-                triggerHaptic('light');
-                setStreakSheetOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="View 28-day streak calendar and daily quests"
-              style={({ pressed }) => [
-                styles.bentoStreakTile,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: streakSnap.practicedToday ? palette.accentPop : palette.borderSubtle,
-                  opacity: pressed ? 0.86 : 1,
-                  transform: [{ scale: pressed ? 0.985 : 1 }],
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      cursor: 'pointer',
-                      transition: 'transform 120ms cubic-bezier(0.23, 1, 0.32, 1)',
-                    } as unknown as ViewStyle)
-                  : null,
-              ]}
-            >
-              <View style={styles.weekHeaderRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <FlameIcon size={16} lit={streakSnap.practicedToday} />
-                  <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800' }}>
-                    {streakSnap.displayStreak}d streak
-                  </Text>
-                </View>
-                <View style={[styles.shieldMicroBadge, { backgroundColor: palette.primarySoft }]}>
-                  <ShieldFreezeIcon size={11} color={palette.primaryInk} />
-                  <Text
-                    style={{
-                      color: palette.primarySoftText,
-                      fontSize: 10.5,
-                      fontWeight: '800',
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {streakSnap.freezesAvailable}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.weekChainWrap}>
-                <View pointerEvents="none" style={styles.weekChainLayer}>
-                  {streakSnap.weekCells.slice(1).map((cell, idx) => {
-                    const prevLit = streakSnap.weekCells[idx].status === 'lit';
-                    const isLit = cell.status === 'lit';
-                    return (
-                      <View
-                        key={`wseg-${cell.dateKey}`}
-                        style={[
-                          styles.weekChainSeg,
-                          {
-                            backgroundColor:
-                              isLit && prevLit ? palette.accentPop : palette.borderSubtle,
-                          },
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-                <View style={styles.weekDotsRow}>
-                  {streakSnap.weekCells.map((cell) => {
-                    const isLit = cell.status === 'lit';
-                    const isFrozen = cell.status === 'frozen';
-                    return (
-                      <View key={cell.dateKey} style={styles.weekDayCol}>
-                        <View
-                          style={[
-                            styles.weekDot,
-                            {
-                              backgroundColor: isLit
-                                ? palette.accentPop
-                                : isFrozen
-                                ? palette.primarySoft
-                                : palette.surface,
-                              borderColor: cell.isToday
-                                ? palette.primaryBright
-                                : isLit
-                                ? palette.accentPop
-                                : isFrozen
-                                ? palette.primaryBright
-                                : palette.borderSubtle,
-                              borderWidth: cell.isToday ? 2 : 1.25,
-                            },
-                          ]}
-                        >
-                          {isLit ? (
-                            <CheckMarkIcon size={9} color="#FFFFFF" />
-                          ) : (
-                            <Text
-                              style={{
-                                color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
-                                fontSize: 9.5,
-                                fontWeight: '800',
-                              }}
-                            >
-                              {cell.shortLabel}
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </Pressable>
-
-            {/* Right Asymmetric Bento Tile: Daily Goal Ring + Quests Counter */}
-            <Pressable
-              onPress={() => {
-                playTapPop();
-                triggerHaptic('light');
-                setStreakSheetOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="View daily goal and quests"
-              style={({ pressed }) => [
-                styles.bentoGoalTile,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: palette.borderSubtle,
-                  opacity: pressed ? 0.86 : 1,
-                  transform: [{ scale: pressed ? 0.985 : 1 }],
-                },
-                Platform.OS === 'web'
-                  ? ({
-                      cursor: 'pointer',
-                      transition: 'transform 120ms cubic-bezier(0.23, 1, 0.32, 1)',
-                    } as unknown as ViewStyle)
-                  : null,
-              ]}
-            >
-              <StreakGoalRing
-                size={44}
-                progressPct={streakSnap.dailyGoalPercent}
-                lit={streakSnap.practicedToday}
-                trackColor={palette.surface}
-                ringColor={streakSnap.practicedToday ? palette.accentPop : palette.primaryBright}
-              />
-              <Text
-                style={{
-                  color: palette.ink,
-                  fontSize: 12,
-                  fontWeight: '800',
-                  marginTop: 4,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {streakSnap.todayMinutes}/{streakSnap.dailyGoalMinutes}m
-              </Text>
-              <Text style={{ color: palette.primaryInk, fontSize: 10.5, fontWeight: '700' }}>
-                {questsDoneCount}/3 quests ›
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Current Step Focus Card (Duolingo-Clean Framed Focus) */}
-          <View
-            style={[
-              styles.focusCard,
+          {/* Whisper-Clean 1-Line Weekly Streak & Quests Row (Zero heavy boxed cards!) */}
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setStreakSheetOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View 28-day streak calendar and daily quests"
+            style={({ pressed }) => [
+              styles.quietWeekBar,
               {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderSubtle,
+                borderBottomColor: palette.borderSubtle,
+                opacity: pressed ? 0.74 : 1,
               },
-              Platform.OS === 'web'
-                ? ({
-                    boxShadow:
-                      palette.mode === 'dark'
-                        ? '0 8px 24px rgba(0, 0, 0, 0.25)'
-                        : '0 8px 24px rgba(56, 189, 248, 0.10)',
-                  } as unknown as ViewStyle)
-                : null,
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
+            <View style={styles.quietDotsRow}>
+              {streakSnap.weekCells.map((cell) => {
+                const isLit = cell.status === 'lit';
+                const isFrozen = cell.status === 'frozen';
+                return (
+                  <View
+                    key={cell.dateKey}
+                    style={[
+                      styles.quietDot,
+                      {
+                        backgroundColor: isLit
+                          ? palette.accentPop
+                          : isFrozen
+                          ? palette.primarySoft
+                          : palette.surfaceAlt,
+                        borderColor: cell.isToday
+                          ? palette.primaryBright
+                          : isLit
+                          ? palette.accentPop
+                          : 'transparent',
+                        borderWidth: cell.isToday ? 1.75 : 0,
+                      },
+                    ]}
+                  >
+                    {isLit ? (
+                      <CheckMarkIcon size={9} color="#FFFFFF" />
+                    ) : (
+                      <Text
+                        style={{
+                          color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
+                          fontSize: 9.5,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {cell.shortLabel}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+
+            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
+              {questsDoneCount}/3 quests ›
+            </Text>
+          </Pressable>
+
+          {/* Clean Borderless-Feel Focus Lesson Block */}
+          <View style={styles.cleanFocusBlock}>
             <View style={styles.focusHeaderRow}>
-              <View style={[styles.focusLevelTag, { backgroundColor: palette.primarySoft }]}>
-                <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '800' }}>
-                  {trackMeta.cambridgeExam}
-                </Text>
-              </View>
+              <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                {activeLevel} · Step {nextStep.stepNumber}
+              </Text>
               <Text
                 style={{
-                  color: palette.primaryInk,
+                  color: palette.inkMuted,
                   fontSize: 12,
-                  fontWeight: '800',
+                  fontWeight: '700',
                   fontVariant: ['tabular-nums'],
                 }}
               >
@@ -516,7 +375,7 @@ export default function LearnHomeScreen() {
                 letterSpacing: -0.6,
                 lineHeight: 28,
                 fontFamily: DISPLAY_FONT,
-                marginTop: 10,
+                marginTop: 6,
               }}
             >
               {nextStep.title}
@@ -832,72 +691,29 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  bentoTopRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
-  },
-  bentoStreakTile: {
-    flex: 1.75,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  bentoGoalTile: {
-    flex: 1,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekHeaderRow: {
+  quietWeekBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingBottom: 14,
+    marginBottom: 16,
+    borderBottomWidth: 1,
+    gap: 8,
   },
-  weekDotsRow: {
+  quietDotsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 3,
-  },
-  weekChainWrap: {
-    position: 'relative',
-  },
-  weekChainLayer: {
-    position: 'absolute',
-    top: 11,
-    left: 14,
-    right: 14,
-    flexDirection: 'row',
-    height: 2,
-  },
-  weekChainSeg: {
-    flex: 1,
-    height: 2,
-  },
-  weekDayCol: {
-    flex: 1,
     alignItems: 'center',
+    gap: 6,
   },
-  weekDot: {
+  quietDot: {
     width: 24,
     height: 24,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shieldMicroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
+  cleanFocusBlock: {
+    paddingBottom: 2,
   },
   streakFooterRow: {
     flexDirection: 'row',
