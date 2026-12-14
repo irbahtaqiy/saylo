@@ -232,7 +232,7 @@ export default function OnboardingScreen() {
                     boxShadow:
                       palette.mode === 'dark'
                         ? '0 -12px 36px rgba(0, 0, 0, 0.35)'
-                        : '0 -12px 36px rgba(11, 18, 32, 0.05)',
+                        : '0 -12px 34px rgba(56, 189, 248, 0.12)',
                   } as unknown as ViewStyle)
                 : null,
             ]}
@@ -362,6 +362,7 @@ export default function OnboardingScreen() {
           showsVerticalScrollIndicator={false}
         >
           <SloCompanion
+            cards={[]}
             palette={palette}
             size="compact"
             mood={step === 5 ? 'curious' : 'happy'}
@@ -369,29 +370,12 @@ export default function OnboardingScreen() {
               step === 1
                 ? 'Hi! I am Slo. What should I call you?'
                 : step === 2
-                ? 'I tailor grammar explanations to your home language.'
-                : step === 3
-                ? 'Pick your age range so text size and topics feel right.'
-                : step === 4
-                ? 'Choose what you want to speak English for!'
-                : 'Quick 3-question check so we start at the ideal CEFR level.'
-            }
-          />
-          <SloCompanion
-            cards={[]}
-            palette={palette}
-            size="compact"
-            mood={step === 5 ? 'curious' : 'calm'}
-            message={
-              step === 1
-                ? 'What should I call you, and which language do you speak at home?'
-                : step === 2
                 ? 'Choose a text size and tone that feels effortless for your eyes.'
                 : step === 3
                 ? 'Pick the moments where you want English to feel natural.'
                 : step === 4
                 ? 'A small daily rhythm beats burnout every single time.'
-                : 'Optional 3-question check so you start at the right pace.'
+                : 'Optional 3-question check so you start at the right CEFR pace.'
             }
           />
 

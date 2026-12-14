@@ -165,7 +165,7 @@ function CleanMorphBar({ state }: TabBarProps) {
                 boxShadow:
                   palette.mode === 'dark'
                     ? '0 -6px 24px rgba(0, 0, 0, 0.32)'
-                    : '0 -6px 24px rgba(11, 18, 32, 0.05)',
+                    : '0 -6px 24px rgba(56, 189, 248, 0.08)',
               } as unknown as ViewStyle)
             : styles.nativeShadow,
         ]}
@@ -191,7 +191,7 @@ function CleanMorphBar({ state }: TabBarProps) {
 
         {VISIBLE_TABS.map((tab, idx) => {
           const isFocused = normalizedActive === tab.name;
-          const color = isFocused ? palette.ink : palette.inkMuted;
+          const color = isFocused ? palette.primaryInk : palette.inkMuted;
           const rotateStr = iconTilts[idx].interpolate({
             inputRange: [0, 1],
             outputRange: ['0deg', '-8deg'],
@@ -340,9 +340,9 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   nativeShadow: {
-    shadowColor: '#0B1220',
+    shadowColor: '#0EA5E9',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 8,
   },

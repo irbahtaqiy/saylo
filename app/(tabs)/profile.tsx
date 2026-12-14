@@ -1,5 +1,15 @@
-import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
@@ -10,18 +20,27 @@ import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import {
   AwardMedalIcon,
   CheckMarkIcon,
+  ChevronRightIcon,
+  CloseIcon,
   CompassIcon,
-  OrigamiBoatIcon,
-  SparkStarIcon,
+  SettingsIcon,
 } from '../../src/components/ui/SayloIcons';
 import { LIVE_SCENES } from '../../src/data/scenes';
 import { MASTERY_STEPS } from '../../src/data/masteryPath';
 import { computeLearnerReadiness } from '../../src/engine/personalizer';
 import { computeSkillRadar, computeStreakSnapshot } from '../../src/engine/streak';
+import { triggerHaptic } from '../../src/services/haptics';
 import { isSoundMuted, playTapPop, setSoundMuted } from '../../src/services/sound';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
-import type { AgeGroup, FontScale, NativeLanguage } from '../../src/types/saylo';
+import type { AgeGroup, CefrLevel, FontScale, NativeLanguage } from '../../src/types/saylo';
+
+const DISPLAY_FONT =
+  Platform.OS === 'web'
+    ? "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif"
+    : undefined;
+
+const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const LANG_OPTIONS: { id: NativeLanguage; label: string }[] = [
   { id: 'id', label: 'Indonesia' },
@@ -45,6 +64,8 @@ const SCALE_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'extra_large', label: 'Extra' },
 ];
 
+type ActiveSheet = 'none' | 'settings' | 'milestones' | 'passport';
+
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
@@ -57,6 +78,8 @@ export default function ProfileScreen() {
   const palette = getPalette(profile.themeMode);
   const type = getTypography(profile.fontScale);
 
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
+  const [milestoneLevel, setMilestoneLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [nameDraft, setNameDraft] = useState(profile.displayName);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -69,6 +92,7 @@ export default function ProfileScreen() {
   const stampedScenesCount = LIVE_SCENES.filter(
     (s) => lessonProgress[`scene-${s.id}`]?.status === 'completed'
   ).length;
+
   const readiness = computeLearnerReadiness({
     completedMilestones: achievedCount,
     totalMilestones: MASTERY_STEPS.length,
@@ -83,6 +107,7 @@ export default function ProfileScreen() {
     dailyActivity,
     completedLessonsCount: achievedCount,
   });
+
   const activeDaysCount = streakSnap.monthCells.filter((c) => c.status === 'lit').length;
   const skillRadar = computeSkillRadar({
     lessonProgress,
@@ -93,17 +118,26 @@ export default function ProfileScreen() {
     activeDaysInMonth: activeDaysCount,
   });
 
+  const filteredMilestones = useMemo(
+    () => MASTERY_STEPS.filter((st) => st.level === milestoneLevel),
+    [milestoneLevel]
+  );
+
+  const milestonePct = Math.round((achievedCount / MASTERY_STEPS.length) * 100);
+  const passportPct = Math.round((stampedScenesCount / LIVE_SCENES.length) * 100);
+
   const handleSaveName = async () => {
     const clean = nameDraft.trim() || 'Sailor';
     setNameDraft(clean);
     await updateProfile({ displayName: clean });
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
+    setTimeout(() => setSavedNotice(false), 1800);
   };
 
   const handleConfirmReset = async () => {
     await resetAllData();
     setConfirmReset(false);
+    setActiveSheet('none');
     router.replace('/onboarding');
   };
 
@@ -113,429 +147,649 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero Living Slo + Luminous Aura + Readiness Overview */}
-        <View style={styles.heroHeader}>
-          <LuminousBackdrop palette={palette} height={300} variant="subtle" />
+        {/* Serene Duolingo-Style Header + Compact Slo Hero */}
+        <View style={styles.heroWrap}>
+          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
+
+          <View style={styles.topRow}>
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 24,
+                fontWeight: '800',
+                letterSpacing: -0.7,
+                fontFamily: DISPLAY_FONT,
+              }}
+            >
+              You<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
+            </Text>
+
+            <Pressable
+              onPress={() => {
+                playTapPop();
+                triggerHaptic('light');
+                setActiveSheet('settings');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
+              style={({ pressed }) => [
+                styles.gearBtn,
+                {
+                  backgroundColor: palette.surfaceGlass,
+                  borderColor: palette.borderSubtle,
+                  opacity: pressed ? 0.78 : 1,
+                },
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+              ]}
+            >
+              <SettingsIcon size={19} color={palette.ink} />
+            </Pressable>
+          </View>
+
           <SloCompanion
             cards={srsCards}
             palette={palette}
             size="medium"
             mood={achievedCount > 0 ? 'celebrate' : 'happy'}
-            speechBubble={
-              achievedCount > 0
-                ? `${achievedCount} of ${MASTERY_STEPS.length} steps mastered!`
-                : `Ready whenever you are, ${profile.displayName}!`
-            }
           />
-          <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800', letterSpacing: -0.5 }}>
+
+          <Text
+            style={{
+              color: palette.ink,
+              fontSize: type.h1,
+              fontWeight: '800',
+              letterSpacing: -0.5,
+              fontFamily: DISPLAY_FONT,
+              marginTop: 2,
+            }}
+          >
             {profile.displayName}
           </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 3 }}>
-            {profile.cefrLevel} track · {readiness.tierLabel} ({readiness.overallPercent}% ready)
-          </Text>
 
+          <View style={[styles.levelPill, { backgroundColor: palette.primarySoft }]}>
+            <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
+              CEFR {profile.cefrLevel} · {readiness.tierLabel}
+            </Text>
+          </View>
+
+          {/* Crisp 3-Stat Overview Strip */}
           <View style={styles.statStrip}>
-            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View
+              style={[
+                styles.statCard,
+                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+              ]}
+            >
+              <View style={styles.statIconRow}>
                 <FlameIcon size={16} lit={streakSnap.practicedToday} />
-                <Text style={[styles.statNum, { color: palette.accentPop }]}>
+                <Text style={[styles.statVal, { color: palette.accentPop }]}>
                   {streakSnap.displayStreak}d
                 </Text>
               </View>
-              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Streak
-              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Streak</Text>
             </View>
-            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.statNum, { color: palette.primaryInk }]}>
+
+            <View
+              style={[
+                styles.statCard,
+                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+              ]}
+            >
+              <Text style={[styles.statVal, { color: palette.primaryInk }]}>
                 {achievedCount}/{MASTERY_STEPS.length}
               </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                CEFR Steps
-              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Lessons</Text>
             </View>
-            <View style={[styles.statPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-              <Text style={[styles.statNum, { color: palette.ink }]}>
+
+            <View
+              style={[
+                styles.statCard,
+                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+              ]}
+            >
+              <Text style={[styles.statVal, { color: palette.ink }]}>
                 {profile.totalXp}
               </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Total XP
-              </Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total XP</Text>
             </View>
           </View>
         </View>
 
-        {/* 5-Pillar Dynamic CEFR Skill Radar */}
+        {/* Compact 2-Card Progress Shelf (opens clean sheets instead of dumping 57 items) */}
+        <View style={styles.summaryRow}>
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setActiveSheet('milestones');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View all 50 CEFR milestones"
+            style={({ pressed }) => [
+              styles.summaryTile,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+                opacity: pressed ? 0.84 : 1,
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={styles.summaryTileTop}>
+              <View style={[styles.summaryIconBox, { backgroundColor: palette.primarySoft }]}>
+                <AwardMedalIcon size={17} color={palette.primaryInk} />
+              </View>
+              <ChevronRightIcon size={15} color={palette.inkMuted} />
+            </View>
+            <Text style={[styles.summaryTitle, { color: palette.ink }]}>Milestones</Text>
+            <Text style={[styles.summaryMeta, { color: palette.primaryInk }]}>
+              {achievedCount} of {MASTERY_STEPS.length}
+            </Text>
+            <View style={[styles.miniBarTrack, { backgroundColor: palette.surfaceAlt }]}>
+              <View
+                style={[
+                  styles.miniBarFill,
+                  {
+                    backgroundColor: palette.primaryBright,
+                    width: `${Math.max(6, milestonePct)}%`,
+                  },
+                ]}
+              />
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setActiveSheet('passport');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="View real-world scenes passport"
+            style={({ pressed }) => [
+              styles.summaryTile,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+                opacity: pressed ? 0.84 : 1,
+                transform: [{ scale: pressed ? 0.985 : 1 }],
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={styles.summaryTileTop}>
+              <View style={[styles.summaryIconBox, { backgroundColor: palette.accentSoft }]}>
+                <CompassIcon size={17} color={palette.accentPop} />
+              </View>
+              <ChevronRightIcon size={15} color={palette.inkMuted} />
+            </View>
+            <Text style={[styles.summaryTitle, { color: palette.ink }]}>Passport</Text>
+            <Text style={[styles.summaryMeta, { color: palette.accent }]}>
+              {stampedScenesCount} of {LIVE_SCENES.length} scenes
+            </Text>
+            <View style={[styles.miniBarTrack, { backgroundColor: palette.surfaceAlt }]}>
+              <View
+                style={[
+                  styles.miniBarFill,
+                  {
+                    backgroundColor: palette.accentPop,
+                    width: `${Math.max(6, passportPct)}%`,
+                  },
+                ]}
+              />
+            </View>
+          </Pressable>
+        </View>
+
+        {/* Clean 5-Pillar CEFR Skill Radar Card */}
         <View
           style={[
-            styles.card,
+            styles.radarCard,
             { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
           ]}
         >
           <View style={styles.cardHead}>
-            <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800' }}>
-              5-Pillar Skill Radar
+            <Text style={{ color: palette.ink, fontSize: type.h3, fontWeight: '800' }}>
+              Skill Balance
             </Text>
             <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-              {readiness.tierLabel}
+              {readiness.overallPercent}% ready
             </Text>
           </View>
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginBottom: 8 }}>
-            Live competency balance across Grammar, Speaking, Vocab, Scenes, and Consistency.
-          </Text>
           <SkillRadarChart scores={skillRadar} palette={palette} />
         </View>
+      </ScrollView>
 
-        {/* Mastery Milestones Shelf */}
-        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
-          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
-            Mastery achievements
-          </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 2 }}>
-            {MASTERY_STEPS.filter((s) => lessonProgress[s.id]?.status === 'completed').length} of {MASTERY_STEPS.length} milestones unlocked
-          </Text>
+      {/* MODAL 1: MILESTONES BROWSER (Grouped cleanly by A1-C1) */}
+      <Modal
+        visible={activeSheet === 'milestones'}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveSheet('none')}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSheet('none')} />
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', fontFamily: DISPLAY_FONT }}>
+                  Milestones
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2 }}>
+                  {achievedCount} of {MASTERY_STEPS.length} unlocked · tap any step to start
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setActiveSheet('none')}
+                accessibilityRole="button"
+                accessibilityLabel="Close milestones"
+                style={[styles.closeCircle, { backgroundColor: palette.surfaceAlt }]}
+              >
+                <CloseIcon size={17} color={palette.ink} />
+              </Pressable>
+            </View>
 
-          <View style={styles.passportGrid}>
-            {MASTERY_STEPS.map((st, idx) => {
-              const achieved = lessonProgress[st.id]?.status === 'completed';
-              const iconColor = achieved ? palette.accentPop : palette.primaryInk;
-              return (
-                <Pressable
-                  key={st.id}
-                  onPress={() => {
-                    playTapPop();
-                    router.push(`/step/${st.id}`);
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.stampTile,
-                    {
-                      backgroundColor: achieved ? palette.accentSoft : palette.surfaceAlt,
-                      borderColor: achieved ? palette.accentPop : palette.borderSubtle,
-                      borderWidth: achieved ? 1.5 : 1,
-                      opacity: pressed ? 0.84 : 1,
-                      transform: [{ scale: pressed ? 0.98 : 1 }],
-                    },
-                    Platform.OS === 'web'
-                      ? ({
-                          cursor: 'pointer',
-                          transition: 'transform 140ms cubic-bezier(0.23, 1, 0.32, 1)',
-                        } as unknown as ViewStyle)
-                      : null,
-                  ]}
-                >
-                  <View style={styles.stampRowTop}>
-                    <View
-                      style={[
-                        styles.emblemBadge,
-                        {
-                          backgroundColor: achieved ? palette.surface : palette.primarySoft,
-                        },
-                      ]}
-                    >
-                      {idx % 4 === 0 ? (
-                        <OrigamiBoatIcon size={15} color={iconColor} />
-                      ) : idx % 4 === 1 ? (
-                        <SparkStarIcon size={14} color={iconColor} />
-                      ) : idx % 4 === 2 ? (
-                        <CompassIcon size={15} color={iconColor} />
-                      ) : (
-                        <AwardMedalIcon size={15} color={iconColor} />
-                      )}
-                    </View>
-                    {achieved ? (
-                      <CheckMarkIcon size={14} color={palette.accentPop} />
-                    ) : (
-                      <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '700' }}>
-                        {st.level}
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={{
-                      color: achieved ? palette.accentSoftText : palette.ink,
-                      fontSize: 13.5,
-                      fontWeight: '700',
-                      marginTop: 8,
+            <View style={styles.levelFilterRow}>
+              {LEVELS.map((lvl) => {
+                const selected = milestoneLevel === lvl;
+                return (
+                  <Pressable
+                    key={lvl}
+                    onPress={() => {
+                      playTapPop();
+                      setMilestoneLevel(lvl);
                     }}
-                    numberOfLines={1}
+                    style={[
+                      styles.levelFilterPill,
+                      {
+                        backgroundColor: selected ? palette.primary : palette.surfaceAlt,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
                   >
-                    {st.achievementName}
-                  </Text>
-                  <Text
-                    style={{
-                      color: achieved ? palette.accent : palette.inkMuted,
-                      fontSize: 11.5,
-                      marginTop: 2,
-                    }}
-                    numberOfLines={1}
-                  >
-                    Step {st.stepNumber}: {achieved ? 'Unlocked' : st.title}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Real-World Readiness Passport (Stamped Scenes) */}
-        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
-          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
-            Real-world scenes
-          </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 2 }}>
-            Tap any scene to step in and earn its stamp.
-          </Text>
-
-          <View style={styles.passportGrid}>
-            {LIVE_SCENES.map((scene) => {
-              const stamped =
-                lessonProgress[`scene-${scene.id}`]?.status === 'completed';
-              return (
-                <Pressable
-                  key={scene.id}
-                  onPress={() => router.push(`/scene/${scene.id}`)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.stampTile,
-                    {
-                      backgroundColor: stamped ? palette.primarySoft : palette.surfaceAlt,
-                      borderColor: stamped ? palette.primaryBright : 'transparent',
-                      borderWidth: 1.5,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
-                >
-                  <View style={styles.stampRowTop}>
                     <Text
                       style={{
-                        color: stamped ? palette.primarySoftText : palette.ink,
-                        fontSize: 14,
-                        fontWeight: '700',
+                        color: selected ? palette.primaryText : palette.inkMuted,
+                        fontSize: 12.5,
+                        fontWeight: '800',
                       }}
                     >
-                      {scene.shortTab}
+                      {lvl}
                     </Text>
-                    {stamped ? (
-                      <CheckMarkIcon size={15} color={palette.accentPop} />
-                    ) : (
-                      <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
-                        {scene.cefr}
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={{
-                      color: stamped ? palette.primaryInk : palette.inkMuted,
-                      fontSize: 12,
-                      marginTop: 4,
-                    }}
-                  >
-                    {stamped ? 'Stamped' : 'Not yet'}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* Display & Comfort */}
-        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
-          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
-            Display and comfort
-          </Text>
-
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 12 }}>
-            Appearance
-          </Text>
-          <View style={styles.chipGrid}>
-            <SelectChip
-              label="Daylight"
-              selected={profile.themeMode === 'light'}
-              onPress={() => void updateProfile({ themeMode: 'light' })}
-              palette={palette}
-              fontSize={14}
-              style={{ flex: 1 }}
-            />
-            <SelectChip
-              label="Night sky"
-              selected={profile.themeMode === 'dark'}
-              onPress={() => void updateProfile({ themeMode: 'dark' })}
-              palette={palette}
-              fontSize={14}
-              style={{ flex: 1 }}
-            />
-          </View>
-
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
-            Reading size
-          </Text>
-          <View style={styles.chipGrid}>
-            {SCALE_OPTIONS.map((opt) => (
-              <SelectChip
-                key={opt.id}
-                label={opt.label}
-                selected={profile.fontScale === opt.id}
-                onPress={() => void updateProfile({ fontScale: opt.id })}
-                palette={palette}
-                fontSize={13.5}
-                style={{ flex: 1 }}
-              />
-            ))}
-          </View>
-
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
-            Tactile sound effects
-          </Text>
-          <View style={styles.chipGrid}>
-            <SelectChip
-              label="Sound on"
-              selected={!soundMuted}
-              onPress={() => {
-                setSoundMuted(false);
-                setSoundMutedState(false);
-                playTapPop();
-              }}
-              palette={palette}
-              fontSize={14}
-              style={{ flex: 1 }}
-            />
-            <SelectChip
-              label="Muted"
-              selected={soundMuted}
-              onPress={() => {
-                setSoundMuted(true);
-                setSoundMutedState(true);
-              }}
-              palette={palette}
-              fontSize={14}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </View>
-
-        {/* About You Personalization */}
-        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
-          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
-            About you
-          </Text>
-
-          <Text
-            nativeID="profile-name-label"
-            style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 12 }}
-          >
-            Display name
-          </Text>
-          <View style={styles.nameRow}>
-            <TextInput
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              accessibilityLabel="Display name"
-              accessibilityLabelledBy="profile-name-label"
-              style={[
-                styles.input,
-                {
-                  backgroundColor: palette.surfaceAlt,
-                  color: palette.ink,
-                  fontSize: type.body,
-                },
-              ]}
-            />
-            <ActionButton
-              label={savedNotice ? 'Saved' : 'Save'}
-              onPress={() => void handleSaveName()}
-              palette={palette}
-              variant="primary"
-              fontSize={14}
-              style={{ minWidth: 84 }}
-            />
-          </View>
-
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
-            Grammar explanation language
-          </Text>
-          <View style={styles.chipGrid}>
-            {LANG_OPTIONS.map((lang) => (
-              <SelectChip
-                key={lang.id}
-                label={lang.label}
-                selected={profile.nativeLanguage === lang.id}
-                onPress={() => void updateProfile({ nativeLanguage: lang.id })}
-                palette={palette}
-                fontSize={13.5}
-                style={{ minWidth: 100, flexGrow: 1 }}
-              />
-            ))}
-          </View>
-
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, fontWeight: '600', marginTop: 14 }}>
-            Generation tone
-          </Text>
-          <View style={styles.chipGrid}>
-            {AGE_OPTIONS.map((age) => (
-              <SelectChip
-                key={age.id}
-                label={age.label}
-                selected={profile.ageGroup === age.id}
-                onPress={() => void updateProfile({ ageGroup: age.id })}
-                palette={palette}
-                fontSize={13.5}
-                style={{ flex: 1, minWidth: 74 }}
-              />
-            ))}
-          </View>
-
-          <ActionButton
-            label="Re-run About You setup"
-            onPress={() => router.push('/onboarding')}
-            palette={palette}
-            variant="secondary"
-            fontSize={type.bodySmall}
-            style={{ marginTop: 16 }}
-          />
-        </View>
-
-        {/* Local Device Storage */}
-        <View style={[styles.section, { borderTopColor: palette.borderSubtle }]}>
-          <Text style={{ color: palette.ink, fontSize: type.h2, fontWeight: '800', letterSpacing: -0.3 }}>
-            Offline storage
-          </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, marginTop: 4 }}>
-            100% private on this device. Free forever with zero subscriptions.
-          </Text>
-
-          {!confirmReset ? (
-            <ActionButton
-              label="Reset local data"
-              onPress={() => setConfirmReset(true)}
-              palette={palette}
-              variant="outline"
-              fontSize={type.bodySmall}
-              style={{ marginTop: 12 }}
-            />
-          ) : (
-            <View style={styles.confirmRow}>
-              <ActionButton
-                label="Cancel"
-                onPress={() => setConfirmReset(false)}
-                palette={palette}
-                variant="outline"
-                fontSize={type.bodySmall}
-                style={{ flex: 1 }}
-              />
-              <ActionButton
-                label="Confirm reset"
-                onPress={() => void handleConfirmReset()}
-                palette={palette}
-                variant="danger"
-                fontSize={type.bodySmall}
-                style={{ flex: 1.3 }}
-              />
+                  </Pressable>
+                );
+              })}
             </View>
-          )}
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetList}>
+              {filteredMilestones.map((st) => {
+                const done = lessonProgress[st.id]?.status === 'completed';
+                return (
+                  <Pressable
+                    key={st.id}
+                    onPress={() => {
+                      playTapPop();
+                      setActiveSheet('none');
+                      router.push(`/step/${st.id}`);
+                    }}
+                    style={[
+                      styles.sheetRowItem,
+                      {
+                        backgroundColor: done ? palette.primarySoft : palette.surfaceAlt,
+                        borderColor: done ? palette.primaryBright : palette.borderSubtle,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.stepNumBadge,
+                        { backgroundColor: done ? palette.primaryBright : palette.surface },
+                      ]}
+                    >
+                      {done ? (
+                        <CheckMarkIcon size={13} color="#072B47" />
+                      ) : (
+                        <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                          {st.stepNumber}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '700' }}>
+                        {st.achievementName}
+                      </Text>
+                      <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
+                        {st.title}
+                      </Text>
+                    </View>
+                    <ChevronRightIcon size={15} color={palette.inkMuted} />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
         </View>
-      </ScrollView>
+      </Modal>
+
+      {/* MODAL 2: PASSPORT SCENES */}
+      <Modal
+        visible={activeSheet === 'passport'}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveSheet('none')}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSheet('none')} />
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={{ color: palette.ink, fontSize: 19, fontWeight: '800', fontFamily: DISPLAY_FONT }}>
+                  Real-World Passport
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2 }}>
+                  {stampedScenesCount} of {LIVE_SCENES.length} conversation stamps earned
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setActiveSheet('none')}
+                accessibilityRole="button"
+                accessibilityLabel="Close passport"
+                style={[styles.closeCircle, { backgroundColor: palette.surfaceAlt }]}
+              >
+                <CloseIcon size={17} color={palette.ink} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetList}>
+              {LIVE_SCENES.map((scene) => {
+                const stamped = lessonProgress[`scene-${scene.id}`]?.status === 'completed';
+                return (
+                  <Pressable
+                    key={scene.id}
+                    onPress={() => {
+                      playTapPop();
+                      setActiveSheet('none');
+                      router.push(`/scene/${scene.id}`);
+                    }}
+                    style={[
+                      styles.sheetRowItem,
+                      {
+                        backgroundColor: stamped ? palette.accentSoft : palette.surfaceAlt,
+                        borderColor: stamped ? palette.accentPop : palette.borderSubtle,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.stepNumBadge,
+                        { backgroundColor: stamped ? palette.accentPop : palette.surface },
+                      ]}
+                    >
+                      {stamped ? (
+                        <CheckMarkIcon size={13} color="#FFFFFF" />
+                      ) : (
+                        <Text style={{ color: palette.primaryInk, fontSize: 11, fontWeight: '800' }}>
+                          {scene.cefr}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '700' }}>
+                        {scene.shortTab}
+                      </Text>
+                      <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 1 }}>
+                        {stamped ? 'Stamped · replay anytime' : scene.locationLabel}
+                      </Text>
+                    </View>
+                    <ChevronRightIcon size={15} color={palette.inkMuted} />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL 3: CLEAN SETTINGS BOTTOM SHEET (All Preferences Tucked Away Like Duolingo) */}
+      <Modal
+        visible={activeSheet === 'settings'}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveSheet('none')}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveSheet('none')} />
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
+            <View style={styles.sheetHeader}>
+              <Text style={{ color: palette.ink, fontSize: 20, fontWeight: '800', fontFamily: DISPLAY_FONT }}>
+                Settings
+              </Text>
+              <Pressable
+                onPress={() => setActiveSheet('none')}
+                accessibilityRole="button"
+                accessibilityLabel="Close settings"
+                style={[styles.closeCircle, { backgroundColor: palette.surfaceAlt }]}
+              >
+                <CloseIcon size={17} color={palette.ink} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.settingsBody}>
+              {/* Display Name */}
+              <View>
+                <Text
+                  nativeID="profile-name-label"
+                  style={[styles.settingLabel, { color: palette.inkMuted }]}
+                >
+                  Display name
+                </Text>
+                <View style={styles.nameRow}>
+                  <TextInput
+                    value={nameDraft}
+                    onChangeText={setNameDraft}
+                    accessibilityLabel="Display name"
+                    accessibilityLabelledBy="profile-name-label"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: palette.surfaceAlt,
+                        borderColor: palette.borderSubtle,
+                        color: palette.ink,
+                        fontSize: type.body,
+                      },
+                    ]}
+                  />
+                  <ActionButton
+                    label={savedNotice ? 'Saved' : 'Save'}
+                    onPress={() => void handleSaveName()}
+                    palette={palette}
+                    variant="primary"
+                    fontSize={14}
+                    style={{ minWidth: 82 }}
+                  />
+                </View>
+              </View>
+
+              {/* Appearance */}
+              <View>
+                <Text style={[styles.settingLabel, { color: palette.inkMuted }]}>Appearance</Text>
+                <View style={styles.chipGrid}>
+                  <SelectChip
+                    label="Daylight"
+                    selected={profile.themeMode === 'light'}
+                    onPress={() => void updateProfile({ themeMode: 'light' })}
+                    palette={palette}
+                    fontSize={13.5}
+                    style={{ flex: 1 }}
+                  />
+                  <SelectChip
+                    label="Night sky"
+                    selected={profile.themeMode === 'dark'}
+                    onPress={() => void updateProfile({ themeMode: 'dark' })}
+                    palette={palette}
+                    fontSize={13.5}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </View>
+
+              {/* Reading Size */}
+              <View>
+                <Text style={[styles.settingLabel, { color: palette.inkMuted }]}>Reading size</Text>
+                <View style={styles.chipGrid}>
+                  {SCALE_OPTIONS.map((opt) => (
+                    <SelectChip
+                      key={opt.id}
+                      label={opt.label}
+                      selected={profile.fontScale === opt.id}
+                      onPress={() => void updateProfile({ fontScale: opt.id })}
+                      palette={palette}
+                      fontSize={13}
+                      style={{ flex: 1 }}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              {/* Sound Effects */}
+              <View>
+                <Text style={[styles.settingLabel, { color: palette.inkMuted }]}>Sound effects</Text>
+                <View style={styles.chipGrid}>
+                  <SelectChip
+                    label="Sound on"
+                    selected={!soundMuted}
+                    onPress={() => {
+                      setSoundMuted(false);
+                      setSoundMutedState(false);
+                      playTapPop();
+                    }}
+                    palette={palette}
+                    fontSize={13.5}
+                    style={{ flex: 1 }}
+                  />
+                  <SelectChip
+                    label="Muted"
+                    selected={soundMuted}
+                    onPress={() => {
+                      setSoundMuted(true);
+                      setSoundMutedState(true);
+                    }}
+                    palette={palette}
+                    fontSize={13.5}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </View>
+
+              {/* Home Language */}
+              <View>
+                <Text style={[styles.settingLabel, { color: palette.inkMuted }]}>
+                  Translation & grammar language
+                </Text>
+                <View style={styles.chipGrid}>
+                  {LANG_OPTIONS.map((lang) => (
+                    <SelectChip
+                      key={lang.id}
+                      label={lang.label}
+                      selected={profile.nativeLanguage === lang.id}
+                      onPress={() => void updateProfile({ nativeLanguage: lang.id })}
+                      palette={palette}
+                      fontSize={13.5}
+                      style={styles.halfChip}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              {/* Age Group */}
+              <View>
+                <Text style={[styles.settingLabel, { color: palette.inkMuted }]}>Age tone</Text>
+                <View style={styles.chipGrid}>
+                  {AGE_OPTIONS.map((age) => (
+                    <SelectChip
+                      key={age.id}
+                      label={age.label}
+                      selected={profile.ageGroup === age.id}
+                      onPress={() => void updateProfile({ ageGroup: age.id })}
+                      palette={palette}
+                      fontSize={13.5}
+                      style={styles.halfChip}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              {/* Account & Local Storage */}
+              <View style={[styles.settingsDivider, { borderTopColor: palette.borderSubtle }]}>
+                <ActionButton
+                  label="Re-run About You setup"
+                  onPress={() => {
+                    setActiveSheet('none');
+                    router.push('/onboarding');
+                  }}
+                  palette={palette}
+                  variant="secondary"
+                  fontSize={14}
+                />
+
+                {!confirmReset ? (
+                  <ActionButton
+                    label="Reset local data"
+                    onPress={() => setConfirmReset(true)}
+                    palette={palette}
+                    variant="outline"
+                    fontSize={14}
+                  />
+                ) : (
+                  <View style={styles.confirmRow}>
+                    <ActionButton
+                      label="Cancel"
+                      onPress={() => setConfirmReset(false)}
+                      palette={palette}
+                      variant="outline"
+                      fontSize={13.5}
+                      style={{ flex: 1 }}
+                    />
+                    <ActionButton
+                      label="Confirm reset"
+                      onPress={() => void handleConfirmReset()}
+                      palette={palette}
+                      variant="danger"
+                      fontSize={13.5}
+                      style={{ flex: 1.3 }}
+                    />
+                  </View>
+                )}
+
+                <Text style={{ color: palette.inkMuted, fontSize: 12, textAlign: 'center', marginTop: 4 }}>
+                  100% free & offline on this device. Zero subscriptions.
+                </Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -543,94 +797,228 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 112,
+    paddingHorizontal: 20,
+    paddingBottom: 108,
+    gap: 14,
   },
-  heroHeader: {
+  heroWrap: {
     alignItems: 'center',
-    paddingBottom: 20,
     position: 'relative',
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
-  card: {
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
-  },
-  cardHead: {
+  topRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4,
+    zIndex: 2,
+  },
+  gearBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelPill: {
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   statStrip: {
     flexDirection: 'row',
     gap: 8,
     width: '100%',
-    marginTop: 14,
+    marginTop: 16,
   },
-  statPill: {
+  statCard: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 10,
+    paddingVertical: 11,
     paddingHorizontal: 8,
     alignItems: 'center',
   },
-  statNum: {
+  statIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statVal: {
     fontSize: 16.5,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  emblemBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+  statLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
   },
-  section: {
-    borderTopWidth: 1,
-    paddingVertical: 20,
-  },
-  passportGrid: {
+  summaryRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
-    marginTop: 12,
   },
-  stampTile: {
-    width: '47.5%',
-    borderRadius: 16,
+  summaryTile: {
+    flex: 1,
+    borderRadius: 20,
+    borderWidth: 1,
     padding: 14,
   },
-  stampRowTop: {
+  summaryTileTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 10,
   },
-  chipGrid: {
+  summaryIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  summaryMeta: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  miniBarTrack: {
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  miniBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  radarCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 16,
+  },
+  cardHead: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(14, 34, 58, 0.36)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  modalSheet: {
+    width: '100%',
+    maxWidth: 430,
+    maxHeight: '86%',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 24,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  closeCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : {}),
+  },
+  levelFilterRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  levelFilterPill: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  sheetList: {
     gap: 8,
-    marginTop: 8,
+    paddingBottom: 12,
+  },
+  sheetRowItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  stepNumBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsBody: {
+    gap: 16,
+    paddingBottom: 12,
+  },
+  settingLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginBottom: 8,
   },
   nameRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 8,
   },
   input: {
     flex: 1,
     minHeight: 48,
     borderRadius: RADII.input,
+    borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  halfChip: {
+    width: '48.5%',
+  },
+  settingsDivider: {
+    borderTopWidth: 1,
+    paddingTop: 16,
+    gap: 10,
   },
   confirmRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 12,
   },
 });

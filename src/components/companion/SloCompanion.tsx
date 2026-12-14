@@ -27,16 +27,16 @@ interface SloCompanionProps {
   onPress?: () => void;
 }
 
-// 100% solid opaque palette — ZERO url(#) SVG references (impossible to render transparent!)
-const SKY_MAIN = '#38BDF8';
-const SKY_LIGHT = '#7DD3FC';
-const SKY_DEEP = '#0284C7';
-const SKY_MID = '#0EA5E9';
-const BELLY_ICE = '#F4FAFF';
+// 100% solid opaque Pastel Sky-Blue + Hot-Pink palette — ZERO url(#) SVG references (impossible to render transparent!)
+const SKY_MAIN = '#5CC6FA';
+const SKY_LIGHT = '#9EE0FF';
+const SKY_DEEP = '#0EA5E9';
+const SKY_MID = '#38BDF8';
+const BELLY_ICE = '#F5FBFF';
 const PINK_MAIN = '#FF2E93';
-const PINK_SOFT = '#FF6DB5';
+const PINK_SOFT = '#FF72B8';
 const PINK_DEEP = '#D81B78';
-const OBSIDIAN = '#0B1220';
+const OBSIDIAN = '#142F4C';
 
 interface RigPose {
   hopY: number;
@@ -119,14 +119,14 @@ function SloAxolotlRig({
       fill="none"
       accessibilityLabel={`Slo the Sky-Axolotl mascot (${mood})`}
     >
-      {/* Dynamic floor shadow reacting to real jump height */}
+      {/* Dynamic airy sky-tinted floor shadow reacting to real jump height */}
       <Ellipse
         cx={110}
         cy={191}
         rx={48 * shadowScale}
         ry={7 * shadowScale}
-        fill={OBSIDIAN}
-        opacity={0.12 * shadowScale}
+        fill={SKY_DEEP}
+        opacity={0.14 * shadowScale}
       />
 
       {/* Floating Joy Hearts & Sparkles when Petted or Celebrating */}

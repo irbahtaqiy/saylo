@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, CheckMarkIcon, MicIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
+import { AudioWaveIcon, CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
 import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
@@ -25,7 +25,6 @@ import {
   LEVEL_TRACK_GOALS,
   MASTERY_STEPS,
 } from '../../src/data/masteryPath';
-import { isCardDue } from '../../src/engine/fsrs';
 import { computeStreakSnapshot } from '../../src/engine/streak';
 import { triggerHaptic } from '../../src/services/haptics';
 import { playTapPop } from '../../src/services/sound';
@@ -48,7 +47,6 @@ export default function LearnHomeScreen() {
   const profile = useSayloStore((s) => s.profile);
   const lessonProgress = useSayloStore((s) => s.lessonProgress);
   const dailyActivity = useSayloStore((s) => s.dailyActivity);
-  const srsCards = useSayloStore((s) => s.srsCards);
   const updateProfile = useSayloStore((s) => s.updateProfile);
   const logPracticeActivity = useSayloStore((s) => s.logPracticeActivity);
 
@@ -57,7 +55,6 @@ export default function LearnHomeScreen() {
 
   const [activeLevel, setActiveLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [sloTalking, setSloTalking] = useState(false);
-  const [slowAudio, setSlowAudio] = useState(false);
   const [streakSheetOpen, setStreakSheetOpen] = useState(false);
   const [idiomClaimed, setIdiomClaimed] = useState(false);
 
@@ -78,11 +75,6 @@ export default function LearnHomeScreen() {
 
   const todayIdiom = useMemo(() => getExpressionOfTheDay(), []);
   const questsDoneCount = streakSnap.dailyQuests.filter((q) => q.completed).length;
-
-  const dueReviewCount = useMemo(() => {
-    const now = Date.now();
-    return srsCards.filter((c) => isCardDue(c, now)).length;
-  }, [srsCards]);
 
   const trackMeta = LEVEL_TRACK_GOALS[activeLevel];
   const steps = useMemo(() => getStepsForLevel(activeLevel), [activeLevel]);
@@ -119,7 +111,6 @@ export default function LearnHomeScreen() {
   const handleTapSlo = () => {
     setSloTalking(true);
     void speakEnglish(nextSentence, {
-      slow: slowAudio,
       onDone: () => setSloTalking(false),
     });
   };
@@ -236,60 +227,9 @@ export default function LearnHomeScreen() {
               }
               onPress={handleTapSlo}
             />
-
-            {/* Quick Voice Controls right below Hero Slo */}
-            <View style={styles.sloQuickRow}>
-              <Pressable
-                onPress={handleTapSlo}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.sloControlBtn,
-                  {
-                    backgroundColor: palette.surfaceGlass,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <AudioWaveIcon size={14} color={palette.primaryInk} />
-                <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '700' }}>
-                  Listen
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  playTapPop();
-                  setSlowAudio((s) => !s);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: slowAudio }}
-                style={({ pressed }) => [
-                  styles.sloControlBtn,
-                  {
-                    backgroundColor: slowAudio ? palette.primary : palette.surfaceGlass,
-                    borderColor: slowAudio ? palette.primary : palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <Text
-                  style={{
-                    color: slowAudio ? palette.primaryText : palette.inkMuted,
-                    fontSize: 12,
-                    fontWeight: '800',
-                    fontVariant: ['tabular-nums'],
-                  }}
-                >
-                  {slowAudio ? '0.7x Slow' : '1.0x Normal'}
-                </Text>
-              </Pressable>
-            </View>
           </View>
 
-          {/* Minimal Borderless CEFR Level Rail (Zero pink pills) */}
+          {/* Minimal Borderless CEFR Level Rail (Pastel Sky Blue active line, zero black) */}
           <View style={styles.levelRail}>
             {LEVELS.map((lvl) => {
               const selected = activeLevel === lvl;
@@ -310,7 +250,7 @@ export default function LearnHomeScreen() {
                 >
                   <Text
                     style={{
-                      color: selected ? palette.ink : palette.inkMuted,
+                      color: selected ? palette.primarySoftText : palette.inkMuted,
                       fontSize: 14,
                       fontWeight: selected ? '800' : '600',
                     }}
@@ -320,7 +260,7 @@ export default function LearnHomeScreen() {
                   <View
                     style={[
                       styles.levelUnderline,
-                      { backgroundColor: selected ? palette.ink : 'transparent' },
+                      { backgroundColor: selected ? palette.primaryBright : 'transparent' },
                     ]}
                   />
                 </Pressable>
@@ -342,12 +282,12 @@ export default function LearnHomeScreen() {
                   boxShadow:
                     palette.mode === 'dark'
                       ? '0 -10px 32px rgba(0, 0, 0, 0.34)'
-                      : '0 -10px 32px rgba(11, 18, 32, 0.05)',
+                      : '0 -10px 30px rgba(56, 189, 248, 0.10)',
                 } as unknown as ViewStyle)
               : null,
           ]}
         >
-          {/* Compact 7-Day Tactile Streak Strip + Quests Counter */}
+          {/* Compact 7-Day Streak Strip */}
           <Pressable
             onPress={() => {
               playTapPop();
@@ -368,9 +308,9 @@ export default function LearnHomeScreen() {
           >
             <View style={styles.weekHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <FlameIcon size={16} lit={streakSnap.practicedToday} />
-                <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800' }}>
-                  {streakSnap.displayStreak}-day streak · {streakSnap.tierLabel}
+                <FlameIcon size={15} lit={streakSnap.practicedToday} />
+                <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '800' }}>
+                  {streakSnap.displayStreak}-day streak
                 </Text>
               </View>
               <Text
@@ -401,7 +341,7 @@ export default function LearnHomeScreen() {
                             ? palette.primarySoft
                             : palette.surface,
                           borderColor: cell.isToday
-                            ? palette.ink
+                            ? palette.primaryBright
                             : isLit
                             ? palette.accentPop
                             : isFrozen
@@ -416,7 +356,7 @@ export default function LearnHomeScreen() {
                       ) : (
                         <Text
                           style={{
-                            color: cell.isToday ? palette.ink : palette.inkMuted,
+                            color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
                             fontSize: 10,
                             fontWeight: '800',
                           }}
@@ -431,19 +371,19 @@ export default function LearnHomeScreen() {
             </View>
           </Pressable>
 
-          {/* Current Step Editorial Focus */}
-          <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
-            {trackMeta.cambridgeExam} · {steps.length} lessons · {trackMeta.guidedHours}
+          {/* Current Step Focus Card (Duolingo-Clean) */}
+          <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+            {trackMeta.cambridgeExam} · {completedCount}/{steps.length} done
           </Text>
           <Text
             style={{
               color: palette.ink,
-              fontSize: 27,
+              fontSize: 25,
               fontWeight: '800',
-              letterSpacing: -0.8,
-              lineHeight: 32,
+              letterSpacing: -0.7,
+              lineHeight: 30,
               fontFamily: DISPLAY_FONT,
-              marginTop: 6,
+              marginTop: 5,
             }}
           >
             {nextStep.title}
@@ -451,31 +391,15 @@ export default function LearnHomeScreen() {
           <Text
             style={{
               color: palette.inkMuted,
-              fontSize: 14,
-              lineHeight: 20,
-              marginTop: 5,
+              fontSize: 13.5,
+              lineHeight: 19,
+              marginTop: 4,
             }}
           >
             {nextStep.cefrCanDo}
           </Text>
 
-          {/* Clean Sky-Blue Progress Line */}
-          <View style={styles.progressHeader}>
-            <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '600' }}>
-              Unit {nextStep.unitNumber} · {nextStep.unitTitle}
-            </Text>
-            <Text
-              style={{
-                color: palette.ink,
-                fontSize: 12,
-                fontWeight: '800',
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {completedCount}/{steps.length} done
-            </Text>
-          </View>
-          <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
+          <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt, marginTop: 12 }]}>
             <View
               style={[
                 styles.progressFill,
@@ -493,98 +417,10 @@ export default function LearnHomeScreen() {
             palette={palette}
             variant="primary"
             fontSize={15.5}
-            style={{ marginTop: 16 }}
+            style={{ marginTop: 14 }}
           />
 
-          {/* 1-Tap Talk with Slo Coach & Due Review Strip */}
-          <Pressable
-            onPress={() => {
-              playTapPop();
-              triggerHaptic('light');
-              router.push('/(tabs)/practice');
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.talkStrip,
-              {
-                backgroundColor: palette.surfaceAlt,
-                borderColor: palette.borderSubtle,
-                opacity: pressed ? 0.84 : 1,
-              },
-              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-            ]}
-          >
-            <View style={[styles.talkIconCircle, { backgroundColor: palette.surface }]}>
-              <MicIcon size={17} color={palette.primaryInk} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '800' }}>
-                Talk with Slo live
-              </Text>
-              <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 1 }}>
-                {dueReviewCount > 0
-                  ? `Free voice chat + ${dueReviewCount} due phrase reviews`
-                  : `Free offline voice chat · ${totalCompletedAll}/${MASTERY_STEPS.length} CEFR steps`}
-              </Text>
-            </View>
-            <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
-              Open
-            </Text>
-          </Pressable>
-
-          {/* Native Expression of the Day Card (1-tap audio + XP ignition) */}
-          <Pressable
-            onPress={() => {
-              playTapPop();
-              triggerHaptic('light');
-              setSloTalking(true);
-              void speakEnglish(todayIdiom.example, {
-                slow: slowAudio,
-                onDone: () => setSloTalking(false),
-              });
-              if (!idiomClaimed) {
-                setIdiomClaimed(true);
-                void logPracticeActivity({ minutes: 1, xp: 10, reviewsDelta: 1 });
-              }
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Hear phrase of the day: ${todayIdiom.phrase}`}
-            style={({ pressed }) => [
-              styles.idiomCard,
-              {
-                backgroundColor: palette.surface,
-                borderColor: idiomClaimed ? palette.primaryBright : palette.borderSubtle,
-                opacity: pressed ? 0.88 : 1,
-              },
-              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-            ]}
-          >
-            <View style={styles.idiomHead}>
-              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                PHRASE OF THE DAY · {todayIdiom.level}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <AudioWaveIcon size={14} color={palette.primaryInk} />
-                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                  {idiomClaimed ? 'Practiced' : '+10 XP'}
-                </Text>
-              </View>
-            </View>
-            <Text style={{ color: palette.ink, fontSize: 16.5, fontWeight: '800', marginTop: 4 }}>
-              “{todayIdiom.phrase}”{' '}
-              <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '500' }}>
-                {todayIdiom.phonetic}
-              </Text>
-            </Text>
-            <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 3 }}>
-              {profile.nativeLanguage === 'id' ? todayIdiom.indoNote : todayIdiom.meaning}
-            </Text>
-            <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600', marginTop: 5 }}>
-              {todayIdiom.example}
-            </Text>
-          </Pressable>
-
-          {/* Clean Horizontal Unit Switcher (Sky + Obsidian, zero pink) */}
+          {/* Clean Horizontal Unit Switcher (immediately visible right below Start CTA!) */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -608,7 +444,7 @@ export default function LearnHomeScreen() {
                   style={[
                     styles.unitTabChip,
                     {
-                      backgroundColor: isSelected ? palette.surfaceAlt : 'transparent',
+                      backgroundColor: isSelected ? palette.primarySoft : palette.surface,
                       borderColor: isSelected ? palette.primaryBright : palette.borderSubtle,
                     },
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
@@ -616,7 +452,7 @@ export default function LearnHomeScreen() {
                 >
                   <Text
                     style={{
-                      color: isSelected ? palette.ink : palette.inkMuted,
+                      color: isSelected ? palette.primarySoftText : palette.inkMuted,
                       fontSize: 13,
                       fontWeight: isSelected ? '800' : '600',
                     }}
@@ -703,14 +539,14 @@ export default function LearnHomeScreen() {
                               borderColor: done
                                 ? palette.primaryBright
                                 : isCurrent
-                                ? palette.primaryBright
+                                ? palette.primaryDeep
                                 : palette.borderSubtle,
-                              borderWidth: isCurrent ? 2.5 : 1.5,
+                              borderWidth: isCurrent ? 2 : 1.5,
                             },
                           ]}
                         >
                           {done ? (
-                            <CheckMarkIcon size={15} color="#051928" />
+                            <CheckMarkIcon size={15} color="#072B47" />
                           ) : (
                             <Text
                               style={{
@@ -747,17 +583,6 @@ export default function LearnHomeScreen() {
                         >
                           {step.subtitle}
                         </Text>
-                        <Text
-                          style={{
-                            color: palette.primaryInk,
-                            fontSize: 11.5,
-                            fontWeight: '700',
-                            marginTop: 3,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                        >
-                          {step.estimatedMinutes} min · +{step.xpReward} XP
-                        </Text>
                       </View>
                     </Pressable>
                   </View>
@@ -765,6 +590,51 @@ export default function LearnHomeScreen() {
               })}
             </View>
           ) : null}
+
+          {/* Sleek Compact Daily Phrase Card below the unit path */}
+          <Pressable
+            onPress={() => {
+              playTapPop();
+              triggerHaptic('light');
+              setSloTalking(true);
+              void speakEnglish(todayIdiom.example, {
+                onDone: () => setSloTalking(false),
+              });
+              if (!idiomClaimed) {
+                setIdiomClaimed(true);
+                void logPracticeActivity({ minutes: 1, xp: 10, reviewsDelta: 1 });
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Hear phrase of the day: ${todayIdiom.phrase}`}
+            style={({ pressed }) => [
+              styles.idiomCard,
+              {
+                backgroundColor: palette.surfaceAlt,
+                borderColor: idiomClaimed ? palette.primaryBright : palette.borderSubtle,
+                opacity: pressed ? 0.86 : 1,
+              },
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            ]}
+          >
+            <View style={styles.idiomHead}>
+              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                DAILY PHRASE · {todayIdiom.level}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <AudioWaveIcon size={14} color={palette.primaryInk} />
+                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                  {idiomClaimed ? 'Done' : '+10 XP'}
+                </Text>
+              </View>
+            </View>
+            <Text style={{ color: palette.ink, fontSize: 15.5, fontWeight: '800', marginTop: 4 }}>
+              “{todayIdiom.phrase}”
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2 }}>
+              {profile.nativeLanguage === 'id' ? todayIdiom.indoNote : todayIdiom.meaning}
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
 

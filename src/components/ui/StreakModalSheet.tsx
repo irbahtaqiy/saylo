@@ -191,7 +191,7 @@ export function StreakModalSheet({
                         {
                           backgroundColor: bg,
                           borderColor: cell.isToday
-                            ? palette.ink
+                            ? palette.primaryInk
                             : cell.status === 'frozen'
                             ? palette.primaryBright
                             : palette.borderSubtle,
@@ -315,7 +315,7 @@ export function StreakModalSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(11, 18, 32, 0.48)',
+    backgroundColor: 'rgba(14, 34, 58, 0.36)',
     justifyContent: 'flex-end',
     alignItems: 'center',
   },

@@ -35,24 +35,26 @@ export interface SayloPalette {
   skyGradBottom: string;
 }
 
-// Harmonious Editorial Palette:
-// Pure White (#FFFFFF) + Luminous Sky Blue (#38BDF8 / #0EA5E9) + Electric Hot Pink (#FF2E93)
-// anchored by crisp Midnight Obsidian (#0B1220) CTAs & ink so Sky Blue and Hot Pink never clash with muddy dark blues.
+// Strict 60-30-10 Brand Palette:
+// 60% Pure Crisp White (#FFFFFF) canvas & airy cards
+// 30% Pastel Sky Blue (#EEF8FF / #DCF2FF / #64C8FA / #38BDF8) primary CTAs, surfaces & progress
+// 10% Electric Hot Pink (#FF2E93) luminous brand glow, Saylo. dot, Slo's gills & lit streak flame
+// Zero black buttons; soft deep marine slate (#162D46) used strictly for readable text ink.
 export const LIGHT_PALETTE: SayloPalette = {
   mode: 'light',
   canvas: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceGlass: 'rgba(255, 255, 255, 0.88)',
-  surfaceAlt: '#F3F9FF',
-  ink: '#0B1220',
-  inkMuted: '#526075',
-  primary: '#0B1220',
-  primaryDeep: '#050A14',
-  primaryText: '#FFFFFF',
+  surfaceGlass: 'rgba(255, 255, 255, 0.92)',
+  surfaceAlt: '#EEF8FF',
+  ink: '#162D46',
+  inkMuted: '#5B738C',
+  primary: '#64C8FA',
+  primaryDeep: '#33B1F2',
+  primaryText: '#072B47',
   primaryInk: '#0284C7',
   primaryBright: '#38BDF8',
-  primarySoft: '#E6F5FF',
-  primarySoftText: '#0369A1',
+  primarySoft: '#DCF2FF',
+  primarySoftText: '#07446B',
   accent: '#E11D74',
   accentText: '#FFFFFF',
   accentPop: '#FF2E93',
@@ -67,26 +69,26 @@ export const LIGHT_PALETTE: SayloPalette = {
   dangerText: '#FFFFFF',
   dangerSoft: '#FFE4E6',
   dangerSoftText: '#881337',
-  borderSubtle: '#E5EFFA',
-  borderControl: '#BAE0FA',
-  skyGradTop: '#F0F9FF',
+  borderSubtle: '#DCEFFA',
+  borderControl: '#9AD9FA',
+  skyGradTop: '#EBF7FF',
   skyGradBottom: '#FFFFFF',
 };
 
 export const DARK_PALETTE: SayloPalette = {
   mode: 'dark',
-  canvas: '#070D17',
-  surface: '#0E1828',
-  surfaceGlass: 'rgba(14, 24, 40, 0.88)',
-  surfaceAlt: '#132238',
-  ink: '#F8FAFC',
-  inkMuted: '#99B0CA',
-  primary: '#F8FAFC',
-  primaryDeep: '#E2E8F0',
-  primaryText: '#070D17',
-  primaryInk: '#38BDF8',
+  canvas: '#081221',
+  surface: '#0F1C30',
+  surfaceGlass: 'rgba(15, 28, 48, 0.90)',
+  surfaceAlt: '#142742',
+  ink: '#F1F7FD',
+  inkMuted: '#99B4CF',
+  primary: '#7DD3FC',
+  primaryDeep: '#38BDF8',
+  primaryText: '#06243B',
+  primaryInk: '#7DD3FC',
   primaryBright: '#38BDF8',
-  primarySoft: '#102842',
+  primarySoft: '#13304F',
   primarySoftText: '#BAE6FD',
   accent: '#FF4DA6',
   accentText: '#1A0410',
@@ -102,10 +104,10 @@ export const DARK_PALETTE: SayloPalette = {
   dangerText: '#2A0810',
   dangerSoft: '#38141D',
   dangerSoftText: '#FDA4AF',
-  borderSubtle: '#1B2D45',
-  borderControl: '#355070',
-  skyGradTop: '#0B1729',
-  skyGradBottom: '#070D17',
+  borderSubtle: '#1D3352',
+  borderControl: '#355880',
+  skyGradTop: '#0E2038',
+  skyGradBottom: '#081221',
 };
 
 export function getPalette(mode: ThemeMode): SayloPalette {
