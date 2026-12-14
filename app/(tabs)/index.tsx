@@ -12,9 +12,10 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { GrammarGuideSheet } from '../../src/components/learn/GrammarGuideSheet';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
-import { AudioWaveIcon, CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
+import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
 import { FlameIcon, ShieldFreezeIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
@@ -56,6 +57,7 @@ export default function LearnHomeScreen() {
   const [activeLevel, setActiveLevel] = useState<CefrLevel>(profile.cefrLevel);
   const [sloTalking, setSloTalking] = useState(false);
   const [streakSheetOpen, setStreakSheetOpen] = useState(false);
+  const [grammarOpen, setGrammarOpen] = useState(false);
   const [idiomClaimed, setIdiomClaimed] = useState(false);
 
   const totalCompletedAll = useMemo(
@@ -181,6 +183,26 @@ export default function LearnHomeScreen() {
                 >
                   · {profile.totalXp} XP
                 </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setGrammarOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Open offline Grammar Guide"
+                style={({ pressed }) => [
+                  styles.iconCircle,
+                  {
+                    backgroundColor: palette.surfaceGlass,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <BookSearchIcon size={17} color={palette.primaryInk} />
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -744,6 +766,15 @@ export default function LearnHomeScreen() {
           void logPracticeActivity({ minutes: 1, xp: 15, reviewsDelta: 1, repairStreak: true });
           setStreakSheetOpen(false);
         }}
+      />
+
+      <GrammarGuideSheet
+        visible={grammarOpen}
+        onClose={() => setGrammarOpen(false)}
+        palette={palette}
+        nativeLanguage={profile.nativeLanguage}
+        initialLevel={activeLevel}
+        onOpenStep={(stepId) => router.push(`/step/${stepId}`)}
       />
     </SafeAreaView>
   );

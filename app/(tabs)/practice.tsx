@@ -1154,7 +1154,7 @@ export default function UnifiedPracticeScreen() {
                   >
                     <Text
                       style={{
-                        color: selected ? palette.accent : palette.inkMuted,
+                        color: selected ? palette.primarySoftText : palette.inkMuted,
                         fontSize: 12.5,
                         fontWeight: selected ? '800' : '600',
                       }}
@@ -1585,11 +1585,51 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* MODE 6: WORDS & FLASH RECALL */}
+        {/* MODE 6: WORDS & INTERACTIVE FSRS FLASHCARD DECK */}
         {mode === 'words' ? (
           <View style={styles.sectionPad}>
+            {/* Compact Mastery Overview Bar */}
+            <View
+              style={[
+                styles.wordSummaryCard,
+                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+              ]}
+            >
+              <View style={styles.wordSummaryTop}>
+                <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '800' }}>
+                  {srsCards.filter((c) => c.reps > 0).length}/{srsCards.length} words practiced
+                </Text>
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                  {dueCards.length} due now
+                </Text>
+              </View>
+              <View style={[styles.wordMasteryTrack, { backgroundColor: palette.surface }]}>
+                <View
+                  style={[
+                    styles.wordMasteryFill,
+                    {
+                      backgroundColor: palette.primaryBright,
+                      width: `${Math.max(
+                        6,
+                        Math.round(
+                          (srsCards.filter((c) => c.reps > 0).length /
+                            Math.max(1, srsCards.length)) *
+                            100
+                        )
+                      )}%`,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
             <View style={styles.wordsTopRow}>
-              <View style={[styles.searchBox, { backgroundColor: palette.surfaceAlt }]}>
+              <View
+                style={[
+                  styles.searchBox,
+                  { backgroundColor: palette.surface, borderColor: palette.borderSubtle, borderWidth: 1 },
+                ]}
+              >
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
@@ -1613,67 +1653,152 @@ export default function UnifiedPracticeScreen() {
                 }}
                 style={[
                   styles.recallBtn,
-                  { backgroundColor: recallOpen ? palette.surfaceAlt : palette.primary },
+                  {
+                    backgroundColor: recallOpen ? palette.surfaceAlt : palette.primary,
+                    borderWidth: recallOpen ? 1 : 0,
+                    borderColor: palette.borderSubtle,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <Text style={{ color: recallOpen ? palette.ink : palette.primaryText, fontSize: 13, fontWeight: '700' }}>
-                  {recallOpen ? 'Close' : 'Quiz'}
+                <Text
+                  style={{
+                    color: recallOpen ? palette.ink : palette.primaryText,
+                    fontSize: 13,
+                    fontWeight: '800',
+                  }}
+                >
+                  {recallOpen ? 'Close' : 'Flash Quiz'}
                 </Text>
               </Pressable>
             </View>
 
             {recallOpen && recallCard ? (
-              <View style={[styles.recallCard, { backgroundColor: palette.surfaceAlt }]}>
-                <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800' }}>
+              <View
+                style={[
+                  styles.recallCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.primaryBright,
+                    borderWidth: 1.5,
+                  },
+                ]}
+              >
+                <View style={styles.recallHead}>
+                  <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                    ACTIVE RECALL · FSRS
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      void speakEnglish(recallCard.term);
+                    }}
+                    style={[styles.recallAudioPill, { backgroundColor: palette.primarySoft }]}
+                  >
+                    <AudioWaveIcon size={13} color={palette.primaryInk} />
+                    <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '800' }}>
+                      Listen
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={{ color: palette.ink, fontSize: type.h1, fontWeight: '800', marginTop: 6 }}>
                   {recallCard.term}
                 </Text>
+
                 {!revealed ? (
                   <ActionButton
-                    label="Show meaning"
+                    label="Flip to reveal meaning"
                     onPress={() => setRevealed(true)}
                     palette={palette}
                     variant="primary"
                     fontSize={14}
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 14 }}
                   />
                 ) : (
                   <View style={{ marginTop: 10, gap: 10 }}>
-                    <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '600' }}>
+                    <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700' }}>
                       {recallCard.meaning}
                     </Text>
+                    <View style={[styles.recallExampleBox, { backgroundColor: palette.surfaceAlt }]}>
+                      <TappableSentence
+                        sentence={recallCard.exampleSentence}
+                        palette={palette}
+                        nativeLanguage={profile.nativeLanguage}
+                        fontSize={14}
+                        defaultTranslated={profile.nativeLanguage === 'id'}
+                      />
+                    </View>
                     <View style={styles.gradeRow}>
-                      <ActionButton label="Again" onPress={() => void handleGradeRecall(1)} palette={palette} variant="outline" fontSize={13.5} style={{ flex: 1 }} />
-                      <ActionButton label="Got it" onPress={() => void handleGradeRecall(3)} palette={palette} variant="primary" fontSize={13.5} style={{ flex: 1 }} />
+                      <ActionButton
+                        label="Again"
+                        onPress={() => void handleGradeRecall(1)}
+                        palette={palette}
+                        variant="outline"
+                        fontSize={13}
+                        style={{ flex: 1, minHeight: 44 }}
+                      />
+                      <ActionButton
+                        label="Good"
+                        onPress={() => void handleGradeRecall(3)}
+                        palette={palette}
+                        variant="secondary"
+                        fontSize={13}
+                        style={{ flex: 1, minHeight: 44 }}
+                      />
+                      <ActionButton
+                        label="Easy"
+                        onPress={() => void handleGradeRecall(4)}
+                        palette={palette}
+                        variant="primary"
+                        fontSize={13}
+                        style={{ flex: 1, minHeight: 44 }}
+                      />
                     </View>
                   </View>
                 )}
               </View>
             ) : null}
 
-            <View>
-              {visibleCards.map((card) => (
-                <Pressable
-                  key={card.cardId}
-                  onPress={() => {
-                    playTapPop();
-                    void speakEnglish(card.exampleSentence);
-                  }}
-                  style={({ pressed }) => [
-                    styles.wordRow,
-                    { borderBottomColor: palette.borderSubtle, opacity: pressed ? 0.72 : 1 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700' }}>
-                      {card.term}
-                    </Text>
-                    <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 2 }}>
-                      {card.meaning}
-                    </Text>
-                  </View>
-                  <AudioWaveIcon size={17} color={palette.accent} />
-                </Pressable>
-              ))}
+            <View style={{ gap: 8 }}>
+              {visibleCards.map((card) => {
+                const mastered = card.reps >= 2;
+                return (
+                  <Pressable
+                    key={card.cardId}
+                    onPress={() => {
+                      playTapPop();
+                      void speakEnglish(card.exampleSentence);
+                    }}
+                    style={({ pressed }) => [
+                      styles.wordCardItem,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: mastered ? palette.primaryBright : palette.borderSubtle,
+                        opacity: pressed ? 0.82 : 1,
+                      },
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '800' }}>
+                          {card.term}
+                        </Text>
+                        {mastered ? (
+                          <View style={[styles.masteredDot, { backgroundColor: palette.accentPop }]} />
+                        ) : null}
+                      </View>
+                      <Text style={{ color: palette.inkMuted, fontSize: 13, marginTop: 2 }}>
+                        {card.meaning}
+                      </Text>
+                    </View>
+                    <View style={[styles.wordAudioBtn, { backgroundColor: palette.primarySoft }]}>
+                      <AudioWaveIcon size={15} color={palette.primaryInk} />
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         ) : null}
@@ -1872,6 +1997,65 @@ const styles = StyleSheet.create({
   wordsTopRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  wordSummaryCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  wordSummaryTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  wordMasteryTrack: {
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  wordMasteryFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  recallHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  recallAudioPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  recallExampleBox: {
+    borderRadius: 14,
+    padding: 11,
+  },
+  wordCardItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  masteredDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  wordAudioBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchBox: {
     flex: 1,
