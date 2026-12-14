@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import { RADII, type SayloPalette } from '../../theme/tokens';
 
@@ -12,6 +13,10 @@ interface WordBankExerciseProps {
   bodyFontSize: number;
 }
 
+/**
+ * Tactile Duolingo-inspired Word Bank with 3D-lite pressed-key bottom lip
+ * and instant pointer-down compression (120ms ease-out).
+ */
 export function WordBankExercise({
   wordBank,
   selectedIndices,
@@ -28,15 +33,16 @@ export function WordBankExercise({
         style={[
           styles.answerTray,
           {
-            backgroundColor: palette.surface,
-            borderColor: palette.borderSubtle,
+            backgroundColor: palette.surfaceAlt,
+            borderColor:
+              selectedIndices.length > 0 ? palette.primaryBright : palette.borderSubtle,
           },
         ]}
         accessibilityLabel="Constructed sentence area"
       >
         {selectedIndices.length === 0 ? (
-          <Text style={{ color: palette.inkMuted, fontSize: bodyFontSize - 1 }}>
-            Tap words below in order to build the English sentence
+          <Text style={{ color: palette.inkMuted, fontSize: bodyFontSize - 1, textAlign: 'center' }}>
+            Tap words below to build the sentence
           </Text>
         ) : (
           <View style={styles.chipRow}>
@@ -46,6 +52,7 @@ export function WordBankExercise({
                 disabled={disabled}
                 onPress={() => {
                   playTapPop();
+                  triggerHaptic('light');
                   onToggleIndex(idx);
                 }}
                 accessibilityRole="button"
@@ -54,11 +61,16 @@ export function WordBankExercise({
                   styles.wordTile,
                   {
                     backgroundColor: palette.primarySoft,
-                    borderColor: palette.primary,
-                    opacity: pressed ? 0.8 : 1,
+                    borderColor: palette.primaryBright,
+                    borderBottomWidth: pressed ? 1.5 : 3,
+                    borderBottomColor: palette.primaryDeep,
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
                   },
                   Platform.OS === 'web' && !disabled
-                    ? ({ cursor: 'pointer' } as ViewStyle)
+                    ? ({
+                        cursor: 'pointer',
+                        transition: 'transform 120ms cubic-bezier(0.23, 1, 0.32, 1)',
+                      } as unknown as ViewStyle)
                     : null,
                 ]}
               >
@@ -86,6 +98,7 @@ export function WordBankExercise({
               disabled={disabled || isUsed}
               onPress={() => {
                 playTapPop();
+                triggerHaptic('light');
                 onToggleIndex(index);
               }}
               accessibilityRole="button"
@@ -96,18 +109,26 @@ export function WordBankExercise({
                 {
                   backgroundColor: isUsed ? palette.surfaceAlt : palette.surface,
                   borderColor: isUsed ? palette.borderSubtle : palette.borderControl,
-                  opacity: isUsed ? 0.36 : pressed ? 0.84 : 1,
+                  borderBottomWidth: isUsed ? 1.5 : pressed ? 1.5 : 3,
+                  borderBottomColor: isUsed ? palette.borderSubtle : palette.borderControl,
+                  opacity: isUsed ? 0.28 : 1,
+                  transform: [{ scale: pressed && !isUsed ? 0.96 : 1 }],
                 },
                 Platform.OS === 'web'
-                  ? ({ cursor: disabled || isUsed ? 'not-allowed' : 'pointer' } as ViewStyle)
+                  ? ({
+                      cursor: disabled || isUsed ? 'default' : 'pointer',
+                      transition:
+                        'transform 120ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease',
+                      boxShadow: isUsed ? 'none' : '0 2px 6px rgba(14, 116, 178, 0.06)',
+                    } as unknown as ViewStyle)
                   : null,
               ]}
             >
               <Text
                 style={{
-                  color: palette.ink,
+                  color: isUsed ? 'transparent' : palette.ink,
                   fontSize: bodyFontSize,
-                  fontWeight: '600',
+                  fontWeight: '700',
                 }}
               >
                 {word}
@@ -122,14 +143,14 @@ export function WordBankExercise({
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: 16,
+    gap: 18,
   },
   answerTray: {
-    minHeight: 84,
+    minHeight: 92,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderRadius: RADII.card,
-    padding: 12,
+    padding: 14,
     justifyContent: 'center',
   },
   chipRow: {
@@ -141,13 +162,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
+    justifyContent: 'center',
   },
   wordTile: {
     minHeight: 46,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 10,
-    borderRadius: RADII.input,
-    borderWidth: 1.5,
+    borderRadius: 15,
+    borderWidth: 1.25,
     justifyContent: 'center',
     alignItems: 'center',
   },

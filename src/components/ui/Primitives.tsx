@@ -150,18 +150,20 @@ export function SelectChip({
         {
           backgroundColor: selected ? palette.primarySoft : palette.surface,
           borderColor: selected ? palette.primaryBright : palette.borderSubtle,
-          borderWidth: selected ? 2 : 1,
-          opacity: pressed ? 0.88 : 1,
-          transform: [{ scale: pressed ? 0.978 : 1 }],
+          borderWidth: selected ? 1.5 : 1.25,
+          borderBottomWidth: pressed ? 1.5 : selected ? 3 : 2.5,
+          borderBottomColor: selected ? palette.primaryDeep : palette.borderSubtle,
+          opacity: pressed ? 0.92 : 1,
+          transform: [{ scale: pressed ? 0.975 : 1 }],
         },
         Platform.OS === 'web'
           ? ({
               cursor: 'pointer',
               transition:
-                'transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease, background-color 140ms ease',
+                'transform 120ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease, background-color 140ms ease',
               boxShadow: selected
                 ? '0 6px 18px rgba(56, 189, 248, 0.16)'
-                : '0 2px 8px rgba(11, 31, 51, 0.03)',
+                : '0 2px 8px rgba(14, 116, 178, 0.04)',
             } as unknown as ViewStyle)
           : null,
         style,

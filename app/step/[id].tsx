@@ -585,18 +585,26 @@ export default function MasteryStepScreen() {
               : 'Ketik kalimat bahasa Inggrisnya'}
           </Text>
 
-          {/* Clean Indonesian Meaning + Hint Row (never overwhelming!) */}
+          {/* Clean Micro-Pill Meaning & Hint Controls */}
           {!checkedResult ? (
-            <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Pressable
                   onPress={() => {
                     playTapPop();
                     setShowPromptMeaning((v) => !v);
                   }}
                   accessibilityRole="button"
+                  style={[
+                    styles.helperMicroPill,
+                    {
+                      backgroundColor: showPromptMeaning ? palette.primarySoft : palette.surfaceAlt,
+                      borderColor: showPromptMeaning ? palette.primaryBright : palette.borderSubtle,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
                 >
-                  <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                  <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '700' }}>
                     {showPromptMeaning ? 'Sembunyikan arti' : 'Lihat arti (ID)'}
                   </Text>
                 </Pressable>
@@ -604,11 +612,19 @@ export default function MasteryStepScreen() {
                 <Pressable
                   onPress={() => {
                     playTapPop();
-                    setUsedHint(true);
+                    setUsedHint((u) => !u);
                   }}
                   accessibilityRole="button"
+                  style={[
+                    styles.helperMicroPill,
+                    {
+                      backgroundColor: usedHint ? palette.primarySoft : palette.surfaceAlt,
+                      borderColor: usedHint ? palette.primaryBright : palette.borderSubtle,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
                 >
-                  <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700' }}>
+                  <Text style={{ color: usedHint ? palette.primarySoftText : palette.inkMuted, fontSize: 12.5, fontWeight: '700' }}>
                     {usedHint ? 'Petunjuk aktif' : 'Petunjuk'}
                   </Text>
                 </Pressable>
@@ -623,9 +639,11 @@ export default function MasteryStepScreen() {
               ) : null}
 
               {usedHint ? (
-                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '600' }}>
-                  Tip: {item.hint}
-                </Text>
+                <View style={[styles.meaningBanner, { backgroundColor: palette.primarySoft, borderColor: palette.primaryBright }]}>
+                  <Text style={{ color: palette.primarySoftText, fontSize: 13, fontWeight: '600' }}>
+                    Tip: {item.hint}
+                  </Text>
+                </View>
               ) : null}
             </View>
           ) : null}
@@ -684,69 +702,6 @@ export default function MasteryStepScreen() {
             />
           ) : null}
 
-          {/* Smart Specific Feedback quoting what the user actually wrote + word-by-word diff pills */}
-          {checkedResult ? (
-            <MotionReveal durationMs={200} distance={8}>
-              <View
-                style={[
-                  styles.feedbackCard,
-                  {
-                    backgroundColor:
-                      checkedResult.status === 'WRONG'
-                        ? palette.accentSoft
-                        : palette.successSoft,
-                    position: 'relative',
-                  },
-                ]}
-              >
-                <SparkBurst active={checkedResult.status !== 'WRONG'} />
-                <SloCompanion
-                  cards={[]}
-                  palette={palette}
-                  size="compact"
-                  mood={checkedResult.status === 'WRONG' ? 'curious' : 'celebrate'}
-                  message={checkedResult.specificFeedback}
-                />
-
-                {checkedResult.diffTokens.length > 0 ? (
-                  <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
-                ) : null}
-
-                {/* Tap-any-word instant translation of the expected sentence */}
-                <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.borderSubtle }}>
-                  <TappableSentence
-                    sentence={item.expectedAnswer}
-                    palette={palette}
-                    nativeLanguage={profile.nativeLanguage}
-                    fontSize={15.5}
-                    defaultTranslated={profile.nativeLanguage === 'id'}
-                  />
-                </View>
-
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <ActionButton
-                    label="Hear"
-                    onPress={() => void speakEnglish(item.expectedAnswer)}
-                    palette={palette}
-                    variant="secondary"
-                    fontSize={13.5}
-                    icon={<AudioWaveIcon size={15} color={palette.primarySoftText} />}
-                    style={{ flex: 0.7 }}
-                  />
-                  <ActionButton
-                    label={showWhy ? 'Hide note' : 'Why it works'}
-                    onPress={() => setShowWhy((v) => !v)}
-                    palette={palette}
-                    variant="outline"
-                    fontSize={13.5}
-                    icon={<WhyInfoIcon size={16} color={palette.primaryInk} />}
-                    style={{ flex: 1.3 }}
-                  />
-                </View>
-              </View>
-            </MotionReveal>
-          ) : null}
-
           {showWhy ? (
             <WhyGrammarCard
               tipId={step.grammarTipId}
@@ -758,8 +713,9 @@ export default function MasteryStepScreen() {
           ) : null}
         </ScrollView>
 
-        <View style={[styles.footer, { backgroundColor: palette.canvas, borderTopColor: palette.borderSubtle }]}>
-          {!checkedResult ? (
+        {/* DUOLINGO-STYLE DOCKED BOTTOM ACTION / FEEDBACK DRAWER (Zero scroll jump!) */}
+        {!checkedResult ? (
+          <View style={[styles.footer, { backgroundColor: palette.canvas, borderTopColor: palette.borderSubtle }]}>
             <ActionButton
               label="Check answer"
               onPress={() => void handleCheck()}
@@ -768,16 +724,141 @@ export default function MasteryStepScreen() {
               variant="primary"
               fontSize={type.body}
             />
-          ) : (
-            <ActionButton
-              label={itemIndex + 1 < totalItems ? 'Continue' : 'Next: Speak aloud →'}
-              onPress={() => void handleNext()}
-              palette={palette}
-              variant="primary"
-              fontSize={type.body}
-            />
-          )}
-        </View>
+          </View>
+        ) : (
+          <MotionReveal durationMs={180} distance={16}>
+            <View
+              style={[
+                styles.dockedFeedback,
+                {
+                  backgroundColor:
+                    checkedResult.status === 'WRONG'
+                      ? palette.accentSoft
+                      : palette.successSoft,
+                  borderTopColor:
+                    checkedResult.status === 'WRONG'
+                      ? palette.accentPop
+                      : palette.success,
+                },
+                Platform.OS === 'web'
+                  ? ({
+                      boxShadow: '0 -10px 28px rgba(14, 34, 58, 0.10)',
+                    } as unknown as ViewStyle)
+                  : null,
+              ]}
+            >
+              <SparkBurst active={checkedResult.status !== 'WRONG'} />
+              <View style={styles.dockedHeaderRow}>
+                <View style={styles.dockedStatusLeft}>
+                  <View
+                    style={[
+                      styles.dockedIconBadge,
+                      {
+                        backgroundColor:
+                          checkedResult.status === 'WRONG'
+                            ? palette.accentPop
+                            : palette.success,
+                      },
+                    ]}
+                  >
+                    {checkedResult.status === 'WRONG' ? (
+                      <WhyInfoIcon size={15} color="#FFFFFF" />
+                    ) : (
+                      <CheckMarkIcon size={15} color="#FFFFFF" />
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        color:
+                          checkedResult.status === 'WRONG'
+                            ? palette.accentSoftText
+                            : palette.successSoftText,
+                        fontSize: 16,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {checkedResult.status === 'WRONG' ? 'Almost there!' : 'Nice work!'}
+                    </Text>
+                    <Text
+                      style={{
+                        color:
+                          checkedResult.status === 'WRONG'
+                            ? palette.accentSoftText
+                            : palette.successSoftText,
+                        fontSize: 12.5,
+                        opacity: 0.9,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {checkedResult.specificFeedback}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.dockedMiniBtns}>
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      void speakEnglish(item.expectedAnswer);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Hear answer audio"
+                    style={[styles.dockedMiniBtn, { backgroundColor: palette.surface }]}
+                  >
+                    <AudioWaveIcon size={15} color={palette.primaryInk} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      setShowWhy((v) => !v);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Toggle grammar explanation"
+                    style={[
+                      styles.dockedWhyPill,
+                      { backgroundColor: palette.surface },
+                    ]}
+                  >
+                    <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
+                      {showWhy ? 'Hide' : 'Why?'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {checkedResult.diffTokens.length > 0 ? (
+                <View style={{ marginTop: 8 }}>
+                  <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
+                </View>
+              ) : null}
+
+              <View
+                style={[
+                  styles.dockedAnswerCard,
+                  { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+                ]}
+              >
+                <TappableSentence
+                  sentence={item.expectedAnswer}
+                  palette={palette}
+                  nativeLanguage={profile.nativeLanguage}
+                  fontSize={15}
+                  defaultTranslated={profile.nativeLanguage === 'id'}
+                />
+              </View>
+
+              <ActionButton
+                label={itemIndex + 1 < totalItems ? 'Continue' : 'Next: Speak aloud →'}
+                onPress={() => void handleNext()}
+                palette={palette}
+                variant="primary"
+                fontSize={type.body}
+                style={{ marginTop: 12 }}
+              />
+            </View>
+          </MotionReveal>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -820,6 +901,66 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  helperMicroPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  dockedFeedback: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 2,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+    position: 'relative',
+  },
+  dockedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  dockedStatusLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  dockedIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dockedMiniBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dockedMiniBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : {}),
+  },
+  dockedWhyPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : {}),
+  },
+  dockedAnswerCard: {
+    marginTop: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
   },
   guideScroll: {
     paddingHorizontal: 20,
