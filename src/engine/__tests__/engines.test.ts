@@ -10,6 +10,7 @@ import { scorePronunciation } from '../pronunciation';
 import { generateSloChatReply } from '../sloChat';
 import { computeSkillRadar, computeStreakSnapshot, toLocalDateKey } from '../streak';
 import { lookupWordGloss, translateSentenceForLearner } from '../../data/wordDictionary';
+import { buildChatCoachSummary, PHONEME_DRILLS } from '../../data/phonemeCoach';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -476,5 +477,32 @@ describe('Engine 8: Offline Tap-to-Translate English-Indonesian Dictionary', () 
     const sent = translateSentenceForLearner('Could I have an iced oat latte, please?', 'id');
     expect(sent).toContain('oat latte');
     expect(sent.toLowerCase()).toContain('bolehkah');
+  });
+});
+
+describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
+  it('provides 8 bilingual phoneme drills with minimal pairs and mouth cues', () => {
+    expect(PHONEME_DRILLS).toHaveLength(8);
+    expect(PHONEME_DRILLS.every((d) => d.ipa && d.mouthCueId && d.pairA.word !== d.pairB.word)).toBe(true);
+  });
+
+  it('analyzes conversation turns into fluency score and natural phrasing upgrades', () => {
+    const report = buildChatCoachSummary([
+      { sender: 'slo', text: 'Hey! How is your day?' },
+      {
+        sender: 'user',
+        text: 'Yesterday I go to cafe',
+        polishedText: 'Yesterday I went to the cafe.',
+        tipNote: 'Use past tense "went".',
+      },
+      { sender: 'slo', text: 'Nice! What did you order?' },
+      { sender: 'user', text: 'I ordered an iced oat latte and read a book.' },
+    ]);
+
+    expect(report.turnsSpoken).toBe(2);
+    expect(report.wordsSpoken).toBeGreaterThanOrEqual(12);
+    expect(report.naturalHits).toBe(1);
+    expect(report.upgrades).toHaveLength(1);
+    expect(report.fluencyScore).toBeGreaterThanOrEqual(54);
   });
 });

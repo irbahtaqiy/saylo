@@ -431,54 +431,87 @@ export default function LearnHomeScreen() {
             </View>
           </Pressable>
 
-          {/* Current Step Focus Card (Duolingo-Clean) */}
-          <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-            {trackMeta.cambridgeExam} · {completedCount}/{steps.length} done
-          </Text>
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: 25,
-              fontWeight: '800',
-              letterSpacing: -0.7,
-              lineHeight: 30,
-              fontFamily: DISPLAY_FONT,
-              marginTop: 5,
-            }}
+          {/* Current Step Focus Card (Duolingo-Clean Framed Focus) */}
+          <View
+            style={[
+              styles.focusCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow:
+                      palette.mode === 'dark'
+                        ? '0 8px 24px rgba(0, 0, 0, 0.25)'
+                        : '0 8px 24px rgba(56, 189, 248, 0.10)',
+                  } as unknown as ViewStyle)
+                : null,
+            ]}
           >
-            {nextStep.title}
-          </Text>
-          <Text
-            style={{
-              color: palette.inkMuted,
-              fontSize: 13.5,
-              lineHeight: 19,
-              marginTop: 4,
-            }}
-          >
-            {nextStep.cefrCanDo}
-          </Text>
+            <View style={styles.focusHeaderRow}>
+              <View style={[styles.focusLevelTag, { backgroundColor: palette.primarySoft }]}>
+                <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '800' }}>
+                  {trackMeta.cambridgeExam}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  color: palette.primaryInk,
+                  fontSize: 12,
+                  fontWeight: '800',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {completedCount}/{steps.length} done
+              </Text>
+            </View>
 
-          <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt, marginTop: 12 }]}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  backgroundColor: palette.primaryBright,
-                  width: `${Math.max(8, progressPct)}%`,
-                },
-              ]}
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 23,
+                fontWeight: '800',
+                letterSpacing: -0.6,
+                lineHeight: 28,
+                fontFamily: DISPLAY_FONT,
+                marginTop: 10,
+              }}
+            >
+              {nextStep.title}
+            </Text>
+            <Text
+              style={{
+                color: palette.inkMuted,
+                fontSize: 13.5,
+                lineHeight: 19,
+                marginTop: 4,
+              }}
+            >
+              {nextStep.cefrCanDo}
+            </Text>
+
+            <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt, marginTop: 12 }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    backgroundColor: palette.primaryBright,
+                    width: `${Math.max(8, progressPct)}%`,
+                  },
+                ]}
+              />
+            </View>
+
+            <ActionButton
+              label={`Start Step ${nextStep.stepNumber}`}
+              onPress={() => router.push(`/step/${nextStep.id}`)}
+              palette={palette}
+              variant="primary"
+              fontSize={15.5}
+              style={{ marginTop: 14 }}
             />
           </View>
-
-          <ActionButton
-            label={`Start Step ${nextStep.stepNumber}`}
-            onPress={() => router.push(`/step/${nextStep.id}`)}
-            palette={palette}
-            variant="primary"
-            fontSize={15.5}
-            style={{ marginTop: 14 }}
-          />
 
           {/* Clean Horizontal Unit Switcher (immediately visible right below Start CTA!) */}
           <ScrollView
@@ -898,8 +931,24 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 32,
     borderTopWidth: 1,
     paddingHorizontal: 22,
-    paddingTop: 24,
+    paddingTop: 22,
     paddingBottom: 28,
+  },
+  focusCard: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 16,
+  },
+  focusHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  focusLevelTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   progressHeader: {
     flexDirection: 'row',

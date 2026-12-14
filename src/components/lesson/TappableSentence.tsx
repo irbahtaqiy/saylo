@@ -26,6 +26,7 @@ interface TappableSentenceProps {
   textColor?: string;
   showTranslateToggle?: boolean;
   defaultTranslated?: boolean;
+  customTranslation?: string;
   onWordSpeak?: (word: string) => void;
 }
 
@@ -43,6 +44,7 @@ export function TappableSentence({
   textColor,
   showTranslateToggle = true,
   defaultTranslated = false,
+  customTranslation,
   onWordSpeak,
 }: TappableSentenceProps) {
   const [selectedGloss, setSelectedGloss] = useState<WordGloss | null>(null);
@@ -51,7 +53,8 @@ export function TappableSentence({
 
   const words = sentence.trim().split(/\s+/).filter(Boolean);
   const ink = textColor ?? palette.ink;
-  const fullTranslation = translateSentenceForLearner(sentence, nativeLanguage);
+  const fullTranslation =
+    customTranslation ?? translateSentenceForLearner(sentence, nativeLanguage);
 
   const handleTapWord = (rawWord: string, idx: number) => {
     playTapPop();

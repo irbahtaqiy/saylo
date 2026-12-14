@@ -14,6 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
 import { TappableSentence } from '../../src/components/lesson/TappableSentence';
+import { ChatCoachReportModal } from '../../src/components/practice/ChatCoachReportModal';
+import { SoundLabPanel } from '../../src/components/practice/SoundLabPanel';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
@@ -27,6 +29,7 @@ import {
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { LISTENING_PODCAST_CLIPS } from '../../src/data/listeningClips';
+import { buildChatCoachSummary } from '../../src/data/phonemeCoach';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
 import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
 import { INTERACTIVE_STORIES } from '../../src/data/stories';
@@ -57,7 +60,7 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'chat' | 'listen' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
+type PracticeMode = 'chat' | 'sounds' | 'listen' | 'mistakes' | 'speak' | 'fix' | 'blitz' | 'stories' | 'scenes' | 'words';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const BLITZ_DECK = [
@@ -145,7 +148,9 @@ export default function UnifiedPracticeScreen() {
   const [chatSloSpeaking, setChatSloSpeaking] = useState(false);
   const [chatSloMood, setChatSloMood] = useState<'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate'>('happy');
   const [chatListening, setChatListening] = useState(false);
+  const [coachReportOpen, setCoachReportOpen] = useState(false);
   const stopChatMicRef = useRef<(() => void) | null>(null);
+  const chatCoachSummary = useMemo(() => buildChatCoachSummary(chatTurns), [chatTurns]);
 
   // 0C) Listening Micro-Podcasts state
   const [podIdx, setPodIdx] = useState(0);
@@ -455,9 +460,36 @@ export default function UnifiedPracticeScreen() {
         <View style={styles.topArea}>
           <LuminousBackdrop palette={palette} height={260} variant="subtle" />
 
-          <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
-            Practice<Text style={{ color: palette.accentPop }}>.</Text>
-          </Text>
+          <View style={styles.topHeaderRow}>
+            <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
+              Practice<Text style={{ color: palette.accentPop }}>.</Text>
+            </Text>
+
+            {mode === 'chat' && chatCoachSummary.turnsSpoken > 0 ? (
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setCoachReportOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Open chat coach fluency report"
+                style={[
+                  styles.reportPill,
+                  {
+                    backgroundColor: palette.primarySoft,
+                    borderColor: palette.primaryBright,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <SparkStarIcon size={13} color={palette.accentPop} />
+                <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
+                  Report · {chatCoachSummary.fluencyScore}%
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
 
           {/* Ultra-Clean Scrollable Mode Strip (zero heavy instructional banner above) */}
           <ScrollView
@@ -468,6 +500,7 @@ export default function UnifiedPracticeScreen() {
             {(
               [
                 { id: 'chat', label: 'Chat' },
+                { id: 'sounds', label: 'Sounds' },
                 { id: 'listen', label: 'Listen' },
                 { id: 'speak', label: 'Speak' },
                 { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
@@ -770,6 +803,18 @@ export default function UnifiedPracticeScreen() {
               </Pressable>
             </View>
           </View>
+        ) : null}
+
+        {/* MODE 0B-SOUNDS: ELSA-STYLE OFFLINE PHONEME SOUND LAB */}
+        {mode === 'sounds' ? (
+          <SoundLabPanel
+            palette={palette}
+            nativeLanguage={profile.nativeLanguage}
+            bodyFontSize={type.body}
+            onActivityReward={(xp) => {
+              void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
+            }}
+          />
         ) : null}
 
         {/* MODE 0C: LISTENING MICRO-PODCASTS (Ear Challenge + Speed Control) */}
@@ -1633,6 +1678,13 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <ChatCoachReportModal
+        visible={coachReportOpen}
+        onClose={() => setCoachReportOpen(false)}
+        summary={chatCoachSummary}
+        palette={palette}
+      />
     </SafeAreaView>
   );
 }
@@ -1647,11 +1699,25 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 10,
   },
+  topHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
   pageTitle: {
     fontWeight: '800',
     letterSpacing: -0.5,
-    paddingHorizontal: 20,
-    marginBottom: 12,
+  },
+  reportPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   modeStrip: {
     paddingHorizontal: 20,

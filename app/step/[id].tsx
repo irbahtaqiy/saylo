@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { CelebrationSummary } from '../../src/components/lesson/CelebrationSummary';
 import { FormulaStrip } from '../../src/components/lesson/FormulaStrip';
 import { ListenExercise } from '../../src/components/lesson/ListenExercise';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
@@ -411,72 +412,30 @@ export default function MasteryStepScreen() {
     );
   }
 
-  // PHASE 4: ACHIEVEMENT UNLOCKED
+  // PHASE 4: ANIMATED DUOLINGO + ELSA CELEBRATION SUMMARY
   if (phase === 'achieved') {
     const pct = Math.round((correctCount / step.practiceItems.length) * 100);
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-        <LuminousBackdrop palette={palette} height={380} variant="hero" />
-        <ScrollView contentContainerStyle={styles.achievedScroll}>
-          <MotionReveal delayMs={0} distance={8} durationMs={220}>
-            <View style={[styles.achieveBadge, { backgroundColor: palette.accentSoft, borderColor: palette.accentPop }]}>
-              <AwardMedalIcon size={15} color={palette.accentPop} />
-              <Text style={{ color: palette.accentSoftText, fontSize: 12.5, fontWeight: '800' }}>
-                Milestone Achieved: {step.achievementName}
-              </Text>
-            </View>
-          </MotionReveal>
-
-          <MotionReveal delayMs={60} distance={8} durationMs={220} style={{ alignItems: 'center' }}>
-            <Text
-              style={{
-                color: palette.ink,
-                fontSize: type.display,
-                fontWeight: '800',
-                letterSpacing: -0.6,
-                textAlign: 'center',
-                marginTop: 12,
-              }}
-            >
-              Step {step.stepNumber} complete!
-            </Text>
-            <Text style={{ color: palette.inkMuted, fontSize: type.body, textAlign: 'center', marginTop: 6 }}>
-              {pct}% accuracy, +{step.xpReward} XP saved offline.
-            </Text>
-          </MotionReveal>
-
-          <MotionReveal delayMs={110} distance={8} durationMs={240} style={{ width: '100%', alignItems: 'center' }}>
-            <View style={{ marginVertical: 14, width: '100%', alignItems: 'center', position: 'relative' }}>
-              <SparkBurst active />
-              <SloCompanion
-                cards={srsCards}
-                palette={palette}
-                size="hero"
-                mood="celebrate"
-                showOrbit
-              />
-            </View>
-          </MotionReveal>
-
-          <View style={{ gap: 10, width: '100%' }}>
-            {nextStepInTrack ? (
-              <ActionButton
-                label={`Next: Step ${nextStepInTrack.stepNumber} (${nextStepInTrack.title})`}
-                onPress={() => router.replace(`/step/${nextStepInTrack.id}`)}
-                palette={palette}
-                variant="primary"
-                fontSize={type.body - 0.5}
-              />
-            ) : null}
-            <ActionButton
-              label="Back to Path"
-              onPress={() => router.replace('/(tabs)')}
-              palette={palette}
-              variant={nextStepInTrack ? 'outline' : 'primary'}
-              fontSize={type.body}
-            />
-          </View>
-        </ScrollView>
+        <CelebrationSummary
+          stepNumber={step.stepNumber}
+          achievementName={step.achievementName}
+          accuracyPct={pct}
+          xpReward={step.xpReward}
+          streakDays={Math.max(1, profile.currentStreak)}
+          keySentence={speakTarget}
+          nextStepNumber={nextStepInTrack?.stepNumber ?? null}
+          nextStepTitle={nextStepInTrack?.title ?? null}
+          nativeLanguage={profile.nativeLanguage}
+          srsCards={srsCards}
+          palette={palette}
+          onNextStep={
+            nextStepInTrack
+              ? () => router.replace(`/step/${nextStepInTrack.id}`)
+              : undefined
+          }
+          onBackHome={() => router.replace('/(tabs)')}
+        />
       </SafeAreaView>
     );
   }
