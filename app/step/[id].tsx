@@ -22,9 +22,9 @@ import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordBankExercise } from '../../src/components/lesson/WordBankExercise';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
-import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
+import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import {
   AudioWaveIcon,
   AwardMedalIcon,
@@ -145,11 +145,13 @@ export default function MasteryStepScreen() {
             </Pressable>
             <View style={{ flex: 1 }}>
               <View style={[styles.hairlineTrack, { backgroundColor: palette.surfaceAlt }]}>
-                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '20%' }]} />
+                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '20%' }]}>
+                  <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
+                </View>
               </View>
             </View>
-            <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800' }}>
-              {step.level} · {step.stepNumber}
+            <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+              {step.level} · {String(step.stepNumber).padStart(2, '0')}
             </Text>
           </View>
 
@@ -180,11 +182,27 @@ export default function MasteryStepScreen() {
               {step.title}
             </Text>
 
-            {/* ONE Clean Focused Lesson Card */}
+            {/* ONE Clean Editorial Chapter Lesson Card */}
             <View style={[styles.guideCard, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              {/* Compact Pattern Pill */}
-              <View style={[styles.patternChip, { backgroundColor: palette.surfaceAlt }]}>
-                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
+              <Text
+                pointerEvents="none"
+                style={[
+                  styles.guideWatermark,
+                  {
+                    color:
+                      palette.mode === 'dark'
+                        ? 'rgba(56, 189, 248, 0.10)'
+                        : 'rgba(56, 189, 248, 0.16)',
+                  },
+                ]}
+              >
+                {String(step.stepNumber).padStart(2, '0')}
+              </Text>
+
+              {/* Editorial Pattern Eyebrow */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, paddingRight: 64 }}>
+                <View style={[styles.guidePinkDot, { backgroundColor: palette.accentPop }]} />
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800', letterSpacing: 0.3, flex: 1 }}>
                   {tip.pattern}
                 </Text>
               </View>
@@ -202,7 +220,7 @@ export default function MasteryStepScreen() {
                 }}
               />
 
-              <View style={styles.audioPillRow}>
+              <View style={[styles.audioPillRow, { marginTop: 12 }]}>
                 <Pressable
                   onPress={() => {
                     playTapPop();
@@ -211,10 +229,15 @@ export default function MasteryStepScreen() {
                       onDone: () => setSpeakingExample(false),
                     });
                   }}
-                  style={[styles.miniAudioBtn, { backgroundColor: palette.surfaceAlt }]}
+                  style={[styles.miniAudioBtn, { backgroundColor: palette.primarySoft }]}
                 >
-                  <AudioWaveIcon size={14} color={palette.primaryInk} />
-                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                  <VoiceWaveBars
+                    active={speakingExample}
+                    compact
+                    skyColor={palette.primaryBright}
+                    pinkColor={palette.accentPop}
+                  />
+                  <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '800' }}>
                     Dengar
                   </Text>
                 </Pressable>
@@ -234,12 +257,11 @@ export default function MasteryStepScreen() {
                     0.7x Lambat
                   </Text>
                 </Pressable>
-                <LiveWaveform active={speakingExample} palette={palette} barCount={4} height={13} />
               </View>
 
-              {/* ONE Concise Indonesian / L1 Key Note */}
-              <View style={[styles.l1Banner, { backgroundColor: palette.surfaceAlt }]}>
-                <Text style={{ color: palette.ink, fontSize: 13.5, lineHeight: 20, fontWeight: '600' }}>
+              {/* Clean Hairline-Separated Teacher Note (Zero nested box clutter!) */}
+              <View style={[styles.l1HairlineNote, { borderTopColor: palette.borderSubtle }]}>
+                <Text style={{ color: palette.inkMuted, fontSize: 13.5, lineHeight: 20, fontWeight: '500' }}>
                   {l1Note ?? tip.coreRule}
                 </Text>
               </View>
@@ -329,7 +351,9 @@ export default function MasteryStepScreen() {
             </Pressable>
             <View style={{ flex: 1 }}>
               <View style={[styles.hairlineTrack, { backgroundColor: palette.surfaceAlt }]}>
-                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '88%' }]} />
+                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '88%' }]}>
+                  <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
+                </View>
               </View>
             </View>
             <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800' }}>
@@ -356,16 +380,6 @@ export default function MasteryStepScreen() {
             >
               Ucapkan kalimat ini
             </Text>
-
-            <View style={[styles.guideCard, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <TappableSentence
-                sentence={speakTarget}
-                palette={palette}
-                nativeLanguage={profile.nativeLanguage}
-                fontSize={18}
-                defaultTranslated={profile.nativeLanguage === 'id'}
-              />
-            </View>
 
             <ShadowingExercise
               targetSentence={speakTarget}
@@ -554,7 +568,9 @@ export default function MasteryStepScreen() {
                     width: `${30 + ((itemIndex + (checkedResult ? 1 : 0.2)) / totalItems) * 52}%`,
                   },
                 ]}
-              />
+              >
+                <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
+              </View>
             </View>
           </View>
 
@@ -971,7 +987,30 @@ const styles = StyleSheet.create({
     borderRadius: RADII.card,
     borderWidth: 1,
     padding: 18,
-    marginTop: 8,
+    marginTop: 6,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  guideWatermark: {
+    position: 'absolute',
+    right: 12,
+    top: 8,
+    fontSize: 64,
+    fontWeight: '800',
+    letterSpacing: -3,
+    lineHeight: 66,
+    fontVariant: ['tabular-nums'],
+  },
+  guidePinkDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  l1HairlineNote: {
+    borderTopWidth: 1,
+    marginTop: 14,
+    paddingTop: 12,
+    marginBottom: 8,
   },
   takeawayList: {
     gap: 8,
@@ -1000,13 +1039,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   hairlineTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
+    height: 4.5,
+    borderRadius: 3,
+    overflow: 'visible',
   },
   hairlineFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 3,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  progressPinkTip: {
+    position: 'absolute',
+    right: -3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   practiceScroll: {
     paddingHorizontal: 20,

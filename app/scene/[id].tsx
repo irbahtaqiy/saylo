@@ -16,10 +16,10 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { TappableSentence } from '../../src/components/lesson/TappableSentence';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
-import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
+import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import {
   AudioWaveIcon,
   CheckMarkIcon,
@@ -94,6 +94,8 @@ export default function LiveSceneScreen() {
 
   const turnStartRef = useRef<number>(Date.now());
   const stopMicRef = useRef<(() => void) | null>(null);
+  const sendLockRef = useRef(false);
+  const sceneScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const supportsMic = isLiveSpeechRecognitionSupported();
 
   useEffect(() => {
@@ -173,6 +175,9 @@ export default function LiveSceneScreen() {
       setShowWhy(false);
       setSoftCorrection(null);
       setMicNote(null);
+      setTimeout(() => {
+        sceneScrollRef.current?.scrollToEnd({ animated: true });
+      }, 90);
       return;
     }
 
@@ -188,7 +193,11 @@ export default function LiveSceneScreen() {
   };
 
   const handleSendReply = async () => {
-    if (currentDraftText.length === 0) return;
+    if (sendLockRef.current || currentDraftText.length === 0) return;
+    sendLockRef.current = true;
+    setTimeout(() => {
+      sendLockRef.current = false;
+    }, 340);
     const responseTimeMs = Date.now() - turnStartRef.current;
 
     const result = gradeAnswer(
@@ -256,54 +265,96 @@ export default function LiveSceneScreen() {
     });
   };
 
-  // Flighty-inspired Stamped Real-World Pass upon finishing the 3-turn dialogue.
+  // Collectible Saylo Boarding-Pass Stamp upon finishing the 3-turn dialogue.
   if (sceneStamped) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-        <LuminousBackdrop palette={palette} height={340} variant="hero" />
-        <ScrollView contentContainerStyle={styles.stampScroll}>
-          <View style={styles.stampTopRow}>
-            <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '600' }}>
-              {scene.locationLabel}
-            </Text>
-            <View style={[styles.hotPinkStamp, { borderColor: palette.accentPop }]}>
-              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>
-                STAMPED
-              </Text>
-            </View>
-          </View>
-
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: type.display,
-              fontWeight: '800',
-              letterSpacing: -0.6,
-              marginTop: 10,
-            }}
-          >
-            You handled {scene.shortTab}.
-          </Text>
-          <Text style={{ color: palette.inkMuted, fontSize: type.body, marginTop: 6 }}>
-            These lines are now saved offline in your Vault and orbiting Slo.
-          </Text>
-
-          <MotionReveal delayMs={60} distance={8} durationMs={240}>
-            <View style={{ marginVertical: 10, position: 'relative' }}>
+        <LuminousBackdrop palette={palette} height={320} variant="hero" />
+        <ScrollView contentContainerStyle={styles.stampScroll} showsVerticalScrollIndicator={false}>
+          <MotionReveal delayMs={40} distance={8} durationMs={240}>
+            <View style={{ alignItems: 'center', marginBottom: 8, position: 'relative' }}>
               <SparkBurst active />
               <SloCompanion
                 cards={srsCards}
                 palette={palette}
-                size="medium"
+                size="hero"
                 mood="celebrate"
-                showOrbit
+                speechBubble={`Stamped! You handled ${scene.shortTab}.`}
               />
             </View>
           </MotionReveal>
 
-          <View style={[styles.receiptBox, { backgroundColor: palette.surfaceAlt }]}>
-            <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700', marginBottom: 10 }}>
-              Lines you rehearsed
+          {/* Collectible Notched Roleplay Boarding Pass */}
+          <View
+            style={[
+              styles.stampPassCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow:
+                      palette.mode === 'dark'
+                        ? '0 14px 36px rgba(0, 0, 0, 0.34)'
+                        : '0 14px 36px rgba(14, 116, 178, 0.10)',
+                  } as unknown as ViewStyle)
+                : null,
+            ]}
+          >
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.stampWatermark,
+                {
+                  color:
+                    palette.mode === 'dark'
+                      ? 'rgba(56, 189, 248, 0.10)'
+                      : 'rgba(56, 189, 248, 0.15)',
+                },
+              ]}
+            >
+              {scene.cefr}
+            </Text>
+
+            <View style={styles.stampTopRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={[styles.sceneLiveDot, { backgroundColor: palette.accentPop }]} />
+                <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>
+                  {scene.locationLabel.toUpperCase()}
+                </Text>
+              </View>
+              <View style={[styles.hotPinkStamp, { borderColor: palette.accentPop }]}>
+                <Text style={{ color: palette.accentPop, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>
+                  STAMPED
+                </Text>
+              </View>
+            </View>
+
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 22,
+                fontWeight: '800',
+                letterSpacing: -0.5,
+                marginTop: 10,
+              }}
+            >
+              {scene.title}
+            </Text>
+            <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>
+              +{scene.xpReward} XP · Saved to your Saylo Passport
+            </Text>
+
+            {/* Perforated Seam */}
+            <View style={styles.passSeamWrap}>
+              <View style={[styles.passNotchLeft, { backgroundColor: palette.canvas, borderColor: palette.borderSubtle }]} />
+              <View style={[styles.passDashed, { borderColor: palette.borderSubtle }]} />
+              <View style={[styles.passNotchRight, { backgroundColor: palette.canvas, borderColor: palette.borderSubtle }]} />
+            </View>
+
+            <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 }}>
+              LINES YOU REHEARSED
             </Text>
             {history.map((item, idx) => (
               <View
@@ -315,24 +366,24 @@ export default function LiveSceneScreen() {
                     : null,
                 ]}
               >
-                <CheckMarkIcon size={16} color={palette.primaryInk} />
+                <CheckMarkIcon size={15} color={palette.primaryInk} />
                 <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600', flex: 1 }}>
-                  "{item.userLine}"
+                  “{item.userLine}”
                 </Text>
               </View>
             ))}
           </View>
 
-          <View style={{ marginTop: 22, gap: 10 }}>
+          <View style={{ marginTop: 20, gap: 10 }}>
             <ActionButton
-              label="Back to Practice Lab"
+              label="Back to Practice"
               onPress={() => router.replace('/(tabs)/practice')}
               palette={palette}
               variant="primary"
               fontSize={type.body}
             />
             <ActionButton
-              label="Back to Mastery Path"
+              label="Back to Learn Path"
               onPress={() => router.replace('/(tabs)')}
               palette={palette}
               variant="outline"
@@ -400,6 +451,7 @@ export default function LiveSceneScreen() {
 
         {/* Live Dialogue Stream */}
         <ScrollView
+          ref={sceneScrollRef}
           style={styles.flex}
           contentContainerStyle={styles.chatScroll}
           keyboardShouldPersistTaps="handled"
@@ -453,13 +505,26 @@ export default function LiveSceneScreen() {
           ))}
 
           {/* Active Partner Turn */}
-          <View style={[styles.activePartnerCard, { backgroundColor: palette.surfaceAlt }]}>
+          <View
+            style={[
+              styles.activePartnerCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
+          >
             <View style={styles.partnerTopRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
-                  {currentTurn.speakerName} says
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
+                  {currentTurn.speakerName}
                 </Text>
-                <LiveWaveform active={speakingPartner} palette={palette} barCount={5} height={13} />
+                <VoiceWaveBars
+                  active={speakingPartner}
+                  compact
+                  skyColor={palette.primaryBright}
+                  pinkColor={palette.accentPop}
+                />
               </View>
               <View style={styles.partnerAudioBtns}>
                 <Pressable
@@ -535,17 +600,25 @@ export default function LiveSceneScreen() {
             )}
           </View>
 
-          {/* Gentle Inline Scaffolding on Mistake (Zero harsh red X modal) */}
+          {/* Clean Studio Inline Correction Card (Strict 60-30-10 white + sky bar + pink beacon) */}
           {softCorrection ? (
             <MotionReveal durationMs={200} distance={8}>
-              <View style={[styles.gentleCoachCard, { backgroundColor: palette.accentSoft }]}>
-                <SloCompanion
-                  cards={[]}
-                  palette={palette}
-                  size="compact"
-                  mood="curious"
-                  message={softCorrection.specificFeedback}
-                />
+              <View
+                style={[
+                  styles.gentleCoachCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    borderLeftColor: palette.primaryBright,
+                  },
+                ]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[styles.sceneLiveDot, { backgroundColor: palette.accentPop }]} />
+                  <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '700', flex: 1, lineHeight: 20 }}>
+                    {softCorrection.specificFeedback}
+                  </Text>
+                </View>
 
                 {softCorrection.diffTokens.length > 0 ? (
                   <WordDiffStrip tokens={softCorrection.diffTokens} palette={palette} />
@@ -629,13 +702,16 @@ export default function LiveSceneScreen() {
                 >
                   <Text
                     style={{
-                      color: active ? palette.ink : palette.inkMuted,
+                      color: active ? palette.primarySoftText : palette.inkMuted,
                       fontSize: 13,
-                      fontWeight: active ? '700' : '600',
+                      fontWeight: active ? '800' : '600',
                     }}
                   >
                     {m.label}
                   </Text>
+                  {active ? (
+                    <View style={[styles.modeActiveDot, { backgroundColor: palette.accentPop }]} />
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -681,13 +757,16 @@ export default function LiveSceneScreen() {
                         setSoftCorrection(null);
                         setSelectedWordIndices((prev) => [...prev, idx]);
                       }}
-                      style={[
+                      style={({ pressed }) => [
                         styles.wordChip,
                         {
-                          backgroundColor: used ? palette.surfaceAlt : palette.canvas,
+                          backgroundColor: used ? palette.surfaceAlt : palette.surface,
                           borderColor: palette.borderSubtle,
                           borderWidth: 1,
-                          opacity: used ? 0.35 : 1,
+                          borderBottomWidth: used || pressed ? 1 : 2.5,
+                          borderBottomColor: used ? palette.borderSubtle : palette.borderControl,
+                          opacity: used ? 0.32 : 1,
+                          transform: [{ scale: pressed && !used ? 0.96 : 1 }],
                         },
                         Platform.OS === 'web' && !used
                           ? ({ cursor: 'pointer' } as ViewStyle)
@@ -735,7 +814,12 @@ export default function LiveSceneScreen() {
                   <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '600' }}>
                     {listeningMic ? 'Listening to your voice...' : 'Say aloud:'}
                   </Text>
-                  <LiveWaveform active={listeningMic} palette={palette} barCount={7} height={15} />
+                  <VoiceWaveBars
+                    active={listeningMic}
+                    compact
+                    skyColor={palette.primaryBright}
+                    pinkColor={palette.accentPop}
+                  />
                 </View>
                 <Text style={{ color: palette.ink, fontSize: type.body, fontWeight: '700', marginTop: 4 }}>
                   "{currentTurn.expectedReply}"
@@ -875,6 +959,7 @@ const styles = StyleSheet.create({
   },
   activePartnerCard: {
     borderRadius: 22,
+    borderWidth: 1,
     padding: 18,
   },
   partnerTopRow: {
@@ -902,9 +987,21 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   gentleCoachCard: {
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderLeftWidth: 3.5,
+    padding: 15,
     gap: 10,
+  },
+  sceneLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  modeActiveDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   coachActions: {
     flexDirection: 'row',
@@ -925,10 +1022,11 @@ const styles = StyleSheet.create({
   },
   modeBtn: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 38,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
   },
   trayBox: {
     minHeight: 54,
@@ -963,9 +1061,55 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stampScroll: {
-    paddingHorizontal: 22,
-    paddingTop: 22,
+    paddingHorizontal: 20,
+    paddingTop: 14,
     paddingBottom: 36,
+  },
+  stampPassCard: {
+    borderRadius: 26,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 14,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  stampWatermark: {
+    position: 'absolute',
+    right: 12,
+    top: 32,
+    fontSize: 74,
+    fontWeight: '800',
+    letterSpacing: -3,
+    lineHeight: 76,
+  },
+  passSeamWrap: {
+    position: 'relative',
+    height: 22,
+    justifyContent: 'center',
+    marginHorizontal: -18,
+    marginVertical: 12,
+  },
+  passDashed: {
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    marginHorizontal: 14,
+  },
+  passNotchLeft: {
+    position: 'absolute',
+    left: -10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  passNotchRight: {
+    position: 'absolute',
+    right: -10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   stampTopRow: {
     flexDirection: 'row',
@@ -973,10 +1117,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hotPinkStamp: {
-    borderWidth: 1.8,
+    borderWidth: 1.5,
     borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    transform: [{ rotate: '-3deg' }],
   },
   receiptBox: {
     borderRadius: 20,

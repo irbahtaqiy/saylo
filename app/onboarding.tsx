@@ -316,7 +316,7 @@ export default function OnboardingScreen() {
           </Pressable>
         </View>
 
-        {/* Hair-thin Sky Blue progress indicator */}
+        {/* Signature Sky Blue progress indicator with Hot-Pink live tip beacon */}
         <View style={[styles.hairlineTrack, { backgroundColor: palette.surfaceAlt }]}>
           <View
             style={[
@@ -326,7 +326,9 @@ export default function OnboardingScreen() {
                 width: `${(step / TOTAL_FORM_STEPS) * 100}%`,
               },
             ]}
-          />
+          >
+            <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
+          </View>
         </View>
 
         <ScrollView
@@ -693,14 +695,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hairlineTrack: {
-    height: 3,
+    height: 4,
     marginHorizontal: 20,
     borderRadius: 2,
-    overflow: 'hidden',
+    overflow: 'visible',
   },
   hairlineFill: {
     height: '100%',
     borderRadius: 2,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  progressPinkTip: {
+    position: 'absolute',
+    right: -3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   scrollContent: {
     paddingHorizontal: 20,
