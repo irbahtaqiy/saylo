@@ -11,6 +11,8 @@ import { generateSloChatReply } from '../sloChat';
 import { computeSkillRadar, computeStreakSnapshot, toLocalDateKey } from '../streak';
 import { lookupWordGloss, translateSentenceForLearner } from '../../data/wordDictionary';
 import { buildChatCoachSummary, PHONEME_DRILLS } from '../../data/phonemeCoach';
+import { PHRASE_CATEGORIES, SURVIVAL_PHRASES } from '../../data/phrasebook';
+import { INTERACTIVE_STORIES } from '../../data/stories';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -504,5 +506,12 @@ describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
     expect(report.naturalHits).toBe(1);
     expect(report.upgrades).toHaveLength(1);
     expect(report.fluencyScore).toBeGreaterThanOrEqual(54);
+  });
+
+  it('ships 30 offline bilingual survival phrases across 5 categories and 5 CEFR A1-C1 stories', () => {
+    expect(PHRASE_CATEGORIES).toHaveLength(5);
+    expect(SURVIVAL_PHRASES).toHaveLength(30);
+    expect(SURVIVAL_PHRASES.every((p) => p.english && p.indonesian && p.phoneticHint)).toBe(true);
+    expect(INTERACTIVE_STORIES.map((s) => s.level)).toEqual(['A1', 'A2', 'B1', 'B2', 'C1']);
   });
 });

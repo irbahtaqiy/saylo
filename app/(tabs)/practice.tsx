@@ -15,6 +15,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
 import { TappableSentence } from '../../src/components/lesson/TappableSentence';
 import { ChatCoachReportModal } from '../../src/components/practice/ChatCoachReportModal';
+import { PhrasebookPanel } from '../../src/components/practice/PhrasebookPanel';
 import { SoundLabPanel } from '../../src/components/practice/SoundLabPanel';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
@@ -33,6 +34,7 @@ import { buildChatCoachSummary } from '../../src/data/phonemeCoach';
 import { LIVE_SCENES, rankScenesForLearner } from '../../src/data/scenes';
 import { getShadowDrillsByLevel } from '../../src/data/speakDrills';
 import { INTERACTIVE_STORIES } from '../../src/data/stories';
+import { lookupWordGloss } from '../../src/data/wordDictionary';
 import { isCardDue } from '../../src/engine/fsrs';
 import { polishEnglishSentence, type EnglishPolishResult } from '../../src/engine/polisher';
 import { scorePronunciation } from '../../src/engine/pronunciation';
@@ -103,6 +105,36 @@ const BLITZ_DECK = [
     prompt: 'Pick the right duration preposition:',
     options: ['I have worked here for two years.', 'I have worked here since two years.'],
     answer: 'I have worked here for two years.',
+  },
+  {
+    prompt: 'Spot the natural indirect question:',
+    options: ['Could you tell me where the gate is?', 'Could you tell me where is the gate?'],
+    answer: 'Could you tell me where the gate is?',
+  },
+  {
+    prompt: 'Pick the natural second conditional:',
+    options: ['If I had more time, I would travel.', 'If I would have more time, I travel.'],
+    answer: 'If I had more time, I would travel.',
+  },
+  {
+    prompt: 'Pick the correct uncountable noun:',
+    options: ['She gave me great advice today.', 'She gave me many advices today.'],
+    answer: 'She gave me great advice today.',
+  },
+  {
+    prompt: 'Pick the natural workplace phrase:',
+    options: ['Let me get back to you by Friday.', 'Let me return back you in Friday.'],
+    answer: 'Let me get back to you by Friday.',
+  },
+  {
+    prompt: 'Pick the natural past passive voice:',
+    options: ['The final proposal was approved.', 'The final proposal approved yesterday.'],
+    answer: 'The final proposal was approved.',
+  },
+  {
+    prompt: 'Spot the crisp C1 inverted conditional:',
+    options: ['Had we rushed, we would have missed it.', 'Had we rushed, we will miss it.'],
+    answer: 'Had we rushed, we would have missed it.',
   },
 ];
 
@@ -184,6 +216,8 @@ export default function UnifiedPracticeScreen() {
 
   // 4) Interactive Stories state
   const [storyIdx, setStoryIdx] = useState(0);
+  const [storySlow, setStorySlow] = useState(false);
+  const [storyCompletedIds, setStoryCompletedIds] = useState<string[]>([]);
   const [tappedWord, setTappedWord] = useState<{ word: string; meaning: string; note?: string } | null>(null);
 
   // 5) Scenes state
@@ -193,7 +227,8 @@ export default function UnifiedPracticeScreen() {
   );
   const [selectedSceneId, setSelectedSceneId] = useState(orderedScenes[0]?.id ?? LIVE_SCENES[0].id);
 
-  // 6) Words state
+  // 6) Words & Phrasebook state
+  const [wordsSubTab, setWordsSubTab] = useState<'vocab' | 'phrasebook'>('vocab');
   const [query, setQuery] = useState('');
   const [recallOpen, setRecallOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -205,11 +240,16 @@ export default function UnifiedPracticeScreen() {
       setBlitzDone(true);
       setBlitzBest((prev) => Math.max(prev, blitzScore));
       playAchievementFanfare();
+      void logPracticeActivity({
+        minutes: 1,
+        xp: Math.max(15, Math.round(blitzScore / 4)),
+        reviewsDelta: 2,
+      });
       return;
     }
     const id = setTimeout(() => setBlitzSeconds((s) => s - 1), 1000);
     return () => clearTimeout(id);
-  }, [blitzRunning, blitzSeconds, blitzScore]);
+  }, [blitzRunning, blitzSeconds, blitzScore, logPracticeActivity]);
 
   const drills = useMemo(() => getShadowDrillsByLevel(speakLevel), [speakLevel]);
   const activeDrill = drills[drillIdx % drills.length] ?? drills[0];
@@ -309,12 +349,21 @@ export default function UnifiedPracticeScreen() {
     const clean = rawWord.toLowerCase().replace(/[^a-z']/g, '');
     if (!clean) return;
     playTapPop();
-    void speakEnglish(clean);
+    void speakEnglish(clean, { slow: storySlow });
     const entry = activeStory.glossary[clean];
+    if (entry) {
+      setTappedWord({
+        word: clean,
+        meaning: entry.meaning,
+        note: entry.note,
+      });
+      return;
+    }
+    const gloss = lookupWordGloss(clean, profile.nativeLanguage);
     setTappedWord({
-      word: clean,
-      meaning: entry?.meaning ?? 'Tap any highlighted word for instant translation',
-      note: entry?.note,
+      word: gloss.word,
+      meaning: profile.nativeLanguage === 'id' ? gloss.id : gloss.en,
+      note: gloss.pos ? `(${gloss.pos})` : undefined,
     });
   };
 
@@ -1443,28 +1492,52 @@ export default function UnifiedPracticeScreen() {
 
             <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '800' }}>
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
                   {activeStory.level} Story · {activeStory.readTime}
                 </Text>
-                <Pressable
-                  onPress={() => {
-                    playTapPop();
-                    void speakEnglish(activeStory.paragraphs.join(' '));
-                  }}
-                  style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
-                >
-                  <AudioWaveIcon size={15} color={palette.primaryInk} />
-                  <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
-                    Read aloud
-                  </Text>
-                </Pressable>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      setStorySlow((s) => !s);
+                    }}
+                    style={[
+                      styles.miniAudio,
+                      {
+                        backgroundColor: storySlow ? palette.primary : palette.surfaceAlt,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: storySlow ? palette.primaryText : palette.inkMuted,
+                        fontSize: 12,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {storySlow ? '0.7x' : '1.0x'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      playTapPop();
+                      void speakEnglish(activeStory.paragraphs.join(' '), { slow: storySlow });
+                    }}
+                    style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
+                  >
+                    <AudioWaveIcon size={15} color={palette.primaryInk} />
+                    <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '800' }}>
+                      Read aloud
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
 
               <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
                 {activeStory.title}
               </Text>
               <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2, marginBottom: 12 }}>
-                Tap any word to hear it & see instant translation
+                Tap any word for instant Bahasa Indonesia translation + audio
               </Text>
 
               {activeStory.paragraphs.map((para, pIdx) => (
@@ -1478,12 +1551,12 @@ export default function UnifiedPracticeScreen() {
                         onPress={() => handleTapStoryWord(word)}
                         style={[
                           styles.storyWordBtn,
-                          hasGloss ? { backgroundColor: palette.accentSoft } : null,
+                          hasGloss ? { backgroundColor: palette.primarySoft } : null,
                         ]}
                       >
                         <Text
                           style={{
-                            color: hasGloss ? palette.accentSoftText : palette.ink,
+                            color: hasGloss ? palette.primarySoftText : palette.ink,
                             fontSize: type.body + 0.5,
                             fontWeight: hasGloss ? '700' : '500',
                           }}
@@ -1510,6 +1583,48 @@ export default function UnifiedPracticeScreen() {
                   </View>
                 </MotionReveal>
               ) : null}
+
+              {/* Speak Summary Line & Claim +20 XP */}
+              <View style={[styles.storySummaryBox, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                  KEY LINE TO SPEAK ALOUD
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 2 }}>
+                  {activeStory.speakSummaryPrompt}
+                </Text>
+                <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800', marginTop: 5 }}>
+                  “{activeStory.sampleSummary}”
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <ActionButton
+                    label="Hear key line"
+                    onPress={() => void speakEnglish(activeStory.sampleSummary, { slow: storySlow })}
+                    palette={palette}
+                    variant="secondary"
+                    fontSize={13}
+                    style={{ flex: 1, minHeight: 42, paddingVertical: 8 }}
+                  />
+                  <ActionButton
+                    label={
+                      storyCompletedIds.includes(activeStory.id)
+                        ? 'Finished'
+                        : 'Done (+20 XP)'
+                    }
+                    onPress={() => {
+                      if (!storyCompletedIds.includes(activeStory.id)) {
+                        setStoryCompletedIds((prev) => [...prev, activeStory.id]);
+                        playSuccessChime();
+                        triggerHaptic('success');
+                        void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
+                      }
+                    }}
+                    palette={palette}
+                    variant={storyCompletedIds.includes(activeStory.id) ? 'outline' : 'primary'}
+                    fontSize={13}
+                    style={{ flex: 1.2, minHeight: 42, paddingVertical: 8 }}
+                  />
+                </View>
+              </View>
             </View>
           </View>
         ) : null}
@@ -1585,10 +1700,68 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* MODE 6: WORDS & INTERACTIVE FSRS FLASHCARD DECK */}
+        {/* MODE 6: WORDS & SURVIVAL PHRASEBOOK */}
         {mode === 'words' ? (
           <View style={styles.sectionPad}>
-            {/* Compact Mastery Overview Bar */}
+            {/* Clean iOS Segmented Switcher: My Words | Phrasebook (30) */}
+            <View style={[styles.wordsSegment, { backgroundColor: palette.surfaceAlt }]}>
+              {(
+                [
+                  { id: 'vocab', label: `My Words (${srsCards.length})` },
+                  { id: 'phrasebook', label: 'Phrasebook (30)' },
+                ] as const
+              ).map((seg) => {
+                const active = wordsSubTab === seg.id;
+                return (
+                  <Pressable
+                    key={seg.id}
+                    onPress={() => {
+                      playTapPop();
+                      setWordsSubTab(seg.id);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.wordsSegBtn,
+                      active
+                        ? [
+                            styles.wordsSegActive,
+                            { backgroundColor: palette.surface },
+                            Platform.OS === 'web'
+                              ? ({
+                                  boxShadow: '0 2px 8px rgba(14, 116, 178, 0.10)',
+                                } as unknown as ViewStyle)
+                              : null,
+                          ]
+                        : null,
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: active ? palette.primarySoftText : palette.inkMuted,
+                        fontSize: 13,
+                        fontWeight: active ? '800' : '600',
+                      }}
+                    >
+                      {seg.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {wordsSubTab === 'phrasebook' ? (
+              <PhrasebookPanel
+                palette={palette}
+                nativeLanguage={profile.nativeLanguage}
+                onPracticePhrase={(xp) => {
+                  void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
+                }}
+              />
+            ) : (
+              <>
+                {/* Compact Mastery Overview Bar */}
             <View
               style={[
                 styles.wordSummaryCard,
@@ -1800,6 +1973,8 @@ export default function UnifiedPracticeScreen() {
                 );
               })}
             </View>
+              </>
+            )}
           </View>
         ) : null}
       </ScrollView>
@@ -1985,6 +2160,27 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     marginTop: 8,
+  },
+  storySummaryBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    marginTop: 12,
+  },
+  wordsSegment: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 3,
+  },
+  wordsSegBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wordsSegActive: {
+    borderRadius: 11,
   },
   quoteTapBox: {
     flexDirection: 'row',
