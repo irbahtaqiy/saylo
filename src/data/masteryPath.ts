@@ -1,4 +1,15 @@
-import type { CefrLevel, ExerciseType } from '../types/saylo';
+import type { CefrLevel, ExerciseType, LessonProgress, MatchPair } from '../types/saylo';
+import {
+  COURSE_PHASES,
+  PHASE_1_FOUNDATION_SPECS,
+  type CoursePhase,
+  type FoundationStepSpec,
+  type VocabIntroCard,
+} from './phaseFoundations';
+import { PHASE_BOSS_EXPANSIONS } from './phaseExpansions';
+import { lookupWordGloss } from './wordDictionary';
+
+export { COURSE_PHASES, type CoursePhase, type VocabIntroCard };
 
 export interface StepPracticeItem {
   id: string;
@@ -9,17 +20,22 @@ export interface StepPracticeItem {
   acceptedVariants: string[];
   wordBank?: string[];
   options?: string[];
+  pairs?: MatchPair[];
   hint: string;
   cardIds: string[];
 }
 
 export interface MasteryStep {
   id: string;
+  phaseNumber: number;
   stepNumber: number;
   level: CefrLevel;
   unitId: string;
   unitNumber: number;
   unitTitle: string;
+  unitTitleId: string;
+  shortLabel: string;
+  isBoss?: boolean;
   cefrCanDo: string;
   title: string;
   subtitle: string;
@@ -29,6 +45,7 @@ export interface MasteryStep {
   grammarTipId: string;
   conceptSummary: string;
   keyTakeaways: string[];
+  vocabCards: VocabIntroCard[];
   practiceItems: StepPracticeItem[];
 }
 
@@ -36,6 +53,8 @@ export interface MasteryUnitGroup {
   unitId: string;
   unitNumber: number;
   unitTitle: string;
+  unitTitleId: string;
+  phaseNumber: number;
   level: CefrLevel;
   steps: MasteryStep[];
 }
@@ -130,6 +149,78 @@ interface CompactStepSpec {
   secondVariants?: string[];
 }
 
+const LEVEL_TO_PHASE: Record<CefrLevel, number> = {
+  A1: 2,
+  A2: 3,
+  B1: 4,
+  B2: 5,
+  C1: 6,
+};
+
+const UNIT_TITLE_ID_MAP: Record<string, string> = {
+  'Core Foundations': 'Fondasi Kalimat Dasar',
+  'Daily Routines & Questions': 'Rutinitas & Tanya-Jawab',
+  'Actions, Past & Future': 'Aksi, Lampau & Rencana',
+  'Stories & Comparisons': 'Cerita & Perbandingan',
+  'Future & Real-World Interaction': 'Rencana & Interaksi Harian',
+  'Experience & Conditions': 'Pengalaman & Pengandaian',
+  'Time & Narrative Depth': 'Alur Cerita & Pengalaman',
+  'Fluent Connectors & Phrasals': 'Konektor & Phrasal Verbs',
+  'Workplace & Reporting': 'Kerja & Laporan',
+  'Hypotheticals & Regrets': 'Pengandaian & Refleksi',
+  'Analytical Mastery': 'Analisis & Logika',
+  'Persuasion & Nuance': 'Persuasi & Nuansa',
+  'Executive Rhetoric': 'Retorika Eksekutif',
+  'Near-Native Fluency': 'Kelancaran Tingkat Native',
+};
+
+function makeShortLabel(title: string): string {
+  const cleaned = title.replace(/\s*\([^)]*\)/g, '').trim();
+  const words = cleaned.split(/\s+/);
+  return words.slice(0, 3).join(' ');
+}
+
+function extractAutoVocabAndPairs(
+  stepId: string,
+  sentence: string
+): { vocabCards: VocabIntroCard[]; matchPairs: MatchPair[] } {
+  const stop = new Set([
+    'a', 'an', 'the', 'is', 'am', 'are', 'to', 'of', 'in', 'on', 'at', 'i', 'you',
+    'he', 'she', 'it', 'we', 'they', 'my', 'your', 'and', 'or', 'for', 'by', 'as',
+  ]);
+  const tokens = sentence
+    .replace(/[^a-zA-Z'\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+
+  const seen = new Set<string>();
+  const vocabCards: VocabIntroCard[] = [];
+  const matchPairs: MatchPair[] = [];
+
+  for (const raw of tokens) {
+    const low = raw.toLowerCase();
+    if (seen.has(low) || stop.has(low)) continue;
+    const gloss = lookupWordGloss(low, 'id');
+    if (!gloss.found) continue;
+    seen.add(low);
+    const label = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+    const shortMeaning = gloss.id.split(/[,/;]/)[0].trim();
+    vocabCards.push({
+      english: label,
+      meaningId: shortMeaning,
+      meaningEn: gloss.en,
+    });
+    matchPairs.push({
+      id: `${stepId}-mp-${matchPairs.length}`,
+      english: label,
+      meaning: shortMeaning,
+    });
+    if (vocabCards.length >= 4) break;
+  }
+
+  return { vocabCards, matchPairs };
+}
+
 function buildStep(spec: CompactStepSpec): MasteryStep {
   const words =
     spec.wordBank ??
@@ -138,7 +229,25 @@ function buildStep(spec: CompactStepSpec): MasteryStep {
       .split(/\s+/)
       .filter(Boolean);
 
-  const practiceItems: StepPracticeItem[] = [
+  const auto = extractAutoVocabAndPairs(spec.id, spec.sentence);
+
+  const practiceItems: StepPracticeItem[] = [];
+
+  if (auto.matchPairs.length >= 3) {
+    practiceItems.push({
+      id: `${spec.id}-p0`,
+      mode: 'match_pairs',
+      prompt: 'Match each English word with its meaning:',
+      spokenText: spec.sentence,
+      expectedAnswer: spec.sentence,
+      acceptedVariants: [spec.sentence],
+      pairs: auto.matchPairs,
+      hint: 'Tap an English word to hear it, then tap its matching meaning.',
+      cardIds: [spec.cardId],
+    });
+  }
+
+  practiceItems.push(
     {
       id: `${spec.id}-p1`,
       mode: 'listen_choose',
@@ -164,16 +273,19 @@ function buildStep(spec: CompactStepSpec): MasteryStep {
       wordBank: words.length <= 10 ? words : undefined,
       hint: spec.hint,
       cardIds: [spec.cardId],
-    },
-  ];
+    }
+  );
 
   return {
     id: spec.id,
+    phaseNumber: LEVEL_TO_PHASE[spec.level],
     stepNumber: spec.stepNumber,
     level: spec.level,
     unitId: spec.unitId,
     unitNumber: spec.unitNumber,
     unitTitle: spec.unitTitle,
+    unitTitleId: UNIT_TITLE_ID_MAP[spec.unitTitle] ?? spec.unitTitle,
+    shortLabel: makeShortLabel(spec.title),
     cefrCanDo: spec.cefrCanDo,
     title: spec.title,
     subtitle: spec.subtitle,
@@ -183,6 +295,76 @@ function buildStep(spec: CompactStepSpec): MasteryStep {
     grammarTipId: spec.grammarTipId,
     conceptSummary: spec.conceptSummary,
     keyTakeaways: spec.keyTakeaways,
+    vocabCards: auto.vocabCards,
+    practiceItems,
+  };
+}
+
+function buildFoundationStep(spec: FoundationStepSpec): MasteryStep {
+  const words =
+    spec.wordBank ??
+    spec.sentence
+      .replace(/[?.!,]/g, '')
+      .split(/\s+/)
+      .filter(Boolean);
+
+  const practiceItems: StepPracticeItem[] = [
+    {
+      id: `${spec.id}-p0`,
+      mode: 'match_pairs',
+      prompt: 'Match each English word with its meaning:',
+      spokenText: spec.sentence,
+      expectedAnswer: spec.sentence,
+      acceptedVariants: [spec.sentence],
+      pairs: spec.matchPairs,
+      hint: 'Tap the English word, then tap its matching Bahasa Indonesia meaning.',
+      cardIds: [spec.cardId],
+    },
+    {
+      id: `${spec.id}-p1`,
+      mode: 'listen_choose',
+      prompt: 'Listen and choose the right English phrase:',
+      spokenText: spec.sentence,
+      expectedAnswer: spec.sentence,
+      acceptedVariants: [spec.sentence.replace(/[?.!]/g, ''), ...spec.variants],
+      options: [spec.sentence, spec.distractors[0], spec.distractors[1]],
+      hint: spec.hint,
+      cardIds: [spec.cardId],
+    },
+    {
+      id: `${spec.id}-p2`,
+      mode: 'word_bank',
+      prompt: 'Build the sentence in natural English order:',
+      spokenText: spec.sentence,
+      expectedAnswer: spec.sentence,
+      acceptedVariants: [spec.sentence.replace(/[?.!]/g, ''), ...spec.variants],
+      wordBank: words,
+      hint: spec.hint,
+      cardIds: [spec.cardId],
+    },
+  ];
+
+  return {
+    id: spec.id,
+    phaseNumber: spec.phaseNumber,
+    stepNumber: spec.stepNumber,
+    level: spec.level,
+    unitId: spec.unitId,
+    unitNumber: spec.unitNumber,
+    unitTitle: spec.unitTitle,
+    unitTitleId: spec.unitTitleId,
+    shortLabel: spec.shortLabel,
+    isBoss: spec.isBoss,
+    cefrCanDo: spec.cefrCanDo,
+    title: spec.title,
+    subtitle: spec.subtitle,
+    achievementName: spec.achievementName,
+    estimatedMinutes: spec.estimatedMinutes,
+    xpReward: spec.xpReward,
+    grammarTipId: spec.grammarTipId,
+    conceptSummary: spec.conceptSummary,
+    keyTakeaways: spec.keyTakeaways,
+    vocabCards: spec.vocabCards,
     practiceItems,
   };
 }
@@ -1565,7 +1747,105 @@ const RAW_SPECS: CompactStepSpec[] = [
   },
 ];
 
-export const MASTERY_STEPS: MasteryStep[] = RAW_SPECS.map(buildStep);
+// Assemble all 76 sequential stepping stones across 6 Phases (Pre-A1 -> C1),
+// placing Unit Bosses right at the end of their respective Units!
+function assembleFullCourse(): MasteryStep[] {
+  const phase1 = PHASE_1_FOUNDATION_SPECS.map(buildFoundationStep);
+  const coreSteps = RAW_SPECS.map(buildStep);
+  const bosses = PHASE_BOSS_EXPANSIONS.map(buildFoundationStep);
+
+  const combined = [...phase1];
+  const bossByUnit = new Map<string, MasteryStep[]>();
+  for (const b of bosses) {
+    const arr = bossByUnit.get(b.unitId) ?? [];
+    arr.push(b);
+    bossByUnit.set(b.unitId, arr);
+  }
+
+  for (let i = 0; i < coreSteps.length; i++) {
+    const cur = coreSteps[i];
+    combined.push(cur);
+    const next = coreSteps[i + 1];
+    if (!next || next.unitId !== cur.unitId) {
+      const unitBosses = bossByUnit.get(cur.unitId);
+      if (unitBosses) {
+        combined.push(...unitBosses);
+        bossByUnit.delete(cur.unitId);
+      }
+    }
+  }
+
+  // Re-index stepNumber cleanly 1..N within each Phase
+  const phaseCounters = new Map<number, number>();
+  return combined.map((st) => {
+    const nextNum = (phaseCounters.get(st.phaseNumber) ?? 0) + 1;
+    phaseCounters.set(st.phaseNumber, nextNum);
+    return { ...st, stepNumber: nextNum };
+  });
+}
+
+export const MASTERY_STEPS: MasteryStep[] = assembleFullCourse();
+
+export function getStepsForPhase(phaseNumber: number): MasteryStep[] {
+  return MASTERY_STEPS.filter((s) => s.phaseNumber === phaseNumber);
+}
+
+export function getUnitsForPhase(phaseNumber: number): MasteryUnitGroup[] {
+  const steps = getStepsForPhase(phaseNumber);
+  const map = new Map<string, MasteryUnitGroup>();
+  for (const step of steps) {
+    const existing = map.get(step.unitId);
+    if (existing) {
+      existing.steps.push(step);
+    } else {
+      map.set(step.unitId, {
+        unitId: step.unitId,
+        unitNumber: step.unitNumber,
+        unitTitle: step.unitTitle,
+        unitTitleId: step.unitTitleId,
+        phaseNumber: step.phaseNumber,
+        level: step.level,
+        steps: [step],
+      });
+    }
+  }
+  return Array.from(map.values());
+}
+
+const LEVEL_DEFAULT_UNLOCKED_PHASE: Record<CefrLevel, number> = {
+  A1: 1,
+  A2: 3,
+  B1: 4,
+  B2: 5,
+  C1: 6,
+};
+
+export function isPhaseUnlocked(
+  phaseNumber: number,
+  lessonProgress: Record<string, LessonProgress>,
+  userLevel: CefrLevel = 'A1'
+): boolean {
+  if (phaseNumber <= 1) return true;
+  if (phaseNumber <= LEVEL_DEFAULT_UNLOCKED_PHASE[userLevel]) return true;
+  if (lessonProgress[`phase-unlock-${phaseNumber}`]?.status === 'completed') return true;
+  const prevSteps = getStepsForPhase(phaseNumber - 1);
+  if (prevSteps.length === 0) return false;
+  const lastPrev = prevSteps[prevSteps.length - 1];
+  return lessonProgress[lastPrev.id]?.status === 'completed';
+}
+
+export function isStepUnlocked(
+  step: MasteryStep,
+  lessonProgress: Record<string, LessonProgress>,
+  userLevel: CefrLevel = 'A1'
+): boolean {
+  if (lessonProgress[step.id]?.status === 'completed') return true;
+  if (!isPhaseUnlocked(step.phaseNumber, lessonProgress, userLevel)) return false;
+  const phaseSteps = getStepsForPhase(step.phaseNumber);
+  const idx = phaseSteps.findIndex((s) => s.id === step.id);
+  if (idx <= 0) return true;
+  return lessonProgress[phaseSteps[idx - 1].id]?.status === 'completed';
+}
 
 export function getStepsForLevel(level: CefrLevel): MasteryStep[] {
   return MASTERY_STEPS.filter((s) => s.level === level);
@@ -1583,6 +1863,8 @@ export function getUnitsForLevel(level: CefrLevel): MasteryUnitGroup[] {
         unitId: step.unitId,
         unitNumber: step.unitNumber,
         unitTitle: step.unitTitle,
+        unitTitleId: step.unitTitleId,
+        phaseNumber: step.phaseNumber,
         level: step.level,
         steps: [step],
       });
@@ -1596,6 +1878,8 @@ export function findMasteryStepById(stepId: string): MasteryStep | null {
 }
 
 export function getStepSpeakSentence(step: MasteryStep): string {
-  const last = step.practiceItems[step.practiceItems.length - 1];
-  return last?.spokenText ?? step.practiceItems[0]?.spokenText ?? step.title;
+  const speakable = [...step.practiceItems]
+    .reverse()
+    .find((p) => p.mode !== 'match_pairs');
+  return speakable?.spokenText ?? step.practiceItems[0]?.spokenText ?? step.title;
 }

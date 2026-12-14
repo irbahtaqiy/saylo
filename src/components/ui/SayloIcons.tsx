@@ -318,3 +318,67 @@ export function ChevronRightIcon({ size = 16, color }: IconProps) {
     </Svg>
   );
 }
+
+export function LockIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x="5"
+        y="11"
+        width="14"
+        height="10"
+        rx="3"
+        stroke={color}
+        strokeWidth={2}
+      />
+      <Path
+        d="M8 11V7.5C8 5.29 9.79 3.5 12 3.5C14.21 3.5 16 5.29 16 7.5V11"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+      <Circle cx="12" cy="16" r="1.4" fill={color} />
+    </Svg>
+  );
+}
+
+export function TrophyIcon({ size = 22, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7 4H17V10.5C17 13.26 14.76 15.5 12 15.5C9.24 15.5 7 13.26 7 10.5V4Z"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M7 6H4.5C4.5 9 5.5 10.8 7.5 11.2"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M17 6H19.5C19.5 9 18.5 10.8 16.5 11.2"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+      />
+      <Line x1="12" y1="15.5" x2="12" y2="19.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Line x1="8.5" y1="19.5" x2="15.5" y2="19.5" stroke={color} strokeWidth={2.1} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function PlayIcon({ size = 20, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M7.5 5.5L18.5 12L7.5 18.5V5.5Z"
+        fill={color}
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

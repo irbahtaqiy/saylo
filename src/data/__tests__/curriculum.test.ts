@@ -6,7 +6,13 @@ import {
 } from '../curriculum';
 import { GRAMMAR_TIPS } from '../grammarTips';
 import { LIVE_SCENES } from '../scenes';
-import { MASTERY_STEPS } from '../masteryPath';
+import {
+  COURSE_PHASES,
+  getStepsForPhase,
+  isPhaseUnlocked,
+  isStepUnlocked,
+  MASTERY_STEPS,
+} from '../masteryPath';
 import { SPEAK_SHADOW_DRILLS, SPEAK_VOICE_PROMPTS } from '../speakDrills';
 
 describe('Curriculum, Live Scenes & Grammar Integrity', () => {
@@ -71,19 +77,40 @@ describe('Curriculum, Live Scenes & Grammar Integrity', () => {
     const validCardIds = new Set(INITIAL_SRS_CARDS.map((c) => c.cardId));
     const validTipIds = new Set(Object.keys(GRAMMAR_TIPS));
 
-    expect(MASTERY_STEPS.length).toBe(50);
+    expect(COURSE_PHASES.length).toBe(6);
+    expect(MASTERY_STEPS.length).toBe(76);
+    expect(getStepsForPhase(1).length).toBe(16);
     expect(INITIAL_SRS_CARDS.length).toBe(50);
     expect(Object.keys(GRAMMAR_TIPS).length).toBe(25);
     expect(SPEAK_SHADOW_DRILLS.length).toBe(15);
     expect(SPEAK_VOICE_PROMPTS.length).toBe(5);
     for (const st of MASTERY_STEPS) {
       expect(validTipIds.has(st.grammarTipId)).toBe(true);
-      expect(st.practiceItems.length).toBeGreaterThanOrEqual(1);
+      expect(st.practiceItems.length).toBeGreaterThanOrEqual(2);
       for (const item of st.practiceItems) {
         for (const cid of item.cardIds) {
           expect(validCardIds.has(cid)).toBe(true);
         }
       }
     }
+
+    // Sequential locked progression check (Phase 1 Step 1 unlocked, Step 2 locked until Step 1 done)
+    const p1Steps = getStepsForPhase(1);
+    expect(isPhaseUnlocked(1, {}, 'A1')).toBe(true);
+    expect(isPhaseUnlocked(2, {}, 'A1')).toBe(false);
+    expect(isStepUnlocked(p1Steps[0], {}, 'A1')).toBe(true);
+    expect(isStepUnlocked(p1Steps[1], {}, 'A1')).toBe(false);
+    const afterStep1 = {
+      [p1Steps[0].id]: {
+        lessonId: p1Steps[0].id,
+        unitId: p1Steps[0].unitId,
+        status: 'completed' as const,
+        bestAccuracy: 1,
+        attempts: 1,
+        completedAt: 1,
+        updatedAt: 1,
+      },
+    };
+    expect(isStepUnlocked(p1Steps[1], afterStep1, 'A1')).toBe(true);
   });
 });

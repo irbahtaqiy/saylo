@@ -68,10 +68,9 @@ import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
 import type { CefrLevel, FsrsGrade } from '../../src/types/saylo';
 
-type PracticeMode = 'tutor' | 'speak' | 'read' | 'review';
-type SpeakSubMode = 'shadow' | 'sounds' | 'listen';
-type ReadSubMode = 'stories' | 'blitz';
-type ReviewSubMode = 'words' | 'phrases' | 'mistakes';
+type PracticeMode = 'tutor' | 'speak' | 'review';
+type SpeakSubMode = 'shadow' | 'listen' | 'sounds';
+type ReviewSubMode = 'words' | 'blitz' | 'mistakes';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 const DISPLAY_FONT =
@@ -167,7 +166,6 @@ export default function UnifiedPracticeScreen() {
 
   const [mode, setMode] = useState<PracticeMode>('tutor');
   const [speakSub, setSpeakSub] = useState<SpeakSubMode>('shadow');
-  const [readSub, setReadSub] = useState<ReadSubMode>('stories');
   const [reviewSub, setReviewSub] = useState<ReviewSubMode>('words');
   const [topicSheetOpen, setTopicSheetOpen] = useState(false);
 
@@ -629,13 +627,12 @@ export default function UnifiedPracticeScreen() {
           ) : null}
         </View>
 
-        {/* Minimalist Hairline 4-Tab Bar (Zero heavy segmented chrome) */}
+        {/* Minimalist Hairline 3-Tab Bar: Chat | Speak | Review (Zero clutter!) */}
         <View style={[styles.pillarTabsRow, { borderBottomColor: palette.borderSubtle }]}>
           {(
             [
-              { id: 'tutor', label: 'Tutor' },
+              { id: 'tutor', label: 'Chat' },
               { id: 'speak', label: 'Speak' },
-              { id: 'read', label: 'Read' },
               {
                 id: 'review',
                 label: mistakes.length > 0 ? `Review (${mistakes.length})` : 'Review',
@@ -959,15 +956,15 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* PILLAR 2: SPEAK (Unified Voice & Audio Studio: Shadow | Sounds | Listen) */}
+        {/* PILLAR 2: SPEAK (Clean Voice & Listening Studio: Shadow | Listen | Sounds) */}
         {mode === 'speak' ? (
           <View style={styles.sectionPad}>
-            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
+            <View style={styles.subPillRow}>
               {(
                 [
                   { id: 'shadow', label: 'Shadow' },
-                  { id: 'sounds', label: 'Sounds' },
                   { id: 'listen', label: 'Listen' },
+                  { id: 'sounds', label: 'Sounds' },
                 ] as const
               ).map((seg) => {
                 const active = speakSub === seg.id;
@@ -981,9 +978,9 @@ export default function UnifiedPracticeScreen() {
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     style={[
-                      styles.subSegBtn,
+                      styles.subPillBtn,
                       {
-                        borderBottomColor: active ? palette.primaryBright : 'transparent',
+                        backgroundColor: active ? palette.primarySoft : palette.surfaceAlt,
                       },
                       Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                     ]}
@@ -991,7 +988,7 @@ export default function UnifiedPracticeScreen() {
                     <Text
                       style={{
                         color: active ? palette.primarySoftText : palette.inkMuted,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: active ? '800' : '600',
                       }}
                     >
@@ -1298,38 +1295,40 @@ export default function UnifiedPracticeScreen() {
           </View>
         ) : null}
 
-        {/* PILLAR 3: READ (Unified Reading & Reflex: Stories | 60s Blitz) */}
-        {mode === 'read' ? (
+        {/* PILLAR 3: REVIEW (Clean Memory & Reflex Hub: Words | 60s Blitz | Mistakes) */}
+        {mode === 'review' ? (
           <View style={styles.sectionPad}>
-            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
+            <View style={styles.subPillRow}>
               {(
                 [
-                  { id: 'stories', label: 'Stories (A1–C1)' },
+                  { id: 'words', label: `Words (${srsCards.length})` },
                   { id: 'blitz', label: '60s Blitz' },
+                  { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
                 ] as const
               ).map((seg) => {
-                const active = readSub === seg.id;
+                const active = reviewSub === seg.id;
                 return (
                   <Pressable
                     key={seg.id}
                     onPress={() => {
                       playTapPop();
-                      setReadSub(seg.id);
+                      setReviewSub(seg.id);
                     }}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     style={[
-                      styles.subSegBtn,
+                      styles.subPillBtn,
                       {
-                        borderBottomColor: active ? palette.primaryBright : 'transparent',
+                        backgroundColor: active ? palette.primarySoft : palette.surfaceAlt,
                       },
                       Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                     ]}
                   >
                     <Text
+                      numberOfLines={1}
                       style={{
                         color: active ? palette.primarySoftText : palette.inkMuted,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: active ? '800' : '600',
                       }}
                     >
@@ -1340,7 +1339,7 @@ export default function UnifiedPracticeScreen() {
               })}
             </View>
 
-            {readSub === 'blitz' ? (
+            {reviewSub === 'blitz' ? (
               !blitzRunning ? (
                 <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle, alignItems: 'center' }]}>
                   <View style={{ position: 'relative' }}>
@@ -1425,221 +1424,6 @@ export default function UnifiedPracticeScreen() {
                   </View>
                 </View>
               )
-            ) : (
-              <>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneChips}>
-                  {INTERACTIVE_STORIES.map((st, idx) => {
-                    const active = idx === storyIdx;
-                    return (
-                      <Pressable
-                        key={st.id}
-                        onPress={() => {
-                          playTapPop();
-                          setStoryIdx(idx);
-                          setTappedWord(null);
-                        }}
-                        style={[
-                          styles.sceneChip,
-                          { backgroundColor: active ? palette.primary : palette.surfaceAlt },
-                        ]}
-                      >
-                        <Text style={{ color: active ? palette.primaryText : palette.ink, fontSize: 13, fontWeight: '700' }}>
-                          {st.level} · {st.title.split(' ').slice(0, 2).join(' ')}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-
-                <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-                  <View style={styles.rowBetween}>
-                    <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
-                      {activeStory.level} · {activeStory.readTime}
-                    </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Pressable
-                        onPress={() => {
-                          playTapPop();
-                          setStorySlow((s) => !s);
-                        }}
-                        style={[
-                          styles.miniAudio,
-                          {
-                            backgroundColor: storySlow ? palette.primary : palette.surfaceAlt,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: storySlow ? palette.primaryText : palette.inkMuted,
-                            fontSize: 12,
-                            fontWeight: '800',
-                          }}
-                        >
-                          {storySlow ? '0.7x' : '1.0x'}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => {
-                          playTapPop();
-                          void speakEnglish(activeStory.paragraphs.join(' '), { slow: storySlow });
-                        }}
-                        style={[styles.miniAudio, { backgroundColor: palette.primarySoft }]}
-                      >
-                        <AudioWaveIcon size={15} color={palette.primaryInk} />
-                        <Text style={{ color: palette.primarySoftText, fontSize: 12.5, fontWeight: '800' }}>
-                          Listen
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', marginTop: 6 }}>
-                    {activeStory.title}
-                  </Text>
-                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 2, marginBottom: 12 }}>
-                    Tap any word to hear & translate
-                  </Text>
-
-                  {activeStory.paragraphs.map((para, pIdx) => (
-                    <View key={pIdx} style={styles.storyWordFlow}>
-                      {para.split(' ').map((word, wIdx) => {
-                        const clean = word.toLowerCase().replace(/[^a-z']/g, '');
-                        const hasGloss = Boolean(activeStory.glossary[clean]);
-                        return (
-                          <Pressable
-                            key={`${pIdx}-${wIdx}`}
-                            onPress={() => handleTapStoryWord(word)}
-                            style={[
-                              styles.storyWordBtn,
-                              hasGloss ? { backgroundColor: palette.primarySoft } : null,
-                            ]}
-                          >
-                            <Text
-                              style={{
-                                color: hasGloss ? palette.primarySoftText : palette.ink,
-                                fontSize: type.body + 0.5,
-                                fontWeight: hasGloss ? '700' : '500',
-                              }}
-                            >
-                              {word}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  ))}
-
-                  {tappedWord ? (
-                    <MotionReveal durationMs={180} distance={4}>
-                      <View style={[styles.glossBanner, { backgroundColor: palette.primarySoft }]}>
-                        <Text style={{ color: palette.primarySoftText, fontSize: 14, fontWeight: '800' }}>
-                          {tappedWord.word}: {tappedWord.meaning}
-                        </Text>
-                        {tappedWord.note ? (
-                          <Text style={{ color: palette.primaryInk, fontSize: 12.5, marginTop: 2 }}>
-                            {tappedWord.note}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </MotionReveal>
-                  ) : null}
-
-                  <View style={[styles.storySummaryBox, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
-                    <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                      KEY LINE TO SPEAK
-                    </Text>
-                    <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800', marginTop: 4 }}>
-                      “{activeStory.sampleSummary}”
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                      <ActionButton
-                        label="Hear"
-                        onPress={() => void speakEnglish(activeStory.sampleSummary, { slow: storySlow })}
-                        palette={palette}
-                        variant="secondary"
-                        fontSize={13}
-                        style={{ flex: 0.9, minHeight: 42, paddingVertical: 8 }}
-                      />
-                      <ActionButton
-                        label={
-                          storyCompletedIds.includes(activeStory.id)
-                            ? 'Finished'
-                            : 'Done (+20 XP)'
-                        }
-                        onPress={() => {
-                          if (!storyCompletedIds.includes(activeStory.id)) {
-                            setStoryCompletedIds((prev) => [...prev, activeStory.id]);
-                            playSuccessChime();
-                            triggerHaptic('success');
-                            void logPracticeActivity({ minutes: 1, xp: 20, reviewsDelta: 1 });
-                          }
-                        }}
-                        palette={palette}
-                        variant={storyCompletedIds.includes(activeStory.id) ? 'outline' : 'primary'}
-                        fontSize={13}
-                        style={{ flex: 1.3, minHeight: 42, paddingVertical: 8 }}
-                      />
-                    </View>
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
-        ) : null}
-
-        {/* PILLAR 4: REVIEW (Unified Memory Hub: Words | Phrases | Mistakes) */}
-        {mode === 'review' ? (
-          <View style={styles.sectionPad}>
-            <View style={[styles.subSegment, { borderBottomColor: palette.borderSubtle }]}>
-              {(
-                [
-                  { id: 'words', label: `Words (${srsCards.length})` },
-                  { id: 'phrases', label: 'Phrases' },
-                  { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
-                ] as const
-              ).map((seg) => {
-                const active = reviewSub === seg.id;
-                return (
-                  <Pressable
-                    key={seg.id}
-                    onPress={() => {
-                      playTapPop();
-                      setReviewSub(seg.id);
-                    }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.subSegBtn,
-                      {
-                        borderBottomColor: active ? palette.primaryBright : 'transparent',
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: active ? palette.primarySoftText : palette.inkMuted,
-                        fontSize: 13,
-                        fontWeight: active ? '800' : '600',
-                      }}
-                    >
-                      {seg.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {reviewSub === 'phrases' ? (
-              <PhrasebookPanel
-                palette={palette}
-                nativeLanguage={profile.nativeLanguage}
-                onPracticePhrase={(xp) => {
-                  void logPracticeActivity({ minutes: 1, xp, reviewsDelta: 1 });
-                }}
-              />
             ) : reviewSub === 'mistakes' ? (
               mistakes.length === 0 ? (
                 <View
@@ -1659,10 +1443,7 @@ export default function UnifiedPracticeScreen() {
                   </Text>
                   <ActionButton
                     label="Try 60s Blitz"
-                    onPress={() => {
-                      setMode('read');
-                      setReadSub('blitz');
-                    }}
+                    onPress={() => setReviewSub('blitz')}
                     palette={palette}
                     variant="primary"
                     style={{ marginTop: 14 }}
@@ -2252,6 +2033,16 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
+  },
+  subPillRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 4,
+  },
+  subPillBtn: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   subSegment: {
     flexDirection: 'row',

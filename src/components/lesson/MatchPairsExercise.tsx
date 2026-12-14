@@ -1,246 +1,266 @@
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { RADII, type SayloPalette } from '../../theme/tokens';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { triggerHaptic } from '../../services/haptics';
+import {
+  playGentleRetry,
+  playSuccessChime,
+  playTapPop,
+} from '../../services/sound';
+import { speakEnglish } from '../../services/speech';
+import type { SayloPalette } from '../../theme/tokens';
 import type { MatchPair } from '../../types/saylo';
-import { CheckMarkIcon } from '../ui/SayloIcons';
 
 interface MatchPairsExerciseProps {
   pairs: MatchPair[];
-  matchedIds: string[];
-  onMatchFound: (pairId: string) => void;
-  onMismatch: () => void;
-  disabled: boolean;
   palette: SayloPalette;
-  bodyFontSize: number;
-  smallFontSize: number;
+  disabled?: boolean;
+  matchedIds?: string[];
+  onMatchFound?: (pairId: string) => void;
+  onMismatch?: () => void;
+  onAllMatched?: (mistakeCount: number) => void;
+  bodyFontSize?: number;
+  smallFontSize?: number;
 }
 
+function deterministicShuffle<T>(items: T[], seedStr: string): T[] {
+  const arr = [...items];
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) % 9973;
+  }
+  for (let i = arr.length - 1; i > 0; i--) {
+    seed = (seed * 17 + 13) % 9973;
+    const j = seed % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  // Ensure at least one item moved from original index when length > 1
+  if (arr.length > 1 && arr[0] === items[0]) {
+    [arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]];
+  }
+  return arr;
+}
+
+/**
+ * Tactile Duolingo-style Tap-to-Match pairs grid.
+ * Left column: English (tapping pronounces aloud).
+ * Right column: Shuffled Bahasa Indonesia meanings.
+ */
 export function MatchPairsExercise({
   pairs,
-  matchedIds,
+  palette,
+  disabled = false,
+  matchedIds: controlledMatchedIds,
   onMatchFound,
   onMismatch,
-  disabled,
-  palette,
-  bodyFontSize,
-  smallFontSize,
+  onAllMatched,
 }: MatchPairsExerciseProps) {
+  const rightColumn = useMemo(
+    () => deterministicShuffle(pairs, pairs.map((p) => p.id).join('-')),
+    [pairs]
+  );
+
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
-  const [wrongFlash, setWrongFlash] = useState<string | null>(null);
+  const [internalMatchedIds, setInternalMatchedIds] = useState<string[]>([]);
+  const [wrongFlash, setWrongFlash] = useState<{ left: string; right: string } | null>(null);
+  const [mistakes, setMistakes] = useState(0);
 
-  const matchedSet = useMemo(() => new Set(matchedIds), [matchedIds]);
+  const matchedIds = controlledMatchedIds ?? internalMatchedIds;
 
-  // Deterministic order shift so right-hand meanings do not align straight across.
-  const rightItems = useMemo(() => {
-    if (pairs.length <= 1) return pairs;
-    return [...pairs.slice(1), pairs[0]];
-  }, [pairs]);
-
-  const tryResolve = (leftId: string | null, rightId: string | null) => {
-    if (!leftId || !rightId) return;
+  const evaluatePair = (leftId: string, rightId: string) => {
     if (leftId === rightId) {
-      onMatchFound(leftId);
+      playSuccessChime();
+      triggerHaptic('success');
+      const nextMatched = [...matchedIds, leftId];
+      if (!controlledMatchedIds) {
+        setInternalMatchedIds(nextMatched);
+      }
+      onMatchFound?.(leftId);
       setSelectedLeft(null);
       setSelectedRight(null);
-      setWrongFlash(null);
+      if (nextMatched.length >= pairs.length) {
+        onAllMatched?.(mistakes);
+      }
     } else {
-      onMismatch();
-      setWrongFlash('Those two do not match. Try another pair.');
-      setSelectedLeft(null);
-      setSelectedRight(null);
+      playGentleRetry();
+      triggerHaptic('error');
+      setMistakes((m) => m + 1);
+      onMismatch?.();
+      setWrongFlash({ left: leftId, right: rightId });
+      setTimeout(() => {
+        setWrongFlash(null);
+        setSelectedLeft(null);
+        setSelectedRight(null);
+      }, 460);
+    }
+  };
+
+  const handleTapLeft = (pair: MatchPair) => {
+    if (disabled || matchedIds.includes(pair.id) || wrongFlash) return;
+    playTapPop();
+    triggerHaptic('light');
+    void speakEnglish(pair.english);
+    if (selectedRight) {
+      setSelectedLeft(pair.id);
+      evaluatePair(pair.id, selectedRight);
+    } else {
+      setSelectedLeft((prev) => (prev === pair.id ? null : pair.id));
+    }
+  };
+
+  const handleTapRight = (pair: MatchPair) => {
+    if (disabled || matchedIds.includes(pair.id) || wrongFlash) return;
+    playTapPop();
+    triggerHaptic('light');
+    if (selectedLeft) {
+      setSelectedRight(pair.id);
+      evaluatePair(selectedLeft, pair.id);
+    } else {
+      setSelectedRight((prev) => (prev === pair.id ? null : pair.id));
     }
   };
 
   return (
-    <View style={styles.wrap}>
-      <Text style={{ color: palette.inkMuted, fontSize: smallFontSize }}>
-        Matched {matchedIds.length} of {pairs.length} pairs
-      </Text>
-
-      {wrongFlash ? (
-        <View
-          style={[
-            styles.mismatchBanner,
-            { backgroundColor: palette.dangerSoft },
-          ]}
-        >
-          <Text
-            style={{
-              color: palette.dangerSoftText,
-              fontSize: smallFontSize,
-              fontWeight: '600',
-            }}
-          >
-            {wrongFlash}
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={styles.columns}>
-        <View style={styles.col}>
-          <Text
-            style={{
-              color: palette.inkMuted,
-              fontSize: smallFontSize - 0.5,
-              fontWeight: '600',
-              marginBottom: 4,
-            }}
-          >
-            English
-          </Text>
-          {pairs.map((p) => {
-            const isMatched = matchedSet.has(p.id);
-            const isSelected = selectedLeft === p.id;
-            return (
-              <Pressable
-                key={`left-${p.id}`}
-                disabled={disabled || isMatched}
-                onPress={() => {
-                  setWrongFlash(null);
-                  setSelectedLeft(p.id);
-                  tryResolve(p.id, selectedRight);
+    <View style={styles.grid}>
+      <View style={styles.col}>
+        {pairs.map((pair) => {
+          const isMatched = matchedIds.includes(pair.id);
+          const isSelected = selectedLeft === pair.id;
+          const isWrong = wrongFlash?.left === pair.id;
+          return (
+            <Pressable
+              key={`L-${pair.id}`}
+              onPress={() => handleTapLeft(pair)}
+              disabled={disabled || isMatched}
+              accessibilityRole="button"
+              accessibilityLabel={`English word ${pair.english}`}
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  backgroundColor: isWrong
+                    ? palette.dangerSoft
+                    : isSelected
+                    ? palette.primarySoft
+                    : isMatched
+                    ? palette.surfaceAlt
+                    : palette.surface,
+                  borderColor: isWrong
+                    ? palette.accentPop
+                    : isSelected
+                    ? palette.primaryBright
+                    : palette.borderSubtle,
+                  opacity: isMatched ? 0.42 : pressed ? 0.85 : 1,
+                  transform: [{ scale: pressed && !isMatched ? 0.97 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: isMatched ? 'default' : 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <Text
+                style={{
+                  color: isWrong
+                    ? palette.accentPop
+                    : isSelected
+                    ? palette.primarySoftText
+                    : isMatched
+                    ? palette.inkMuted
+                    : palette.ink,
+                  fontSize: 15,
+                  fontWeight: '700',
+                  textAlign: 'center',
                 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected, disabled: isMatched }}
-                style={({ pressed }) => [
-                  styles.tile,
-                  {
-                    backgroundColor: isMatched
-                      ? palette.successSoft
-                      : isSelected
-                      ? palette.primarySoft
-                      : palette.surface,
-                    borderColor: isMatched
-                      ? palette.success
-                      : isSelected
-                      ? palette.primary
-                      : palette.borderControl,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                  Platform.OS === 'web' && !isMatched
-                    ? ({ cursor: 'pointer' } as ViewStyle)
-                    : null,
-                ]}
               >
-                <Text
-                  style={{
-                    color: isMatched
-                      ? palette.successSoftText
-                      : isSelected
-                      ? palette.primarySoftText
-                      : palette.ink,
-                    fontSize: bodyFontSize - 0.5,
-                    fontWeight: '700',
-                    flex: 1,
-                  }}
-                >
-                  {p.english}
-                </Text>
-                {isMatched ? (
-                  <CheckMarkIcon size={16} color={palette.successSoftText} />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
+                {pair.english}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-        <View style={styles.col}>
-          <Text
-            style={{
-              color: palette.inkMuted,
-              fontSize: smallFontSize - 0.5,
-              fontWeight: '600',
-              marginBottom: 4,
-            }}
-          >
-            Meaning
-          </Text>
-          {rightItems.map((p) => {
-            const isMatched = matchedSet.has(p.id);
-            const isSelected = selectedRight === p.id;
-            return (
-              <Pressable
-                key={`right-${p.id}`}
-                disabled={disabled || isMatched}
-                onPress={() => {
-                  setWrongFlash(null);
-                  setSelectedRight(p.id);
-                  tryResolve(selectedLeft, p.id);
+      <View style={styles.col}>
+        {rightColumn.map((pair) => {
+          const isMatched = matchedIds.includes(pair.id);
+          const isSelected = selectedRight === pair.id;
+          const isWrong = wrongFlash?.right === pair.id;
+          return (
+            <Pressable
+              key={`R-${pair.id}`}
+              onPress={() => handleTapRight(pair)}
+              disabled={disabled || isMatched}
+              accessibilityRole="button"
+              accessibilityLabel={`Meaning ${pair.meaning}`}
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  backgroundColor: isWrong
+                    ? palette.dangerSoft
+                    : isSelected
+                    ? palette.primarySoft
+                    : isMatched
+                    ? palette.surfaceAlt
+                    : palette.surface,
+                  borderColor: isWrong
+                    ? palette.accentPop
+                    : isSelected
+                    ? palette.primaryBright
+                    : palette.borderSubtle,
+                  opacity: isMatched ? 0.42 : pressed ? 0.85 : 1,
+                  transform: [{ scale: pressed && !isMatched ? 0.97 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: isMatched ? 'default' : 'pointer' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <Text
+                style={{
+                  color: isWrong
+                    ? palette.accentPop
+                    : isSelected
+                    ? palette.primarySoftText
+                    : isMatched
+                    ? palette.inkMuted
+                    : palette.ink,
+                  fontSize: 14.5,
+                  fontWeight: '600',
+                  textAlign: 'center',
                 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected, disabled: isMatched }}
-                style={({ pressed }) => [
-                  styles.tile,
-                  {
-                    backgroundColor: isMatched
-                      ? palette.successSoft
-                      : isSelected
-                      ? palette.accentSoft
-                      : palette.surface,
-                    borderColor: isMatched
-                      ? palette.success
-                      : isSelected
-                      ? palette.accent
-                      : palette.borderControl,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                  Platform.OS === 'web' && !isMatched
-                    ? ({ cursor: 'pointer' } as ViewStyle)
-                    : null,
-                ]}
               >
-                <Text
-                  style={{
-                    color: isMatched
-                      ? palette.successSoftText
-                      : isSelected
-                      ? palette.accentSoftText
-                      : palette.ink,
-                    fontSize: bodyFontSize - 1,
-                    fontWeight: '600',
-                    flex: 1,
-                  }}
-                >
-                  {p.meaning}
-                </Text>
-                {isMatched ? (
-                  <CheckMarkIcon size={16} color={palette.successSoftText} />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
+                {pair.meaning}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    gap: 10,
-  },
-  mismatchBanner: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  columns: {
+  grid: {
     flexDirection: 'row',
     gap: 10,
   },
   col: {
     flex: 1,
-    gap: 8,
+    gap: 10,
   },
   tile: {
-    minHeight: 54,
+    minHeight: 58,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
     paddingHorizontal: 10,
     paddingVertical: 10,
-    borderRadius: RADII.input,
-    borderWidth: 1.5,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
   },
 });
