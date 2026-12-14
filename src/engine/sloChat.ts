@@ -4,6 +4,15 @@ import { polishEnglishSentence } from './polisher';
 import type { CefrLevel, NativeLanguage } from '../types/saylo';
 
 export type SloChatTopic = 'daily' | 'travel' | 'career' | 'free';
+export type SloChatMood =
+  | 'calm'
+  | 'happy'
+  | 'curious'
+  | 'encourage'
+  | 'celebrate'
+  | 'laugh'
+  | 'angry'
+  | 'pout';
 
 export interface SloChatTurn {
   id: string;
@@ -14,7 +23,8 @@ export interface SloChatTurn {
   teacherNote?: string;
   practiceTask?: string;
   isNatural?: boolean;
-  mood?: 'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate';
+  mood?: SloChatMood;
+  reactionLabel?: string;
   timestamp: number;
 }
 
@@ -22,7 +32,8 @@ export interface SloChatReply {
   replyText: string;
   teacherNote: string;
   practiceTask: string;
-  mood: 'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate';
+  mood: SloChatMood;
+  reactionLabel?: string;
   polishedText?: string;
   tipNote?: string;
   isNatural: boolean;
@@ -36,6 +47,7 @@ interface TopicConfig {
   openingNoteId: string;
   openingNoteEn: string;
   openingTask: string;
+  openingTaskEn: string;
   starters: string[];
 }
 
@@ -43,14 +55,15 @@ export const SLO_CHAT_TOPICS: TopicConfig[] = [
   {
     id: 'daily',
     label: 'Daily Coach',
-    opening: 'Hi! I am Slo, your English teacher. Let us warm up: what is your name, and how is your day going?',
-    openingNoteId: 'Balas santai pakai bahasa Inggris atau tanya apa saja pakai bahasa Indonesia. Salah tidak apa-apa, langsung aku koreksi!',
-    openingNoteEn: 'Reply naturally in English or ask any question. Mistakes are welcome and I will coach you gently.',
-    openingTask: 'Perkenalkan namamu + kabarmu hari ini (contoh: "My name is ... and I feel ...")',
+    opening: "Hey! I'm Slo. Let's just chat like friends: what's your name, and how's your day going?",
+    openingNoteId: 'Ngobrol santai aja kayak sama teman! Salah atau typo gak apa-apa, paling aku ketawain dikit sambil dibenerin.',
+    openingNoteEn: 'Chat casually like with a friend! Typos and slips are totally welcome.',
+    openingTask: 'Kenalan santai atau ceritain harimu dalam bahasa Inggris',
+    openingTaskEn: 'Say hi or tell Slo how your day is going in English',
     starters: [
       'My name is Budi and I am feeling great today.',
-      'Yesterday I went to a cafe with my friend.',
-      'Kasih aku kuis grammar dong!',
+      'Yesterday I go to cafe with friend',
+      'Kasih aku kuis 5 soal!',
     ],
   },
   {
@@ -60,6 +73,7 @@ export const SLO_CHAT_TOPICS: TopicConfig[] = [
     openingNoteId: 'Bisa tanya langsung pakai Bahasa Indonesia! Misal: "apa bedanya have dan has?", "bahasa inggrisnya saya mau tidur", atau "apa arti reliable?"',
     openingNoteEn: 'Ask about any grammar comparison, word meaning, or type a sentence for instant teacher feedback.',
     openingTask: 'Tanya 1 materi grammar, terjemahan, arti kata, atau tulis 1 kalimat untuk dicek',
+    openingTaskEn: 'Ask a grammar question, word meaning, or write a sentence to polish',
     starters: [
       'Apa bedanya have dan has?',
       'Gimana cara pakai past tense?',
@@ -73,6 +87,7 @@ export const SLO_CHAT_TOPICS: TopicConfig[] = [
     openingNoteId: 'Tips Guru: Hindari "Give me...". Pakai pembuka sopan "Could I have ... , please?"',
     openingNoteEn: 'Teacher tip: Open politely with "Could I have ..., please?" instead of "Give me...".',
     openingTask: 'Pesan 1 minuman favoritmu dengan sopan',
+    openingTaskEn: 'Politely order your favorite drink',
     starters: [
       'Could I have an iced oat latte to go, please?',
       'Excuse me, could you tell me where Gate 12 is?',
@@ -86,6 +101,7 @@ export const SLO_CHAT_TOPICS: TopicConfig[] = [
     openingNoteId: 'Tips Guru: Gunakan pola "Right now I am working on..." atau "I am studying ... because..."',
     openingNoteEn: 'Teacher tip: Use "Right now I am working on..." + a short reason with "because".',
     openingTask: 'Ceritakan aktivitas belajar/kerjamu dalam 1-2 kalimat',
+    openingTaskEn: 'Share what you are studying or building in 1-2 sentences',
     starters: [
       'Right now I am building a mobile app project.',
       'I am studying English so I can work with international teams.',
@@ -730,6 +746,7 @@ interface ConversationMemory {
   lastSloText: string;
   lastSloLower: string;
   lastSloTask: string;
+  lastSloMood: SloChatMood;
   activeQuizIdx: number | null;
   recentSloReplies: Set<string>;
 }
@@ -758,6 +775,7 @@ function extractMemory(history: SloChatTurn[] = []): ConversationMemory {
   let studentName: string | null = null;
   let lastSloText = '';
   let lastSloTask = '';
+  let lastSloMood: SloChatMood = 'happy';
   const recentSloReplies = new Set<string>();
 
   for (const turn of history) {
@@ -767,6 +785,7 @@ function extractMemory(history: SloChatTurn[] = []): ConversationMemory {
     } else {
       lastSloText = turn.text;
       lastSloTask = turn.practiceTask ?? '';
+      if (turn.mood) lastSloMood = turn.mood;
       recentSloReplies.add(turn.text);
     }
   }
@@ -785,10 +804,23 @@ function extractMemory(history: SloChatTurn[] = []): ConversationMemory {
     lastSloText,
     lastSloLower: lastSloText.toLowerCase(),
     lastSloTask,
+    lastSloMood,
     activeQuizIdx,
     recentSloReplies,
   };
 }
+
+// Profanity / rude / insult detectors (Indonesian + English) so Slo reacts like a real friend!
+const RUDE_WORDS_RX =
+  /\b(anjing|anjir|anjay|bangsat|kontol|memek|ngentot|bajingan|asu|goblok|tolol|bego|bodoh|tai|taik|kampret|brengsek|jancok|cok|bacot|setan|fuck|fucking|fck|shit|shitty|bitch|asshole|dick|pussy|wtf|stfu|bastard|idiot|stupid|dumb|moron)\b/i;
+
+const DIRECT_SLO_INSULT_RX =
+  /(slo\s+(jelek|bodoh|bego|goblok|bau|aneh|nyebelin)|you\s+are\s+(ugly|stupid|dumb|useless|annoying)|shut\s+up|hate\s+you|jelek\s+lu|bacot\s+lu|benci\s+kamu|ga\s+guna|gak\s+guna)/i;
+
+const APOLOGY_RX =
+  /\b(sorry|maaf|maapin|maafin|ampun|forgive|my bad|didn't mean|didnt mean|baikan|jangan marah|jangan ngambek|ga sengaja|gak sengaja)\b/i;
+
+const LAUGH_MSG_RX = /\b(haha|hahaha|hahahaha|wkwk|wkwkwk|wkwkwkwk|hehe|hehehe|lol|lmao|rofl|ngakak)\b/i;
 
 function isLikelyIndonesian(lower: string): boolean {
   return hasAny(lower, [
@@ -876,6 +908,98 @@ export function generateSloChatReply(params: {
   const wordCount = raw.split(/\s+/).filter(Boolean).length;
   const mem = extractMemory(params.history);
   const nameTag = mem.studentName ? `, ${mem.studentName}` : '';
+
+  // ---------------------------------------------------------------------------
+  // 0. HUMAN EMOTIONAL REACTIONS (Angry / Pout / Apology Forgiveness / Laughing Together!)
+  // ---------------------------------------------------------------------------
+  const wasUpset = mem.lastSloMood === 'angry' || mem.lastSloMood === 'pout';
+
+  // 0A. User apologizes when Slo was angry or pouting -> instant warm forgiveness!
+  if (wasUpset && APOLOGY_RX.test(raw)) {
+    return {
+      replyText: `Aww, okay okay${nameTag}, apology accepted! I can never stay mad at you for long anyway. Come on, let's get back to chatting!`,
+      teacherNote: isId
+        ? 'Nah gitu dong, langsung baikan! Dalam bahasa Inggris, minta maaf santai juga bisa pakai "My bad, I didn\'t mean it!"'
+        : 'All forgiven! Casual native apology you can use with friends: "My bad, I didn\'t mean it!"',
+      practiceTask: isId
+        ? 'Sekarang kita ngobrol santai lagi! Lagi ngapain hari ini?'
+        : 'Now we are cool again! What are you up to today?',
+      mood: 'celebrate',
+      reactionLabel: isId ? 'Baikan!' : 'Forgiven!',
+      isNatural: !isLikelyIndonesian(lower),
+      quickSuggestions: [
+        'Thanks for forgiving me! How is your day?',
+        'Yesterday I went to a cafe with my friend.',
+        'Kasih aku kuis 5 soal!',
+      ],
+    };
+  }
+
+  // 0B. Direct insult to Slo OR repeated profanity -> Slo POUTS (Ngambek!)
+  const hasRude = RUDE_WORDS_RX.test(raw);
+  const hasDirectInsult = DIRECT_SLO_INSULT_RX.test(raw);
+
+  if (hasDirectInsult || (hasRude && wasUpset)) {
+    return {
+      replyText: `Hmph... okay, now I'm officially pouting${nameTag}. That actually hurt my little axolotl feelings! Say "I'm sorry, Slo!" nicely and maybe I'll forgive you...`,
+      teacherNote: isId
+        ? 'Slo lagi ngambek nih! Coba bujuk dan minta maaf pakai bahasa Inggris, misalnya "I am sorry, Slo!" atau "My bad!"'
+        : 'Slo is pouting now! Try apologizing politely in English ("I\'m sorry, Slo!") to cheer Slo up.',
+      practiceTask: isId
+        ? 'Bujuk Slo pakai bahasa Inggris: "I\'m sorry, Slo!"'
+        : 'Apologize to Slo: "I\'m sorry, Slo!"',
+      mood: 'pout',
+      reactionLabel: isId ? 'Ngambek...' : 'Pouting...',
+      isNatural: false,
+      quickSuggestions: [
+        "I'm really sorry, Slo! I didn't mean it.",
+        'My bad, Slo! Please forgive me.',
+        "Sorry! Let's be friends again.",
+      ],
+    };
+  }
+
+  // 0C. First-time swear / kata kasar -> Slo gets comically ANGRY!
+  if (hasRude) {
+    return {
+      replyText: `Whoa, hey!! Watch your language${nameTag}! I'm sitting right here trying to be your chill English buddy, okay? Say something nice instead, or I'm gonna pout!`,
+      teacherNote: isId
+        ? 'Waduh, Slo langsung kesel tuh! Kalau mau ngeluh atau kesal dalam bahasa Inggris yang tetap sopan, pakai "Ugh, I\'m so frustrated!" atau "Oh man, what a rough day!"'
+        : 'Whoa, Slo is grumpy now! To vent politely in English, try "Ugh, I\'m so frustrated!" instead.',
+      practiceTask: isId
+        ? 'Minta maaf ke Slo ("Sorry, Slo!") atau ganti dengan kalimat sopan!'
+        : 'Say "Sorry, Slo!" or rephrase it politely!',
+      mood: 'angry',
+      reactionLabel: isId ? 'Kesel!!' : 'Hey!!',
+      isNatural: false,
+      quickSuggestions: [
+        "Sorry, Slo! I didn't mean to be rude.",
+        "My bad! I'm just having a frustrating day.",
+        'Okay okay, let us talk about something fun!',
+      ],
+    };
+  }
+
+  // 0D. User laughs ("haha", "wkwk", "lol") -> Slo laughs right back with them!
+  if (LAUGH_MSG_RX.test(raw) && wordCount <= 5) {
+    return {
+      replyText: `Haha, I love that energy${nameTag}! Laughing actually makes English way easier to remember. So what's on your mind right now?`,
+      teacherNote: isId
+        ? 'Kalau di bahasa Inggris, selain "haha" atau "lol", kamu juga bisa bilang "That cracked me up!" (Itu bikin aku ngakak!).'
+        : 'Fun native expression for laughing hard: "That cracked me up!"',
+      practiceTask: isId
+        ? 'Ceritain 1 hal seru atau lucu hari ini dalam bahasa Inggris!'
+        : 'Tell me one fun thing from your day in English!',
+      mood: 'laugh',
+      reactionLabel: 'Haha!',
+      isNatural: !isLikelyIndonesian(lower),
+      quickSuggestions: [
+        'That really cracked me up!',
+        'I am just relaxing and practicing English today.',
+        'Kasih aku kuis 5 soal!',
+      ],
+    };
+  }
 
   // ---------------------------------------------------------------------------
   // 1. ACTIVE INTERACTIVE QUIZ GRADING (reads previous Quiz turn from memory!)
@@ -1182,7 +1306,7 @@ export function generateSloChatReply(params: {
     // Check if user greeted in Indonesian
     if (hasAny(lower, ['halo', 'hai', 'selamat pagi', 'selamat siang', 'selamat malam', 'pagi', 'siang', 'malam']) && wordCount <= 4) {
       return {
-        replyText: `Hi there${nameTag}! Welcome to class. Let us switch to English together — how is your day going today?`,
+        replyText: `Hi there${nameTag}! Good to see you. Let's chat in English together, how is your day going today?`,
         teacherNote: isId
           ? 'Halo! Untuk mulai latihan, coba balas dalam bahasa Inggris: "My day is going great!" atau "I am a bit tired today."'
           : 'Hello! Reply in English to warm up: "My day is going great!"',
@@ -1222,7 +1346,7 @@ export function generateSloChatReply(params: {
     // Check if user expresses frustration/confusion in Indonesian
     if (hasAny(lower, ['bingung', 'susah', 'sulit', 'gak bisa', 'ga bisa', 'nggak bisa', 'takut salah'])) {
       return {
-        replyText: `Take a deep breath${nameTag} — making mistakes is literally how your brain builds English fluency! Let us take one tiny step: just tell me one thing you like using "I really like...".`,
+        replyText: `Take a deep breath${nameTag}, making mistakes is literally how your brain builds English fluency! Let's take one tiny step: just tell me one thing you like using "I really like...".`,
         teacherNote: isId
           ? 'Tenang, salah itu bagian paling penting dari belajar! Mulai pelan dari pola termudah: "I really like [hobi/makanan/musik]".'
           : 'Mistakes build fluency! Start tiny with "I really like...".',
@@ -1315,6 +1439,60 @@ export function generateSloChatReply(params: {
     ? `Bagus! Kalimatmu ("${polished.naturalRewrite}") sudah natural dan jelas.`
     : `Great job! "${polished.naturalRewrite}" sounds clean and natural.`;
 
+  // Special hilarious classic L1 slip ("I am boring" -> calling yourself boring!)
+  if (/\b(i am|i'm|i feel)\s+(very\s+|so\s+|really\s+)?boring\b/i.test(raw)) {
+    return {
+      replyText: `Haha, wait a second${nameTag}! Did you just call yourself boring?! I'm pretty sure you meant "I am bored"! Saying "I am boring" makes it sound like you put everyone to sleep!`,
+      teacherNote: isId
+        ? 'Hihi, ini jebakan paling lucu di bahasa Inggris! "I am bored" = aku lagi bosan. "I am boring" = aku orang yang membosankan. Beda jauh kan!'
+        : 'Classic funny slip! "I am bored" = feeling bored; "I am boring" = making others bored.',
+      practiceTask: isId
+        ? 'Coba ulangi yang benar: "I am bored today, so I want to..."'
+        : 'Try the natural version: "I am bored today, so I want to..."',
+      mood: 'laugh',
+      reactionLabel: 'Haha!',
+      polishedText,
+      tipNote,
+      isNatural: false,
+      quickSuggestions: [
+        'Haha my bad! I am bored today.',
+        'I am bored, so I am practicing English with you.',
+        'Apa bedanya bored dan boring?',
+      ],
+    };
+  }
+
+  // Helper: make Slo chuckle warmly when student had a typo or funny grammar slip,
+  // and soften if Slo was previously pouting!
+  const hasFunnyIrregular = /\b(goed|eated|buyed|sleeped|drinked|comed|taked|maked|speaked|writed)\b/i.test(raw);
+  const withHumanReaction = (res: SloChatReply): SloChatReply => {
+    const out = { ...res };
+    if (polished.hasTypo) {
+      out.mood = 'laugh';
+      out.reactionLabel = isId ? 'Hehe, typo!' : 'Hehe, typo!';
+      if (!/^(haha|hehe)/i.test(out.replyText)) {
+        out.replyText = `Hehe, caught a tiny typo there! ${out.replyText}`;
+      }
+    } else if (hasFunnyIrregular) {
+      out.mood = 'laugh';
+      out.reactionLabel = 'Haha!';
+      if (!/^(haha|hehe)/i.test(out.replyText)) {
+        out.replyText = `Haha, cute slip there! ${out.replyText}`;
+      }
+    } else if (hasFix && out.mood !== 'angry' && out.mood !== 'pout') {
+      out.mood = 'laugh';
+      out.reactionLabel = isId ? 'Hehe, dikit lagi!' : 'Hehe!';
+      if (!/^(haha|hehe)/i.test(out.replyText)) {
+        out.replyText = `Hehe, almost! ${out.replyText}`;
+      }
+    } else if (wasUpset && out.mood !== 'angry' && out.mood !== 'pout') {
+      out.replyText = `Hmph... okay fine, I can't stay mad at you! ${out.replyText}`;
+      out.reactionLabel = isId ? 'Luluh...' : 'Okay fine...';
+    }
+    return out;
+  };
+
+  const draftReply: SloChatReply = ((): SloChatReply => {
   // ---------------------------------------------------------------------------
   // 8A. CONTEXT CONTINUITY: Answering Slo's DIRECT previous question!
   // ---------------------------------------------------------------------------
@@ -1328,7 +1506,7 @@ export function generateSloChatReply(params: {
     const cleanName = raw.split(/\s+/)[0];
     const capName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1).toLowerCase();
     return {
-      replyText: `Nice to meet you, ${capName}! Welcome to class. How is your day going so far?`,
+      replyText: `Nice to meet you, ${capName}! Good to hang out. How is your day going so far?`,
       teacherNote: isId
         ? `Salam kenal, ${capName}! Biar makin lancar, lain kali kenalkan diri dengan kalimat penuh: "Hi, my name is ${capName}."`
         : `Nice to meet you, ${capName}! Next time try a full sentence: "Hi, my name is ${capName}."`,
@@ -1354,7 +1532,7 @@ export function generateSloChatReply(params: {
     const place = lower.includes('to go') || lower.includes('takeaway') ? 'to go' : lower.includes('for here') ? 'for here' : '';
     const recap = [style, 'drink', place].filter(Boolean).join(' ');
     return {
-      replyText: `One ${recap} — coming right up! Would you like anything else today, like a pastry or a glass of water?`,
+      replyText: `One ${recap}, coming right up! Would you like anything else today, like a pastry or a glass of water?`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1381,7 +1559,7 @@ export function generateSloChatReply(params: {
     hasAny(lower, ['that is all', "that's all", 'no thank', 'nothing else', 'how much', 'check', 'bill', 'water', 'croissant', 'cake', 'pastry'])
   ) {
     return {
-      replyText: `All set! Your total comes to four dollars fifty. Here is your order — enjoy, and have a wonderful day${nameTag}!`,
+      replyText: `All set! Your total comes to four dollars fifty. Here is your order, enjoy and have a wonderful day${nameTag}!`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1408,7 +1586,7 @@ export function generateSloChatReply(params: {
     hasAny(lower, ['carry-on', 'carry on', 'bag', 'luggage', 'suitcase', 'one', 'no', 'just', 'boarding', 'time'])
   ) {
     return {
-      replyText: `Perfect — traveling light makes everything faster! Boarding begins at 10:15 AM at Gate 12. Have a smooth and pleasant flight${nameTag}!`,
+      replyText: `Perfect, traveling light makes everything faster! Boarding begins at 10:15 AM at Gate 12. Have a smooth and pleasant flight${nameTag}!`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1437,7 +1615,7 @@ export function generateSloChatReply(params: {
     const activeName = newlyExtractedName ?? mem.studentName;
     const greet = activeName ? `Nice to meet you, ${activeName}!` : 'Nice to meet you!';
     return {
-      replyText: `${greet} Welcome to class. What do you enjoy doing in your free time?`,
+      replyText: `${greet} Good to hang out. What do you enjoy doing in your free time?`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1537,10 +1715,11 @@ export function generateSloChatReply(params: {
   // ---------------------------------------------------------------------------
   // 8F. TALKING ABOUT CAFES, FOOD & DINING EXPERIENCES (Fixes the old "cafe -> hot or iced" bug!)
   // ---------------------------------------------------------------------------
-  if (hasAny(lower, ['cafe', 'coffee shop', 'restaurant', 'coffee', 'latte', 'tea', 'food', 'eat', 'ate', 'drank', 'hungry', 'lunch', 'dinner', 'breakfast', 'noodle', 'noodles', 'rice', 'ramen', 'pizza', 'burger', 'cook', 'cooking', 'delicious'])) {
+  const polishedLower = polished.naturalRewrite.toLowerCase();
+  if (hasAny(polishedLower, ['cafe', 'coffee shop', 'restaurant', 'coffee', 'latte', 'tea', 'food', 'eat', 'ate', 'drank', 'hungry', 'lunch', 'dinner', 'breakfast', 'noodle', 'noodles', 'rice', 'ramen', 'pizza', 'burger', 'cook', 'cooking', 'delicious'])) {
     const isPastVisit = /\b(yesterday|last night|last week|went|ate|drank|visited|earlier)\b/i.test(polished.naturalRewrite);
-    const mentionedCafe = /\b(cafe|coffee shop|restaurant)\b/i.test(lower);
-    const withFriend = /\bfriend/i.test(lower);
+    const mentionedCafe = /\b(cafe|coffee shop|restaurant)\b/i.test(polishedLower);
+    const withFriend = /\bfriend/i.test(polishedLower);
 
     let replyText: string;
     if (isPastVisit && mentionedCafe) {
@@ -1666,7 +1845,7 @@ export function generateSloChatReply(params: {
   if (hasAny(lower, ['work', 'working', 'job', 'project', 'study', 'studying', 'school', 'college', 'university', 'exam', 'meeting', 'deadline', 'team', 'code', 'coding', 'programmer', 'developer', 'design', 'app', 'career', 'interview', 'boss', 'office', 'student', 'english'])) {
     const isEnglishGoal = hasAny(lower, ['english', 'fluently', 'fluent', 'speaking', 'pronunciation', 'grammar']);
     const replyText = isEnglishGoal
-      ? `I love your dedication to English${nameTag}! Which skill feels trickiest for you right now — speaking smoothly, listening to fast natives, or grammar?`
+      ? `I love your dedication to English${nameTag}! Which skill feels trickiest for you right now: speaking smoothly, listening to fast natives, or grammar?`
       : isAdvanced
       ? `That sounds meaningful${nameTag}! What has been the biggest challenge on that so far, and how are you tackling it?`
       : `That is awesome${nameTag}! What part of it do you enjoy the most, and why?`;
@@ -1706,7 +1885,7 @@ export function generateSloChatReply(params: {
   // ---------------------------------------------------------------------------
   if (hasAny(lower, ['tired', 'busy', 'stressed', 'hard', 'difficult', 'nervous', 'shy', 'sleepy', 'bored', 'boring', 'sad', 'sick', 'headache', 'exhausted', 'overwhelmed', 'bad'])) {
     return {
-      replyText: `I hear you${nameTag} — take it easy on yourself today! Even five calm minutes of English is already a win. What will you do to recharge tonight?`,
+      replyText: `I hear you${nameTag}, take it easy on yourself today! Even five calm minutes of English is already a win. What will you do to recharge tonight?`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1756,7 +1935,7 @@ export function generateSloChatReply(params: {
   if (hasAny(lower, ['movie', 'film', 'anime', 'music', 'song', 'guitar', 'piano', 'game', 'gaming', 'weekend', 'friend', 'friends', 'family', 'relax', 'watch', 'watched', 'book', 'read', 'sport', 'football', 'soccer', 'basketball', 'gym', 'run', 'running', 'cat', 'dog', 'pet', 'hobby'])) {
     const topicWord = extractMainTopicHint(polished.naturalRewrite);
     const replyText = topicWord
-      ? `Oh nice — ${topicWord} is a great way to unwind${nameTag}! What do you like most about it, and would you recommend it to a friend?`
+      ? `Oh nice, ${topicWord} is a great way to unwind${nameTag}! What do you like most about it, and would you recommend it to a friend?`
       : `Oh nice${nameTag}! What makes it so enjoyable for you, and would you recommend it to a friend?`;
 
     return {
@@ -1859,7 +2038,7 @@ export function generateSloChatReply(params: {
   if (wordCount <= 2) {
     const cleanShort = polished.naturalRewrite.replace(/[.?!]$/, '');
     return {
-      replyText: `Got it — "${cleanShort}"! Can you stretch that into one complete English sentence with a subject and verb?`,
+      replyText: `Got it, "${cleanShort}"! Can you stretch that into one complete English sentence with a subject and verb?`,
       teacherNote: hasFix
         ? praisePrefix
         : isId
@@ -1914,7 +2093,7 @@ export function generateSloChatReply(params: {
     : [
         {
           reply: topicHint
-            ? `I like how clearly you expressed that about "${topicHint}"${nameTag}! Can you tell me a little more — why is it important to you?`
+            ? `I like how clearly you expressed that about "${topicHint}"${nameTag}! Can you tell me a little more, why is it important to you?`
             : `That came across really clearly${nameTag}! Can you tell me one more detail or why it matters to you?`,
           noteId: `${praisePrefix} Latihan lanjutan: sambungkan detailnya pakai "because" (karena) atau "especially when" (terutama saat).`,
           noteEn: `${praisePrefix} Next step: expand naturally using "because" or "especially when".`,
@@ -1949,4 +2128,7 @@ export function generateSloChatReply(params: {
       'Although it took some effort, it turned out really well.',
     ],
   };
+  })();
+
+  return withHumanReaction(draftReply);
 }

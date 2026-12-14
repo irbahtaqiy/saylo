@@ -700,4 +700,90 @@ describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
     expect(quizAnswer.replyText).toContain('Spot on, Taqiy');
     expect(quizAnswer.replyText).toContain('Quiz 2/5');
   });
+
+  it('reacts like a real human buddy: angry on profanity, pout on insult/repeat, celebrate on apology, laugh on typos & funny slips', () => {
+    // 1. First swear word -> angry
+    const angryReply = generateSloChatReply({
+      userText: 'anjing lah susah banget',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(angryReply.mood).toBe('angry');
+    expect(angryReply.reactionLabel).toBeTruthy();
+
+    // 2. Second swear word while already angry -> pout (ngambek!)
+    const poutAfterRepeat = generateSloChatReply({
+      userText: 'what the fuck',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 1,
+      nativeLanguage: 'id',
+      history: [
+        { id: 'u1', sender: 'user', text: 'anjing lah', timestamp: 1 },
+        { id: 's1', sender: 'slo', text: angryReply.replyText, mood: 'angry', timestamp: 2 },
+      ],
+    });
+    expect(poutAfterRepeat.mood).toBe('pout');
+
+    // 3. Direct insult to Slo -> immediate pout
+    const directInsult = generateSloChatReply({
+      userText: 'slo jelek banget',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(directInsult.mood).toBe('pout');
+
+    // 4. Apology after pout -> instant warm celebrate forgiveness
+    const forgiven = generateSloChatReply({
+      userText: "I'm sorry, Slo!",
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 2,
+      nativeLanguage: 'id',
+      history: [
+        { id: 'u1', sender: 'user', text: 'slo jelek', timestamp: 1 },
+        { id: 's1', sender: 'slo', text: directInsult.replyText, mood: 'pout', timestamp: 2 },
+      ],
+    });
+    expect(forgiven.mood).toBe('celebrate');
+    expect(forgiven.replyText.toLowerCase()).toContain('apology accepted');
+
+    // 5. Typo ("coffe", "frend") -> laugh + fixes coffee & friend
+    const typoReply = generateSloChatReply({
+      userText: 'Yesterday I go to coffe with frend',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(typoReply.mood).toBe('laugh');
+    expect(typoReply.polishedText?.toLowerCase()).toContain('coffee');
+    expect(typoReply.polishedText?.toLowerCase()).toContain('friend');
+    expect(typoReply.polishedText?.toLowerCase()).toContain('went');
+
+    // 6. Hilarious "I am boring" slip -> laugh + teasing correction
+    const boringSlip = generateSloChatReply({
+      userText: 'I am boring today',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(boringSlip.mood).toBe('laugh');
+    expect(boringSlip.replyText.toLowerCase()).toContain('bored');
+
+    // 7. Laughing message ("wkwkwk") -> Slo laughs right back
+    const laughBack = generateSloChatReply({
+      userText: 'wkwkwk',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(laughBack.mood).toBe('laugh');
+  });
 });

@@ -89,3 +89,19 @@ export function playAchievementFanfare(): void {
   playTone(783.99, 0.18, 0.18, 0.075, 'sine');
   playTone(1046.5, 0.28, 0.34, 0.085, 'triangle');
 }
+
+export function playSloGiggle(): void {
+  playTone(660, 0, 0.07, 0.055, 'sine');
+  playTone(820, 0.075, 0.07, 0.06, 'sine');
+  playTone(960, 0.15, 0.09, 0.055, 'triangle');
+}
+
+export function playSloGrumble(): void {
+  playTone(230, 0, 0.11, 0.065, 'sawtooth');
+  playTone(175, 0.09, 0.15, 0.055, 'triangle');
+}
+
+export function playSloPout(): void {
+  playTone(390, 0, 0.13, 0.05, 'sine');
+  playTone(310, 0.12, 0.18, 0.045, 'sine');
+}

@@ -13,6 +13,7 @@ export interface EnglishPolishResult {
   fixes: PolishFixItem[];
   combinedReasonId: string;
   combinedReasonEn: string;
+  hasTypo: boolean;
   scoreLabel: 'Native Polish' | 'Clean & Natural' | 'Quick Fixes Applied';
 }
 
@@ -509,11 +510,68 @@ const ING_TO_BASE: Record<string, string> = {
   helping: 'help',
 };
 
+const COMMON_TYPOS: Record<string, string> = {
+  coffe: 'coffee',
+  cofee: 'coffee',
+  frend: 'friend',
+  freind: 'friend',
+  yesterdy: 'yesterday',
+  yestrday: 'yesterday',
+  englis: 'English',
+  inglish: 'English',
+  becuse: 'because',
+  becouse: 'because',
+  bcause: 'because',
+  helo: 'hello',
+  tomorow: 'tomorrow',
+  tommorow: 'tomorrow',
+  beutiful: 'beautiful',
+  beatiful: 'beautiful',
+  resturant: 'restaurant',
+  definately: 'definitely',
+  studing: 'studying',
+  writting: 'writing',
+  teh: 'the',
+  waht: 'what',
+  thnak: 'thank',
+  thnaks: 'thanks',
+  realy: 'really',
+  hapy: 'happy',
+  tird: 'tired',
+  hungy: 'hungry',
+  litle: 'little',
+  speek: 'speak',
+  lisen: 'listen',
+  gud: 'good',
+  sori: 'sorry',
+  sory: 'sorry',
+  pleas: 'please',
+  plase: 'please',
+  shcool: 'school',
+  scool: 'school',
+};
+
 function applyDynamicFixes(
   text: string,
   fixes: PolishFixItem[]
-): string {
+): { out: string; hasTypo: boolean } {
   let out = text;
+  let hasTypo = false;
+
+  // Dynamic 0: Common spelling typos
+  const typoWords = Object.keys(COMMON_TYPOS).join('|');
+  const typoRx = new RegExp(`\\b(${typoWords})\\b`, 'gi');
+  out = out.replace(typoRx, (m) => {
+    const fixed = COMMON_TYPOS[m.toLowerCase()] ?? m;
+    hasTypo = true;
+    fixes.push({
+      original: m,
+      fixed,
+      reason: `Small typo: "${m}" is spelled "${fixed}".`,
+      reasonId: `Typo kecil nih: "${m}" ejaannya "${fixed}".`,
+    });
+    return fixed;
+  });
 
   // Dynamic A: fix "didn't + V2" and "did + subj + V2" back to V1
   out = out.replace(
@@ -617,7 +675,7 @@ function applyDynamicFixes(
     });
   }
 
-  return out;
+  return { out, hasTypo };
 }
 
 // 100% offline English sentence polisher turning learner sentences into natural & professional phrasing.
@@ -632,6 +690,7 @@ export function polishEnglishSentence(input: string): EnglishPolishResult {
       fixes: [],
       combinedReasonId: '',
       combinedReasonEn: '',
+      hasTypo: false,
       scoreLabel: 'Clean & Natural',
     };
   }
@@ -639,8 +698,10 @@ export function polishEnglishSentence(input: string): EnglishPolishResult {
   let corrected = original.replace(/\s+/g, ' ');
   const fixes: PolishFixItem[] = [];
 
-  // Run dynamic irregular/past/modal handlers first so static rules work on clean forms
-  corrected = applyDynamicFixes(corrected, fixes);
+  // Run dynamic typo/irregular/past/modal handlers first so static rules work on clean forms
+  const dynamic = applyDynamicFixes(corrected, fixes);
+  corrected = dynamic.out;
+  const hasTypo = dynamic.hasTypo;
 
   for (const rule of GRAMMAR_RULES) {
     // Skip placeholder rules already handled dynamically
@@ -756,6 +817,7 @@ export function polishEnglishSentence(input: string): EnglishPolishResult {
     fixes,
     combinedReasonId,
     combinedReasonEn,
+    hasTypo,
     scoreLabel,
   };
 }

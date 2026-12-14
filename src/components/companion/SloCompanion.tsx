@@ -14,13 +14,21 @@ import type { SayloPalette } from '../../theme/tokens';
 import type { SrsCard } from '../../types/saylo';
 import { VoiceWaveBars } from '../ui/VoiceWaveBars';
 
-export type SloMood = 'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate';
+export type SloMood =
+  | 'calm'
+  | 'happy'
+  | 'curious'
+  | 'encourage'
+  | 'celebrate'
+  | 'laugh'
+  | 'angry'
+  | 'pout';
 
 interface SloCompanionProps {
   cards?: SrsCard[];
   palette: SayloPalette;
   mood?: SloMood;
-  size?: 'hero' | 'medium' | 'compact';
+  size?: 'hero' | 'medium' | 'stage' | 'compact';
   showOrbit?: boolean;
   message?: string;
   speechBubble?: string;
@@ -111,12 +119,17 @@ function SloAxolotlRig({
   showAcousticHalo?: boolean;
   isSpeaking?: boolean;
 }) {
+  const isLaughing = mood === 'laugh';
+  const isAngry = mood === 'angry';
+  const isPouting = mood === 'pout';
   const isHappySquint =
-    isPetted || ((mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28);
+    isPetted ||
+    isLaughing ||
+    ((mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28);
   const isWink = mood === 'encourage' && pose.blink < 0.2;
   const shadowScale = clamp(1 - Math.abs(pose.hopY) / 48, 0.55, 1.05);
-  const lidHeight = pose.blink * 24;
-  const mouthDrop = pose.jawOpen * 13;
+  const lidHeight = isPouting ? Math.max(pose.blink * 24, 9.5) : pose.blink * 24;
+  const mouthDrop = isAngry || isPouting ? 0 : pose.jawOpen * 13;
   const haloBreath = isSpeaking ? 1 + pose.jawOpen * 0.05 : 1 + (pose.breathScaleY - 1) * 0.9;
   const orbitR = 94 * haloBreath;
   const pinkDotX = 110 + Math.cos(pose.orbitAngle) * orbitR;
@@ -166,7 +179,7 @@ function SloAxolotlRig({
         opacity={0.14 * shadowScale}
       />
 
-      {/* Floating Joy Hearts & Sparkles when Petted or Celebrating */}
+      {/* Floating Emotion Badges: Joy Hearts / Laugh Sparkles / Comic Anger Mark / Pout Puff */}
       {isPetted || mood === 'celebrate' ? (
         <G>
           <Path
@@ -180,6 +193,60 @@ function SloAxolotlRig({
             opacity={0.9}
           />
           <Circle cx={176} cy={46} r={3.5} fill={PINK_SOFT} />
+        </G>
+      ) : null}
+
+      {isLaughing ? (
+        <G>
+          <Path
+            d="M 46 44 L 54 36 M 44 54 L 54 52"
+            stroke={PINK_MAIN}
+            strokeWidth={3.2}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M 174 44 L 166 36 M 176 54 L 166 52"
+            stroke={SKY_DEEP}
+            strokeWidth={3.2}
+            strokeLinecap="round"
+          />
+          <Circle cx={60} cy={28} r={3.4} fill={PINK_SOFT} />
+          <Circle cx={162} cy={26} r={3} fill={SKY_MAIN} />
+        </G>
+      ) : null}
+
+      {isAngry ? (
+        <G transform={`translate(${Math.sin(pose.orbitAngle * 14) * 1.5}, 0)`}>
+          {/* Cute Hot-Pink Comic Anger Vein Mark */}
+          <Path
+            d="M 155 24 Q 160 30 154 35 M 171 24 Q 166 30 172 35 M 156 21 Q 163 26 169 21 M 156 38 Q 163 33 169 38"
+            stroke={PINK_MAIN}
+            strokeWidth={3.2}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Path
+            d="M 48 34 L 56 40 M 54 27 L 59 35"
+            stroke={PINK_MAIN}
+            strokeWidth={2.8}
+            strokeLinecap="round"
+          />
+        </G>
+      ) : null}
+
+      {isPouting ? (
+        <G>
+          {/* Cute Pale-Sky Sulk Puff Cloud */}
+          <Circle cx={52} cy={38} r={6.5} fill={SKY_LIGHT} opacity={0.9} />
+          <Circle cx={60} cy={35} r={8} fill={SKY_LIGHT} opacity={0.9} />
+          <Circle cx={68} cy={39} r={6} fill={SKY_LIGHT} opacity={0.9} />
+          <Path
+            d="M 57 48 L 57 55 M 64 49 L 64 56"
+            stroke={SKY_MID}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            opacity={0.75}
+          />
         </G>
       ) : null}
 
@@ -325,9 +392,23 @@ function SloAxolotlRig({
           {/* Soft lower cheek highlight */}
           <Ellipse cx={110} cy={98} rx={44} ry={22} fill={BELLY_ICE} opacity={0.42} />
 
-          {/* Warm Rosy Hot-Pink Cheeks */}
-          <Ellipse cx={70} cy={98} rx={9.5} ry={5} fill={PINK_SOFT} opacity={0.55} />
-          <Ellipse cx={150} cy={98} rx={9.5} ry={5} fill={PINK_SOFT} opacity={0.55} />
+          {/* Warm Rosy Hot-Pink Cheeks (intensify on angry/laugh!) */}
+          <Ellipse
+            cx={70}
+            cy={98}
+            rx={isAngry || isPouting ? 11 : 9.5}
+            ry={isAngry || isPouting ? 6 : 5}
+            fill={isAngry ? PINK_MAIN : PINK_SOFT}
+            opacity={isAngry ? 0.65 : isLaughing ? 0.78 : 0.55}
+          />
+          <Ellipse
+            cx={150}
+            cy={98}
+            rx={isAngry || isPouting ? 11 : 9.5}
+            ry={isAngry || isPouting ? 6 : 5}
+            fill={isAngry ? PINK_MAIN : PINK_SOFT}
+            opacity={isAngry ? 0.65 : isLaughing ? 0.78 : 0.55}
+          />
 
           {/* WIDE-SET EXPRESSIVE AXOLOTL EYES + SMOOTH EYELIDS */}
           {isHappySquint ? (
@@ -419,11 +500,65 @@ function SloAxolotlRig({
                   fill="none"
                 />
               ) : null}
+
+              {/* Furrowed Angry Eyebrows */}
+              {isAngry ? (
+                <G>
+                  <Path
+                    d="M 71 68 L 94 76"
+                    stroke={OBSIDIAN}
+                    strokeWidth={4.2}
+                    strokeLinecap="round"
+                  />
+                  <Path
+                    d="M 149 68 L 126 76"
+                    stroke={OBSIDIAN}
+                    strokeWidth={4.2}
+                    strokeLinecap="round"
+                  />
+                </G>
+              ) : null}
+
+              {/* Sulky Upturned Pout Brows */}
+              {isPouting ? (
+                <G>
+                  <Path
+                    d="M 72 72 Q 82 69 91 66"
+                    stroke={OBSIDIAN}
+                    strokeWidth={3.4}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  <Path
+                    d="M 148 72 Q 138 69 129 66"
+                    stroke={OBSIDIAN}
+                    strokeWidth={3.4}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </G>
+              ) : null}
             </G>
           )}
 
-          {/* CLASSIC WIDE ADORABLE AXOLOTL TALKING SMILE (Zero beak!) */}
-          {mouthDrop > 1.4 ? (
+          {/* CLASSIC WIDE ADORABLE AXOLOTL MOUTH (Happy / Laugh / Curious / Angry / Pout!) */}
+          {isAngry ? (
+            <Path
+              d="M 97 104 Q 110 95 123 104"
+              stroke={OBSIDIAN}
+              strokeWidth={4.2}
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : isPouting ? (
+            <Path
+              d="M 100 102 Q 105 97 110 101 Q 115 104 120 100"
+              stroke={OBSIDIAN}
+              strokeWidth={3.8}
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : mouthDrop > 1.4 ? (
             <G>
               <Path
                 d={`M 95 96 Q 110 ${106 + mouthDrop * 1.1} 125 96 Q 110 99 95 96 Z`}
@@ -565,8 +700,18 @@ export function SloCompanion({
         nextGlanceMs = nowRaw + 2400 + Math.random() * 2300;
       }
 
-      const goalX = talking || petted ? 0 : autoGlanceTarget.x;
-      const goalY = talking || petted ? 0 : autoGlanceTarget.y;
+      const goalX =
+        activeMood === 'pout'
+          ? 4.6
+          : activeMood === 'angry' || talking || petted
+          ? 0
+          : autoGlanceTarget.x;
+      const goalY =
+        activeMood === 'pout'
+          ? -1.2
+          : activeMood === 'angry' || talking || petted
+          ? 0
+          : autoGlanceTarget.y;
       smoothPupilRef.current.x = lerp(smoothPupilRef.current.x, goalX, 0.12);
       smoothPupilRef.current.y = lerp(smoothPupilRef.current.y, goalY, 0.12);
 
@@ -622,34 +767,55 @@ export function SloCompanion({
       }
 
       // 5. Breathing, Head Tilt, Swaying Gills, Tail Wag, Paws & Talking Mouth
+      if (activeMood === 'laugh') {
+        hopY -= Math.abs(Math.sin(t * 13)) * 7.5;
+      }
       const breath = Math.sin(t * 2.4);
-      const petSquishX = petted ? 1.08 + Math.sin(t * 10) * 0.02 : 1;
-      const petSquishY = petted ? 0.92 - Math.sin(t * 10) * 0.02 : 1;
+      const petSquishX = petted ? 1.08 + Math.sin(t * 10) * 0.02 : activeMood === 'angry' ? 1.04 : 1;
+      const petSquishY = petted ? 0.92 - Math.sin(t * 10) * 0.02 : activeMood === 'angry' ? 0.97 : 1;
       const breathScaleX = (1 + breath * 0.02) * jumpSquashX * petSquishX;
       const breathScaleY = (1 - breath * 0.016) * jumpSquashY * petSquishY;
 
       const headTilt =
-        activeMood === 'curious'
+        activeMood === 'angry'
+          ? Math.sin(t * 28) * 3.8
+          : activeMood === 'pout'
+          ? 10 + Math.sin(t * 1.2) * 1.4
+          : activeMood === 'laugh'
+          ? Math.sin(t * 13) * 7
+          : activeMood === 'curious'
           ? -9 + Math.sin(t * 1.8) * 2.4
           : activeMood === 'celebrate'
           ? Math.sin(t * 9.2) * 6
           : Math.sin(t * 1.4) * 3.4 + smoothPupilRef.current.x * 1.1;
 
-      const headBobY = Math.sin(t * 2.4 - 0.45) * 1.8 + (hopY < -2 ? 2.2 : 0);
+      const headBobY =
+        activeMood === 'laugh'
+          ? Math.sin(t * 13) * 2.6
+          : Math.sin(t * 2.4 - 0.45) * 1.8 + (hopY < -2 ? 2.2 : 0);
 
-      // Independent Hot-Pink Gill Plume flutter + secondary hop lag!
+      // Independent Hot-Pink Gill Plume flutter + emotional posture!
       const gillFlutter =
-        activeMood === 'celebrate'
+        activeMood === 'angry'
+          ? Math.sin(t * 22) * 6
+          : activeMood === 'pout'
+          ? Math.sin(t * 1.2) * 1.5
+          : activeMood === 'laugh' || activeMood === 'celebrate'
           ? Math.sin(t * 14) * 13
           : talking
           ? Math.sin(t * 10) * 8
           : Math.sin(t * 2.6 - 0.6) * 5.5;
-      const leftGillAngle = gillFlutter - hopY * 0.45;
-      const rightGillAngle = -gillFlutter + hopY * 0.45;
+      const gillBias = activeMood === 'angry' ? -14 : activeMood === 'pout' ? 17 : 0;
+      const leftGillAngle = gillBias + gillFlutter - hopY * 0.45;
+      const rightGillAngle = -gillBias - gillFlutter + hopY * 0.45;
 
-      // Happy Aquatic Tail Wag
+      // Aquatic Tail Wag (slow droop when pouting, brisk flick when angry!)
       const tailAngle =
-        activeMood === 'celebrate'
+        activeMood === 'pout'
+          ? -8 + Math.sin(t * 1.1) * 2
+          : activeMood === 'angry'
+          ? Math.sin(t * 18) * 12
+          : activeMood === 'celebrate' || activeMood === 'laugh'
           ? Math.sin(t * 12) * 14
           : talking
           ? Math.sin(t * 7) * 9
@@ -659,7 +825,16 @@ export function SloCompanion({
       let leftArmAngle = Math.sin(t * 2.4) * 5;
       let rightArmAngle = -Math.sin(t * 2.4) * 5 + waveBoost;
 
-      if (activeMood === 'celebrate') {
+      if (activeMood === 'angry') {
+        leftArmAngle = -22 + Math.sin(t * 22) * 5;
+        rightArmAngle = 22 - Math.sin(t * 22) * 5;
+      } else if (activeMood === 'pout') {
+        leftArmAngle = -14;
+        rightArmAngle = 14;
+      } else if (activeMood === 'laugh') {
+        leftArmAngle = 26 + Math.sin(t * 13) * 16;
+        rightArmAngle = -26 - Math.sin(t * 13) * 16;
+      } else if (activeMood === 'celebrate') {
         const cheer = Math.sin(t * 14) * 24;
         leftArmAngle = 42 + cheer;
         rightArmAngle = -42 - cheer;
@@ -670,9 +845,13 @@ export function SloCompanion({
         rightArmAngle = -20 + Math.cos(t * 8) * 14;
       }
 
-      // Real Syllable-Rhythm Talking Smile
+      // Real Syllable-Rhythm Talking & Laughing Mouth
       let jawOpen = 0;
-      if (talking) {
+      if (activeMood === 'angry' || activeMood === 'pout') {
+        jawOpen = 0;
+      } else if (activeMood === 'laugh') {
+        jawOpen = clamp(0.62 + 0.34 * Math.abs(Math.sin(t * 14)), 0.42, 1);
+      } else if (talking) {
         const syllable =
           0.5 + 0.35 * Math.sin(t * 17.5) + 0.25 * Math.cos(t * 26.2);
         jawOpen = clamp(syllable, 0.14, 1);
@@ -726,6 +905,7 @@ export function SloCompanion({
 
   const activeMood: SloMood = tapExcited || isBeingPetted ? 'celebrate' : mood;
   const isCompact = size === 'compact';
+  const isStage = size === 'stage';
   const isMedium = size === 'medium';
 
   if (isCompact) {
@@ -768,7 +948,7 @@ export function SloCompanion({
     );
   }
 
-  const rigSize = isMedium ? 156 : 226;
+  const rigSize = isStage ? 112 : isMedium ? 156 : 226;
 
   return (
     <View style={styles.heroOuter}>

@@ -30,6 +30,7 @@ import {
   SparkStarIcon,
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
+import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { LISTENING_PODCAST_CLIPS } from '../../src/data/listeningClips';
 import { buildChatCoachSummary } from '../../src/data/phonemeCoach';
@@ -44,6 +45,7 @@ import {
   generateSloChatReply,
   getTopicConfig,
   SLO_CHAT_TOPICS,
+  type SloChatMood,
   type SloChatTopic,
   type SloChatTurn,
 } from '../../src/engine/sloChat';
@@ -51,6 +53,9 @@ import { triggerHaptic } from '../../src/services/haptics';
 import {
   playAchievementFanfare,
   playGentleRetry,
+  playSloGiggle,
+  playSloGrumble,
+  playSloPout,
   playSuccessChime,
   playTapPop,
 } from '../../src/services/sound';
@@ -172,7 +177,8 @@ export default function UnifiedPracticeScreen() {
         text: cfg.opening,
         teacherNote:
           profile.nativeLanguage === 'id' ? cfg.openingNoteId : cfg.openingNoteEn,
-        practiceTask: cfg.openingTask,
+        practiceTask:
+          profile.nativeLanguage === 'id' ? cfg.openingTask : cfg.openingTaskEn,
         mood: 'happy',
         timestamp: Date.now(),
       },
@@ -183,7 +189,8 @@ export default function UnifiedPracticeScreen() {
     () => getTopicConfig('daily').starters
   );
   const [chatSloSpeaking, setChatSloSpeaking] = useState(false);
-  const [chatSloMood, setChatSloMood] = useState<'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate'>('happy');
+  const [chatSloMood, setChatSloMood] = useState<SloChatMood>('happy');
+  const [chatReactionLabel, setChatReactionLabel] = useState<string | null>(null);
   const [chatListening, setChatListening] = useState(false);
   const [coachReportOpen, setCoachReportOpen] = useState(false);
   const stopChatMicRef = useRef<(() => void) | null>(null);
@@ -352,13 +359,15 @@ export default function UnifiedPracticeScreen() {
         text: cfg.opening,
         teacherNote:
           profile.nativeLanguage === 'id' ? cfg.openingNoteId : cfg.openingNoteEn,
-        practiceTask: cfg.openingTask,
+        practiceTask:
+          profile.nativeLanguage === 'id' ? cfg.openingTask : cfg.openingTaskEn,
         mood: 'happy',
         timestamp: Date.now(),
       },
     ]);
     setChatSuggestions(cfg.starters);
     setChatSloMood('happy');
+    setChatReactionLabel(null);
     setChatSloSpeaking(true);
     void speakEnglish(cfg.opening, {
       onDone: () => setChatSloSpeaking(false),
@@ -414,13 +423,24 @@ export default function UnifiedPracticeScreen() {
       teacherNote: reply.teacherNote,
       practiceTask: reply.practiceTask,
       mood: reply.mood,
+      reactionLabel: reply.reactionLabel,
       timestamp: now + 1,
     };
 
     setChatTurns((prev) => [...prev, userTurn, sloTurn]);
     setChatSuggestions(reply.quickSuggestions);
     setChatSloMood(reply.mood);
-    if (!reply.polishedText) {
+    setChatReactionLabel(reply.reactionLabel ?? null);
+    if (reply.mood === 'laugh') {
+      playSloGiggle();
+      triggerHaptic('light');
+    } else if (reply.mood === 'angry') {
+      playSloGrumble();
+      triggerHaptic('error');
+    } else if (reply.mood === 'pout') {
+      playSloPout();
+      triggerHaptic('medium');
+    } else if (reply.mood === 'celebrate' || !reply.polishedText) {
       playSuccessChime();
     }
     // Every real conversation turn keeps the user's daily streak alive & logs +10 XP!
@@ -499,133 +519,238 @@ export default function UnifiedPracticeScreen() {
     setRevealed(false);
   };
 
+  const handleReplayLastSlo = () => {
+    const lastSlo = [...chatTurns].reverse().find((t) => t.sender === 'slo');
+    if (!lastSlo) return;
+    setChatSloSpeaking(true);
+    void speakEnglish(lastSlo.text, {
+      onDone: () => setChatSloSpeaking(false),
+    });
+  };
+
+  const sloStageCaption = useMemo(() => {
+    const isId = profile.nativeLanguage === 'id';
+    if (chatListening) return isId ? 'Lagi dengerin kamu ngomong...' : 'Listening to you...';
+    if (chatSloSpeaking) return isId ? 'Slo lagi ngomong...' : 'Slo is speaking...';
+    if (chatSloMood === 'angry') return isId ? 'Eh, jaga omongan dong!' : 'Whoa, watch your language!';
+    if (chatSloMood === 'pout') return isId ? 'Hmph... minta maaf dulu dong.' : 'Hmph... say sorry first.';
+    if (chatSloMood === 'laugh') return isId ? 'Hehe, ketangkep tuh barusan!' : 'Hehe, caught that little slip!';
+    if (chatSloMood === 'celebrate') return isId ? 'Keren! Lanjut ngobrol yuk.' : 'Nice! Keep it going.';
+    return isId ? 'Ketuk Slo untuk dengar suaranya lagi' : 'Tap Slo to hear that again';
+  }, [chatListening, chatSloSpeaking, chatSloMood, profile.nativeLanguage]);
+
+  const sloIsExpressive =
+    chatSloMood === 'angry' || chatSloMood === 'pout' || chatSloMood === 'laugh';
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-      <ScrollView
-        ref={practiceScrollRef}
-        contentContainerStyle={[
-          styles.scrollContent,
-          mode === 'tutor' ? { paddingBottom: 230 } : null,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.topArea}>
-          <LuminousBackdrop palette={palette} height={220} variant="subtle" />
+      <LuminousBackdrop palette={palette} height={240} variant="subtle" />
 
-          <View style={styles.topHeaderRow}>
-            <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
-              Practice<Text style={{ color: palette.accentPop }}>.</Text>
-            </Text>
+      <View style={styles.topArea}>
+        <View style={styles.topHeaderRow}>
+          <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
+            Practice<Text style={{ color: palette.accentPop }}>.</Text>
+          </Text>
 
-            {mode === 'tutor' ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {mode === 'tutor' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setTopicSheetOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Switch tutor topic or launch roleplay scene"
+                style={({ pressed }) => [
+                  styles.topicTriggerPill,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                  {activeTopicCfg.label} ▾
+                </Text>
+              </Pressable>
+
+              {chatCoachSummary.turnsSpoken > 0 ? (
                 <Pressable
                   onPress={() => {
                     playTapPop();
                     triggerHaptic('light');
-                    setTopicSheetOpen(true);
+                    setCoachReportOpen(true);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel="Switch tutor topic or launch roleplay scene"
+                  accessibilityLabel="Open chat coach fluency report"
                   style={({ pressed }) => [
-                    styles.topicTriggerPill,
+                    styles.reportPill,
                     {
-                      backgroundColor: palette.surface,
+                      backgroundColor: palette.primarySoft,
                       borderColor: palette.borderSubtle,
                       opacity: pressed ? 0.78 : 1,
                     },
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
-                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
-                    {activeTopicCfg.label} ▾
+                  <SparkStarIcon size={12} color={palette.accentPop} />
+                  <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
+                    {chatCoachSummary.fluencyScore}%
                   </Text>
                 </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
 
-                {chatCoachSummary.turnsSpoken > 0 ? (
-                  <Pressable
-                    onPress={() => {
-                      playTapPop();
-                      triggerHaptic('light');
-                      setCoachReportOpen(true);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open chat coach fluency report"
-                    style={({ pressed }) => [
-                      styles.reportPill,
-                      {
-                        backgroundColor: palette.primarySoft,
-                        borderColor: palette.borderSubtle,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <SparkStarIcon size={12} color={palette.accentPop} />
-                    <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
-                      {chatCoachSummary.fluencyScore}%
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-
-          {/* Clean Fixed 4-Pillar Segmented Control (Zero horizontal overflow!) */}
-          <View style={[styles.pillarSegment, { backgroundColor: palette.surfaceAlt }]}>
-            {(
-              [
-                { id: 'tutor', label: 'Tutor' },
-                { id: 'speak', label: 'Speak' },
-                { id: 'read', label: 'Read' },
-                {
-                  id: 'review',
-                  label: mistakes.length > 0 ? `Review (${mistakes.length})` : 'Review',
-                },
-              ] as const
-            ).map((tab) => {
-              const active = mode === tab.id;
-              return (
-                <Pressable
-                  key={tab.id}
-                  onPress={() => {
-                    playTapPop();
-                    triggerHaptic('light');
-                    setMode(tab.id);
+        {/* Clean Fixed 4-Pillar Segmented Control (Zero horizontal overflow!) */}
+        <View style={[styles.pillarSegment, { backgroundColor: palette.surfaceAlt }]}>
+          {(
+            [
+              { id: 'tutor', label: 'Tutor' },
+              { id: 'speak', label: 'Speak' },
+              { id: 'read', label: 'Read' },
+              {
+                id: 'review',
+                label: mistakes.length > 0 ? `Review (${mistakes.length})` : 'Review',
+              },
+            ] as const
+          ).map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setMode(tab.id);
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.pillarSegBtn,
+                  active
+                    ? [
+                        { backgroundColor: palette.surface },
+                        Platform.OS === 'web'
+                          ? ({
+                              boxShadow: '0 2px 8px rgba(14, 116, 178, 0.09)',
+                            } as unknown as ViewStyle)
+                          : null,
+                      ]
+                    : null,
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: active ? palette.primarySoftText : palette.inkMuted,
+                    fontSize: 13,
+                    fontWeight: active ? '800' : '600',
                   }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.pillarSegBtn,
-                    active
-                      ? [
-                          { backgroundColor: palette.surface },
-                          Platform.OS === 'web'
-                            ? ({
-                                boxShadow: '0 2px 8px rgba(14, 116, 178, 0.09)',
-                              } as unknown as ViewStyle)
-                            : null,
-                        ]
-                      : null,
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
                 >
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: active ? palette.primarySoftText : palette.inkMuted,
-                      fontSize: 13,
-                      fontWeight: active ? '800' : '600',
-                    }}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* PINNED FACE-TO-FACE LIVING SLO STAGE (Always visible above chat thread in Tutor mode!) */}
+      {mode === 'tutor' ? (
+        <View
+          style={[
+            styles.pinnedSloStage,
+            {
+              borderBottomColor: palette.borderSubtle,
+              backgroundColor: sloIsExpressive
+                ? palette.mode === 'dark'
+                  ? 'rgba(255, 46, 147, 0.09)'
+                  : 'rgba(255, 46, 147, 0.045)'
+                : 'transparent',
+            },
+          ]}
+        >
+          <SloCompanion
+            palette={palette}
+            size="stage"
+            mood={chatListening ? 'curious' : chatSloMood}
+            isSpeaking={chatSloSpeaking}
+            onPress={handleReplayLastSlo}
+          />
+          <View style={styles.pinnedSloInfo}>
+            <View style={styles.pinnedSloNameRow}>
+              <Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 }}>
+                Slo
+              </Text>
+              <View
+                style={[
+                  styles.reactionPill,
+                  {
+                    backgroundColor:
+                      sloIsExpressive || chatListening ? palette.accentSoft : palette.primarySoft,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color:
+                      sloIsExpressive || chatListening ? palette.accentPop : palette.primarySoftText,
+                    fontSize: 11.5,
+                    fontWeight: '800',
+                  }}
+                >
+                  {chatListening
+                    ? profile.nativeLanguage === 'id'
+                      ? 'Dengerin...'
+                      : 'Listening...'
+                    : chatReactionLabel
+                    ? chatReactionLabel
+                    : chatSloSpeaking
+                    ? profile.nativeLanguage === 'id'
+                      ? 'Ngomong...'
+                      : 'Speaking...'
+                    : profile.nativeLanguage === 'id'
+                    ? 'Teman ngobrol'
+                    : 'Chat buddy'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.pinnedSloCaptionRow}>
+              {chatSloSpeaking || chatListening ? (
+                <VoiceWaveBars
+                  active
+                  compact
+                  skyColor={palette.primaryBright}
+                  pinkColor={palette.accentPop}
+                />
+              ) : null}
+              <Text
+                numberOfLines={2}
+                style={{ color: palette.inkMuted, fontSize: 12.5, lineHeight: 17, flexShrink: 1 }}
+              >
+                {sloStageCaption}
+              </Text>
+            </View>
           </View>
         </View>
+      ) : null}
+
+      <ScrollView
+        ref={practiceScrollRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={[
+          styles.scrollContent,
+          mode === 'tutor' ? { paddingTop: 10, paddingBottom: 230 } : null,
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
 
         {/* PILLAR 1: TUTOR (AI Teacher Chat + Automatic Inline Grammar Fix + Roleplay Picker) */}
         {mode === 'tutor' ? (
@@ -658,9 +783,27 @@ export default function UnifiedPracticeScreen() {
                       {isSlo ? (
                         <>
                           <View style={styles.teacherBubbleHead}>
-                            <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                              {profile.nativeLanguage === 'id' ? 'Guru Slo' : 'Teacher Slo'}
-                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                                Slo
+                              </Text>
+                              {turn.reactionLabel ? (
+                                <Text
+                                  style={{
+                                    color:
+                                      turn.mood === 'angry' ||
+                                      turn.mood === 'pout' ||
+                                      turn.mood === 'laugh'
+                                        ? palette.accentPop
+                                        : palette.inkMuted,
+                                    fontSize: 11,
+                                    fontWeight: '700',
+                                  }}
+                                >
+                                  · {turn.reactionLabel}
+                                </Text>
+                              ) : null}
+                            </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                               <Pressable
                                 onPress={() => {
@@ -1871,8 +2014,8 @@ export default function UnifiedPracticeScreen() {
                 chatListening
                   ? 'Listening...'
                   : profile.nativeLanguage === 'id'
-                  ? 'Balas atau tanya Guru Slo...'
-                  : 'Reply or ask Teacher Slo...'
+                  ? 'Ngobrol sama Slo...'
+                  : 'Chat with Slo...'
               }
               placeholderTextColor={palette.inkMuted}
               style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
@@ -2125,6 +2268,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingVertical: 2,
+  },
+  pinnedSloStage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 4,
+    gap: 12,
+    borderBottomWidth: 1,
+  },
+  pinnedSloInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  pinnedSloNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  reactionPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  pinnedSloCaptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   cleanTeacherFooter: {
     borderTopWidth: 1,
