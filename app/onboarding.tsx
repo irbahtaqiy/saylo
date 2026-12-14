@@ -255,13 +255,26 @@ export default function OnboardingScreen() {
             <Text
               style={{
                 color: palette.inkMuted,
-                fontSize: 15,
-                lineHeight: 22,
-                marginTop: 10,
+                fontSize: 14.5,
+                lineHeight: 21,
+                marginTop: 8,
               }}
             >
-              50 structured Cambridge CEFR lessons across 14 units (A1 to C1) with live pronunciation feedback.
+              Real-world Cambridge CEFR lessons, pronunciation Sound Lab, and your personal English Teacher Slo.
             </Text>
+
+            <View style={styles.welcomePillsRow}>
+              {['50 CEFR Steps', 'Sound Lab', '100% Free'].map((tag) => (
+                <View
+                  key={tag}
+                  style={[styles.welcomeFeaturePill, { backgroundColor: palette.primarySoft }]}
+                >
+                  <Text style={{ color: palette.primarySoftText, fontSize: 11.5, fontWeight: '800' }}>
+                    {tag}
+                  </Text>
+                </View>
+              ))}
+            </View>
 
             <View style={styles.sheetActions}>
               <ActionButton
@@ -669,9 +682,20 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 28,
   },
+  welcomePillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginTop: 14,
+  },
+  welcomeFeaturePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
   sheetActions: {
-    marginTop: 22,
-    gap: 14,
+    marginTop: 18,
+    gap: 12,
   },
   listenInlineBtn: {
     flexDirection: 'row',

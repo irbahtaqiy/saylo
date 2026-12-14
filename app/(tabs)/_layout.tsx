@@ -31,11 +31,11 @@ const VISIBLE_TABS = [
 ];
 
 /**
- * Clean Architectural Bottom Bar — ZERO pink pills, ZERO pink orb.
- * Features an elastic sliding Sky-Blue indicator bar, spring icon lift & tilt,
- * soft Sky-Blue ripple burst, and harmonic C-E-G marimba chords on every click.
+ * 2026 Floating Liquid-Glass Dock — ZERO pink pills, ZERO pink orb.
+ * Translucent frosted capsule with elastic sliding Pastel Sky-Blue pill,
+ * spring icon lift & tilt, soft Sky-Blue ripple, and harmonic C-E-G marimba chords.
  */
-function CleanMorphBar({ state }: TabBarProps) {
+function FloatingGlassDock({ state }: TabBarProps) {
   const router = useRouter();
   const profile = useSayloStore((s) => s.profile);
   const srsCards = useSayloStore((s) => s.srsCards);
@@ -57,8 +57,9 @@ function CleanMorphBar({ state }: TabBarProps) {
     VISIBLE_TABS.findIndex((t) => t.name === normalizedActive)
   );
 
-  const [barWidth, setBarWidth] = useState(340);
-  const slotWidth = Math.max(88, barWidth / VISIBLE_TABS.length);
+  const [barWidth, setBarWidth] = useState(336);
+  const innerWidth = Math.max(240, barWidth - 12);
+  const slotWidth = innerWidth / VISIBLE_TABS.length;
 
   const slideX = useRef(new Animated.Value(activeIndex * slotWidth)).current;
   const iconScales = useRef(VISIBLE_TABS.map(() => new Animated.Value(1))).current;
@@ -71,7 +72,7 @@ function CleanMorphBar({ state }: TabBarProps) {
     Animated.spring(slideX, {
       toValue: activeIndex * slotWidth,
       speed: 24,
-      bounciness: 10,
+      bounciness: 6,
       useNativeDriver: true,
     }).start();
   }, [activeIndex, slotWidth, slideX]);
@@ -85,59 +86,57 @@ function CleanMorphBar({ state }: TabBarProps) {
 
   const triggerClickChoreography = (idx: number) => {
     rippleScales[idx].setValue(0.35);
-    rippleOpacities[idx].setValue(0.45);
+    rippleOpacities[idx].setValue(0.42);
 
     Animated.parallel([
-      // Crisp Sky-Blue ripple burst (zero pink)
       Animated.timing(rippleScales[idx], {
-        toValue: 1.7,
-        duration: 380,
+        toValue: 1.65,
+        duration: 340,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(rippleOpacities[idx], {
         toValue: 0,
-        duration: 380,
+        duration: 340,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
-      // Tactile icon spring lift + playful micro-tilt
       Animated.sequence([
         Animated.parallel([
           Animated.spring(iconScales[idx], {
-            toValue: 1.2,
+            toValue: 1.18,
             speed: 40,
-            bounciness: 14,
+            bounciness: 12,
             useNativeDriver: true,
           }),
           Animated.timing(iconLifts[idx], {
-            toValue: -4,
-            duration: 100,
+            toValue: -3,
+            duration: 95,
             useNativeDriver: true,
           }),
           Animated.timing(iconTilts[idx], {
             toValue: 1,
-            duration: 100,
+            duration: 95,
             useNativeDriver: true,
           }),
         ]),
         Animated.parallel([
           Animated.spring(iconScales[idx], {
             toValue: 1,
-            speed: 22,
-            bounciness: 10,
+            speed: 24,
+            bounciness: 8,
             useNativeDriver: true,
           }),
           Animated.spring(iconLifts[idx], {
             toValue: 0,
-            speed: 22,
-            bounciness: 10,
+            speed: 24,
+            bounciness: 8,
             useNativeDriver: true,
           }),
           Animated.spring(iconTilts[idx], {
             toValue: 0,
-            speed: 22,
-            bounciness: 10,
+            speed: 24,
+            bounciness: 8,
             useNativeDriver: true,
           }),
         ]),
@@ -150,31 +149,34 @@ function CleanMorphBar({ state }: TabBarProps) {
       <View
         onLayout={handleLayout}
         style={[
-          styles.barSurface,
+          styles.dockCapsule,
           {
             backgroundColor:
               palette.mode === 'dark'
-                ? 'rgba(11, 20, 34, 0.94)'
-                : 'rgba(255, 255, 255, 0.94)',
-            borderTopColor: palette.borderSubtle,
+                ? 'rgba(13, 25, 44, 0.88)'
+                : 'rgba(255, 255, 255, 0.88)',
+            borderColor:
+              palette.mode === 'dark'
+                ? 'rgba(125, 211, 252, 0.16)'
+                : 'rgba(154, 217, 250, 0.55)',
           },
           Platform.OS === 'web'
             ? ({
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
+                backdropFilter: 'blur(24px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(180%)',
                 boxShadow:
                   palette.mode === 'dark'
-                    ? '0 -6px 24px rgba(0, 0, 0, 0.32)'
-                    : '0 -6px 24px rgba(56, 189, 248, 0.08)',
+                    ? '0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                    : '0 12px 32px rgba(14, 116, 178, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
               } as unknown as ViewStyle)
             : styles.nativeShadow,
         ]}
       >
-        {/* Elastic Sliding Sky-Blue Top Indicator Bar */}
+        {/* Elastic Sliding Pastel Sky-Blue Capsule (Zero Pink) */}
         <Animated.View
           pointerEvents="none"
           style={[
-            styles.slidingIndicatorWrap,
+            styles.slidingPillWrap,
             {
               width: slotWidth,
               transform: [{ translateX: slideX }],
@@ -183,8 +185,10 @@ function CleanMorphBar({ state }: TabBarProps) {
         >
           <View
             style={[
-              styles.slidingIndicatorLine,
-              { backgroundColor: palette.primaryBright },
+              styles.slidingPillBg,
+              {
+                backgroundColor: palette.primarySoft,
+              },
             ]}
           />
         </Animated.View>
@@ -194,7 +198,7 @@ function CleanMorphBar({ state }: TabBarProps) {
           const color = isFocused ? palette.primaryInk : palette.inkMuted;
           const rotateStr = iconTilts[idx].interpolate({
             inputRange: [0, 1],
-            outputRange: ['0deg', '-8deg'],
+            outputRange: ['0deg', '-7deg'],
           });
 
           return (
@@ -213,11 +217,10 @@ function CleanMorphBar({ state }: TabBarProps) {
               accessibilityLabel={tab.label}
               style={({ pressed }) => [
                 styles.tabBtn,
-                { opacity: pressed ? 0.78 : 1 },
+                { opacity: pressed ? 0.8 : 1 },
                 Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
               ]}
             >
-              {/* Soft Sky-Blue Ripple Ring on Click */}
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -243,11 +246,11 @@ function CleanMorphBar({ state }: TabBarProps) {
                 ]}
               >
                 {tab.name === 'index' ? (
-                  <IslandIcon size={20} color={color} />
+                  <IslandIcon size={19} color={color} />
                 ) : tab.name === 'practice' ? (
-                  <MicIcon size={20} color={color} />
+                  <MicIcon size={19} color={color} />
                 ) : (
-                  <ProfileIcon size={20} color={color} />
+                  <ProfileIcon size={19} color={color} />
                 )}
                 {tab.name === 'practice' && dueCount > 0 ? (
                   <View style={[styles.skyDueDot, { backgroundColor: palette.primaryBright }]} />
@@ -257,9 +260,9 @@ function CleanMorphBar({ state }: TabBarProps) {
               <Text
                 style={{
                   color,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: isFocused ? '800' : '600',
-                  marginTop: 3,
+                  marginTop: 2,
                 }}
               >
                 {tab.label}
@@ -275,7 +278,7 @@ function CleanMorphBar({ state }: TabBarProps) {
 export default function TabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CleanMorphBar {...props} />}
+      tabBar={(props) => <FloatingGlassDock {...props} />}
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" options={{ title: 'Learn' }} />
@@ -291,41 +294,42 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   barOuter: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    left: 16,
+    right: 16,
+    bottom: Platform.OS === 'ios' ? 20 : 12,
   },
-  barSurface: {
+  dockCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderTopWidth: 1,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 10,
-    paddingTop: 6,
+    borderRadius: 28,
+    borderWidth: 1,
+    padding: 6,
     position: 'relative',
   },
-  slidingIndicatorWrap: {
+  slidingPillWrap: {
     position: 'absolute',
-    top: -1,
-    left: 0,
-    alignItems: 'center',
+    top: 6,
+    bottom: 6,
+    left: 6,
+    paddingHorizontal: 2,
   },
-  slidingIndicatorLine: {
-    width: 34,
-    height: 3,
-    borderRadius: 2,
+  slidingPillBg: {
+    flex: 1,
+    borderRadius: 22,
   },
   tabBtn: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    zIndex: 1,
   },
   skyRipple: {
     position: 'absolute',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
   },
   iconWrap: {
@@ -340,10 +344,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   nativeShadow: {
-    shadowColor: '#0EA5E9',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 10,
   },
 });

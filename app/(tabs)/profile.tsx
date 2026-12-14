@@ -15,7 +15,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { SettingsModalSheet } from '../../src/components/ui/SettingsModalSheet';
 import { SkillRadarChart } from '../../src/components/ui/SkillRadarChart';
-import { FlameIcon } from '../../src/components/ui/StreakIcons';
+import { FlameIcon, ShieldFreezeIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import {
   AwardMedalIcon,
@@ -185,8 +185,8 @@ export default function ProfileScreen() {
             </Text>
           </View>
 
-          {/* Crisp 3-Stat Overview Strip (Streak card is tappable -> opens Flagship Streak Hub!) */}
-          <View style={styles.statStrip}>
+          {/* 2026 Asymmetric Bento Stats Grid (Featured Streak Tile + Stacked Lessons & XP) */}
+          <View style={styles.bentoStatsRow}>
             <Pressable
               onPress={() => {
                 playTapPop();
@@ -196,48 +196,69 @@ export default function ProfileScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open streak hub"
               style={({ pressed }) => [
-                styles.statCard,
+                styles.bentoStreakHero,
                 {
                   backgroundColor: palette.surfaceAlt,
                   borderColor: streakSnap.practicedToday
                     ? palette.accentPop
                     : palette.borderSubtle,
-                  opacity: pressed ? 0.84 : 1,
+                  opacity: pressed ? 0.86 : 1,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
                 },
-                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                Platform.OS === 'web'
+                  ? ({
+                      cursor: 'pointer',
+                      transition: 'transform 120ms cubic-bezier(0.23, 1, 0.32, 1)',
+                    } as unknown as ViewStyle)
+                  : null,
               ]}
             >
-              <View style={styles.statIconRow}>
-                <FlameIcon size={16} lit={streakSnap.practicedToday} />
-                <Text style={[styles.statVal, { color: palette.accentPop }]}>
+              <View style={styles.bentoHeroTop}>
+                <FlameIcon size={22} lit={streakSnap.practicedToday} />
+                <View style={[styles.bentoShieldChip, { backgroundColor: palette.primarySoft }]}>
+                  <ShieldFreezeIcon size={12} color={palette.primaryInk} />
+                  <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
+                    {streakSnap.freezesAvailable}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ marginTop: 10 }}>
+                <Text style={[styles.bentoHeroNum, { color: palette.accentPop }]}>
                   {streakSnap.displayStreak}d
                 </Text>
+                <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800', marginTop: 1 }}>
+                  Daily Streak ›
+                </Text>
+                <Text style={{ color: palette.inkMuted, fontSize: 11, marginTop: 1 }}>
+                  Best {streakSnap.longestStreak}d · {streakSnap.tierLabel}
+                </Text>
               </View>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Streak ›</Text>
             </Pressable>
 
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
-              ]}
-            >
-              <Text style={[styles.statVal, { color: palette.primaryInk }]}>
-                {achievedCount}/{MASTERY_STEPS.length}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Lessons</Text>
-            </View>
+            <View style={styles.bentoRightCol}>
+              <View
+                style={[
+                  styles.bentoMiniStat,
+                  { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+                ]}
+              >
+                <Text style={[styles.statVal, { color: palette.primaryInk }]}>
+                  {achievedCount}/{MASTERY_STEPS.length}
+                </Text>
+                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>CEFR Lessons</Text>
+              </View>
 
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
-              ]}
-            >
-              <Text style={[styles.statVal, { color: palette.ink }]}>
-                {profile.totalXp}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total XP</Text>
+              <View
+                style={[
+                  styles.bentoMiniStat,
+                  { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle },
+                ]}
+              >
+                <Text style={[styles.statVal, { color: palette.ink }]}>
+                  {profile.totalXp} XP
+                </Text>
+                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total Earned</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -619,24 +640,49 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  statStrip: {
+  bentoStatsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
     width: '100%',
     marginTop: 16,
   },
-  statCard: {
+  bentoStreakHero: {
+    flex: 1.35,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  bentoHeroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  bentoShieldChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  bentoHeroNum: {
+    fontSize: 24,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    lineHeight: 28,
+  },
+  bentoRightCol: {
+    flex: 1,
+    gap: 8,
+  },
+  bentoMiniStat: {
     flex: 1,
     borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-  },
-  statIconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
   },
   statVal: {
     fontSize: 16.5,

@@ -185,6 +185,11 @@ export default function UnifiedPracticeScreen() {
   const [chatListening, setChatListening] = useState(false);
   const [coachReportOpen, setCoachReportOpen] = useState(false);
   const stopChatMicRef = useRef<(() => void) | null>(null);
+  const practiceScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const chatInputRef = useRef('');
+  const sendLockRef = useRef(false);
+  const lastSentRef = useRef<{ norm: string; at: number }>({ norm: '', at: 0 });
+  const turnSeqRef = useRef(1);
   const chatCoachSummary = useMemo(() => buildChatCoachSummary(chatTurns), [chatTurns]);
 
   // 0C) Listening Micro-Podcasts state
@@ -398,8 +403,24 @@ export default function UnifiedPracticeScreen() {
   };
 
   const handleSendChat = (overrideText?: string) => {
-    const text = (overrideText ?? chatInput).trim();
+    if (sendLockRef.current) return;
+    const text = (overrideText ?? chatInputRef.current ?? chatInput).trim();
     if (!text) return;
+
+    const now = Date.now();
+    const norm = text.toLowerCase().replace(/\s+/g, ' ');
+    if (lastSentRef.current.norm === norm && now - lastSentRef.current.at < 900) {
+      return;
+    }
+
+    sendLockRef.current = true;
+    lastSentRef.current = { norm, at: now };
+    chatInputRef.current = '';
+    setChatInput('');
+    setTimeout(() => {
+      sendLockRef.current = false;
+    }, 320);
+
     playTapPop();
     triggerHaptic('light');
 
@@ -412,9 +433,9 @@ export default function UnifiedPracticeScreen() {
       nativeLanguage: profile.nativeLanguage,
     });
 
-    const now = Date.now();
+    const seq = turnSeqRef.current++;
     const userTurn: SloChatTurn = {
-      id: `u-${now}`,
+      id: `u-${now}-${seq}`,
       sender: 'user',
       text,
       polishedText: reply.polishedText,
@@ -423,7 +444,7 @@ export default function UnifiedPracticeScreen() {
       timestamp: now,
     };
     const sloTurn: SloChatTurn = {
-      id: `s-${now + 1}`,
+      id: `s-${now}-${seq}`,
       sender: 'slo',
       text: reply.replyText,
       teacherNote: reply.teacherNote,
@@ -433,7 +454,6 @@ export default function UnifiedPracticeScreen() {
     };
 
     setChatTurns((prev) => [...prev, userTurn, sloTurn]);
-    setChatInput('');
     setChatSuggestions(reply.quickSuggestions);
     setChatSloMood(reply.mood);
     if (!reply.polishedText) {
@@ -441,6 +461,9 @@ export default function UnifiedPracticeScreen() {
     }
     // Every real conversation turn keeps the user's daily streak alive & logs +10 XP!
     void logPracticeActivity({ minutes: 1, xp: 10, reviewsDelta: 1 });
+    setTimeout(() => {
+      practiceScrollRef.current?.scrollToEnd({ animated: true });
+    }, 90);
     setChatSloSpeaking(true);
     void speakEnglish(reply.replyText, {
       onDone: () => setChatSloSpeaking(false),
@@ -457,7 +480,10 @@ export default function UnifiedPracticeScreen() {
     playTapPop();
     setChatListening(true);
     stopChatMicRef.current = startSpeechCapture({
-      onInterim: (partial) => setChatInput(partial),
+      onInterim: (partial) => {
+        chatInputRef.current = partial;
+        setChatInput(partial);
+      },
       onTranscript: (finalText) => {
         setChatListening(false);
         stopChatMicRef.current = null;
@@ -512,7 +538,11 @@ export default function UnifiedPracticeScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        ref={practiceScrollRef}
+        contentContainerStyle={[
+          styles.scrollContent,
+          mode === 'chat' ? { paddingBottom: 230 } : null,
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -837,103 +867,6 @@ export default function UnifiedPracticeScreen() {
                   </View>
                 );
               })}
-            </View>
-
-            {/* Quick Suggested Replies */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chatSuggestionRow}
-            >
-              {chatSuggestions.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => handleSendChat(s)}
-                  style={({ pressed }) => [
-                    styles.chatSuggestionChip,
-                    {
-                      backgroundColor: palette.surface,
-                      borderColor: palette.borderSubtle,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
-                >
-                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600' }}>
-                    {s}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            {/* Voice + Text Composer */}
-            <View
-              style={[
-                styles.chatComposer,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: chatListening ? palette.primaryBright : palette.borderSubtle,
-                },
-              ]}
-            >
-              {supportsMic ? (
-                <Pressable
-                  onPress={handleToggleChatMic}
-                  accessibilityRole="button"
-                  accessibilityLabel={chatListening ? 'Stop voice input' : 'Speak to Slo'}
-                  style={[
-                    styles.chatMicBtn,
-                    {
-                      backgroundColor: chatListening ? palette.accentPop : palette.surfaceAlt,
-                    },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
-                >
-                  <MicIcon size={18} color={chatListening ? '#FFFFFF' : palette.ink} />
-                </Pressable>
-              ) : null}
-
-              <TextInput
-                value={chatInput}
-                onChangeText={setChatInput}
-                onSubmitEditing={() => handleSendChat()}
-                placeholder={
-                  chatListening
-                    ? 'Listening...'
-                    : profile.nativeLanguage === 'id'
-                    ? 'Jawab dalam Inggris atau tanya Guru Slo...'
-                    : 'Reply in English or ask Teacher Slo...'
-                }
-                placeholderTextColor={palette.inkMuted}
-                style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
-                returnKeyType="send"
-              />
-
-              <Pressable
-                onPress={() => handleSendChat()}
-                disabled={!chatInput.trim()}
-                accessibilityRole="button"
-                accessibilityLabel="Send message to Slo"
-                style={[
-                  styles.chatSendBtn,
-                  {
-                    backgroundColor: chatInput.trim() ? palette.primary : palette.surfaceAlt,
-                  },
-                  Platform.OS === 'web'
-                    ? ({ cursor: chatInput.trim() ? 'pointer' : 'default' } as ViewStyle)
-                    : null,
-                ]}
-              >
-                <Text
-                  style={{
-                    color: chatInput.trim() ? palette.primaryText : palette.inkMuted,
-                    fontSize: 13,
-                    fontWeight: '800',
-                  }}
-                >
-                  Send
-                </Text>
-              </Pressable>
             </View>
           </View>
         ) : null}
@@ -2063,6 +1996,136 @@ export default function UnifiedPracticeScreen() {
         ) : null}
       </ScrollView>
 
+      {/* STICKY LIQUID-GLASS CHAT COMPOSER (Anchored smoothly above floating bottom dock!) */}
+      {mode === 'chat' ? (
+        <View
+          style={[
+            styles.stickyComposerWrap,
+            {
+              backgroundColor:
+                palette.mode === 'dark'
+                  ? 'rgba(8, 18, 33, 0.88)'
+                  : 'rgba(255, 255, 255, 0.90)',
+              borderTopColor: palette.borderSubtle,
+            },
+            Platform.OS === 'web'
+              ? ({
+                  backdropFilter: 'blur(20px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(20px) saturate(160%)',
+                } as unknown as ViewStyle)
+              : null,
+          ]}
+        >
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chatSuggestionRow}
+          >
+            {chatSuggestions.map((s) => (
+              <Pressable
+                key={s}
+                onPress={() => handleSendChat(s)}
+                style={({ pressed }) => [
+                  styles.chatSuggestionChip,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600' }}>
+                  {s}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <View
+            style={[
+              styles.chatComposer,
+              {
+                backgroundColor: palette.surface,
+                borderColor: chatListening ? palette.primaryBright : palette.borderControl,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow: '0 6px 20px rgba(14, 116, 178, 0.08)',
+                  } as unknown as ViewStyle)
+                : null,
+            ]}
+          >
+            {supportsMic ? (
+              <Pressable
+                onPress={handleToggleChatMic}
+                accessibilityRole="button"
+                accessibilityLabel={chatListening ? 'Stop voice input' : 'Speak to Slo'}
+                style={[
+                  styles.chatMicBtn,
+                  {
+                    backgroundColor: chatListening ? palette.accentPop : palette.surfaceAlt,
+                  },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <MicIcon size={18} color={chatListening ? '#FFFFFF' : palette.primaryInk} />
+              </Pressable>
+            ) : null}
+
+            <TextInput
+              value={chatInput}
+              onChangeText={(next) => {
+                chatInputRef.current = next;
+                setChatInput(next);
+              }}
+              onSubmitEditing={() => handleSendChat()}
+              blurOnSubmit={false}
+              placeholder={
+                chatListening
+                  ? 'Listening...'
+                  : profile.nativeLanguage === 'id'
+                  ? 'Balas atau tanya Guru Slo...'
+                  : 'Reply or ask Teacher Slo...'
+              }
+              placeholderTextColor={palette.inkMuted}
+              style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
+              returnKeyType="send"
+            />
+
+            <Pressable
+              onPress={() => handleSendChat()}
+              disabled={!chatInput.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send message to Slo"
+              style={({ pressed }) => [
+                styles.chatSendBtn,
+                {
+                  backgroundColor: chatInput.trim() ? palette.primary : palette.surfaceAlt,
+                  borderBottomWidth: chatInput.trim() && !pressed ? 2.5 : 0,
+                  borderBottomColor: palette.primaryDeep,
+                  transform: [{ scale: pressed && chatInput.trim() ? 0.95 : 1 }],
+                },
+                Platform.OS === 'web'
+                  ? ({ cursor: chatInput.trim() ? 'pointer' : 'default' } as ViewStyle)
+                  : null,
+              ]}
+            >
+              <Text
+                style={{
+                  color: chatInput.trim() ? palette.primaryText : palette.inkMuted,
+                  fontSize: 13,
+                  fontWeight: '800',
+                }}
+              >
+                Send
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       <ChatCoachReportModal
         visible={coachReportOpen}
         onClose={() => setCoachReportOpen(false)}
@@ -2465,11 +2528,21 @@ const styles = StyleSheet.create({
   },
   chatSuggestionRow: {
     gap: 8,
-    paddingVertical: 14,
+    paddingBottom: 8,
+    paddingHorizontal: 16,
+  },
+  stickyComposerWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: Platform.OS === 'ios' ? 92 : 82,
+    paddingTop: 8,
+    paddingBottom: 8,
+    borderTopWidth: 1,
   },
   chatSuggestionChip: {
     paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
   },
@@ -2480,6 +2553,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1.25,
     padding: 6,
+    marginHorizontal: 16,
   },
   chatMicBtn: {
     width: 40,
