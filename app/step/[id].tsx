@@ -15,6 +15,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { FormulaStrip } from '../../src/components/lesson/FormulaStrip';
 import { ListenExercise } from '../../src/components/lesson/ListenExercise';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
+import { TappableSentence } from '../../src/components/lesson/TappableSentence';
 import { TypingExercise } from '../../src/components/lesson/TypingExercise';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordBankExercise } from '../../src/components/lesson/WordBankExercise';
@@ -38,6 +39,7 @@ import {
   getStepSpeakSentence,
   getStepsForLevel,
 } from '../../src/data/masteryPath';
+import { translateSentenceForLearner } from '../../src/data/wordDictionary';
 import { gradeAnswer, type GradeResult } from '../../src/engine/grader';
 import { scorePronunciation } from '../../src/engine/pronunciation';
 import { triggerHaptic } from '../../src/services/haptics';
@@ -79,6 +81,8 @@ export default function MasteryStepScreen() {
 
   const [usedHint, setUsedHint] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
+  const [showMoreGuide, setShowMoreGuide] = useState(false);
+  const [showPromptMeaning, setShowPromptMeaning] = useState(false);
   const [checkedResult, setCheckedResult] = useState<GradeResult | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [comboCount, setComboCount] = useState(0);
@@ -121,59 +125,14 @@ export default function MasteryStepScreen() {
     : null;
   const canClaimFromSpeak = Boolean(finalSpeakGuided || finalSpeakScore?.passed || finalSpeakTranscript.trim().length > 0);
 
-  const renderPhaseStepper = (activeIdx: 1 | 2 | 3) => (
-    <View style={styles.phaseBar}>
-      {(
-        [
-          { idx: 1, label: '1 Learn' },
-          { idx: 2, label: '2 Practice' },
-          { idx: 3, label: '3 Speak' },
-        ] as const
-      ).map((p) => {
-        const isCurrent = p.idx === activeIdx;
-        const isDone = p.idx < activeIdx;
-        return (
-          <View
-            key={p.idx}
-            style={[
-              styles.phaseChip,
-              {
-                backgroundColor: isCurrent
-                  ? palette.primarySoft
-                  : isDone
-                  ? palette.successSoft
-                  : palette.surfaceAlt,
-                borderColor: isCurrent ? palette.primaryBright : 'transparent',
-                borderWidth: isCurrent ? 1.25 : 0,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: isCurrent
-                  ? palette.primarySoftText
-                  : isDone
-                  ? palette.successSoftText
-                  : palette.inkMuted,
-                fontSize: 11.5,
-                fontWeight: isCurrent || isDone ? '800' : '600',
-              }}
-            >
-              {p.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-
-  // PHASE 1: CONCEPT MICRO-GUIDE (Learn BEFORE being tested!)
+  // PHASE 1: ULTRA-CLEAN DUOLINGO-STYLE MICRO-GUIDE (Zero wall of text!)
   if (phase === 'guide') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <LuminousBackdrop palette={palette} height={320} variant="subtle" />
+          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
 
+          {/* Single Clean Duolingo Progress Bar */}
           <View style={styles.topBar}>
             <Pressable
               onPress={() => router.replace('/(tabs)')}
@@ -183,21 +142,23 @@ export default function MasteryStepScreen() {
             >
               <CloseIcon size={18} color={palette.ink} />
             </Pressable>
-            <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '700' }}>
-              Step {step.stepNumber} ({step.level})
+            <View style={{ flex: 1 }}>
+              <View style={[styles.hairlineTrack, { backgroundColor: palette.surfaceAlt }]}>
+                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '20%' }]} />
+              </View>
+            </View>
+            <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800' }}>
+              {step.level} · {step.stepNumber}
             </Text>
-            <View style={{ width: 40 }} />
           </View>
-          {renderPhaseStepper(1)}
 
           <ScrollView contentContainerStyle={styles.guideScroll} showsVerticalScrollIndicator={false}>
             <SloCompanion
               cards={srsCards}
               palette={palette}
               size="medium"
-              mood={speakingExample ? 'happy' : 'curious'}
+              mood={speakingExample ? 'happy' : 'calm'}
               isSpeaking={speakingExample}
-              speechBubble={step.cefrCanDo}
               onPress={() => {
                 setSpeakingExample(true);
                 void speakEnglish(tip.correctExample, {
@@ -209,120 +170,124 @@ export default function MasteryStepScreen() {
             <Text
               style={{
                 color: palette.ink,
-                fontSize: type.display - 4,
+                fontSize: 24,
                 fontWeight: '800',
                 letterSpacing: -0.6,
                 textAlign: 'center',
-                marginTop: 6,
               }}
             >
               {step.title}
             </Text>
 
+            {/* ONE Clean Focused Lesson Card */}
             <View style={[styles.guideCard, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-              <Text style={{ color: palette.ink, fontSize: type.body, lineHeight: type.lineHeightBody }}>
-                {step.conceptSummary}
-              </Text>
-
-              {/* LingoDeer-inspired interactive color-coded grammar formula blocks */}
-              <FormulaStrip
-                formula={tip.pattern}
-                exampleSentence={tip.correctExample}
-                palette={palette}
-              />
-
-              <View style={styles.takeawayList}>
-                {step.keyTakeaways.map((point) => (
-                  <Pressable
-                    key={point}
-                    onPress={() => {
-                      playTapPop();
-                      triggerHaptic('light');
-                      const spokenPart = point.includes('->')
-                        ? point.split('->')[1].trim()
-                        : point;
-                      void speakEnglish(spokenPart);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Hear takeaway: ${point}`}
-                    style={({ pressed }) => [
-                      styles.takeawayPill,
-                      {
-                        backgroundColor: palette.surfaceAlt,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                    ]}
-                  >
-                    <CheckMarkIcon size={15} color={palette.primaryInk} />
-                    <Text style={{ color: palette.ink, fontSize: type.bodySmall + 0.5, fontWeight: '600', flex: 1 }}>
-                      {point}
-                    </Text>
-                    <AudioWaveIcon size={14} color={palette.primaryInk} />
-                  </Pressable>
-                ))}
+              {/* Compact Pattern Pill */}
+              <View style={[styles.patternChip, { backgroundColor: palette.surfaceAlt }]}>
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '800' }}>
+                  {tip.pattern}
+                </Text>
               </View>
 
-              <View style={styles.exampleBox}>
+              {/* Tap-Any-Word Interactive Example Sentence + Audio */}
+              <TappableSentence
+                sentence={tip.correctExample}
+                palette={palette}
+                nativeLanguage={profile.nativeLanguage}
+                fontSize={19}
+                defaultTranslated={profile.nativeLanguage === 'id'}
+                onWordSpeak={() => {
+                  setSpeakingExample(true);
+                  setTimeout(() => setSpeakingExample(false), 600);
+                }}
+              />
+
+              <View style={styles.audioPillRow}>
                 <Pressable
                   onPress={() => {
                     playTapPop();
-                    triggerHaptic('light');
                     setSpeakingExample(true);
                     void speakEnglish(tip.correctExample, {
                       onDone: () => setSpeakingExample(false),
                     });
                   }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.comparePill,
-                    { backgroundColor: palette.successSoft, opacity: pressed ? 0.82 : 1 },
-                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                  ]}
+                  style={[styles.miniAudioBtn, { backgroundColor: palette.surfaceAlt }]}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: palette.successSoftText, fontSize: 12, fontWeight: '700' }}>
-                      Natural (tap to hear)
-                    </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Pressable
-                        onPress={() => {
-                          playTapPop();
-                          setSpeakingExample(true);
-                          void speakEnglish(tip.correctExample, {
-                            slow: true,
-                            onDone: () => setSpeakingExample(false),
-                          });
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Hear example slowly"
-                      >
-                        <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '800', textDecorationLine: 'underline' }}>
-                          0.7x Slow
-                        </Text>
-                      </Pressable>
-                      <LiveWaveform active={speakingExample} palette={palette} barCount={5} height={13} />
-                    </View>
-                  </View>
-                  <Text style={{ color: palette.successSoftText, fontSize: type.bodySmall + 0.5, fontWeight: '700', marginTop: 2 }}>
-                    {tip.correctExample}
+                  <AudioWaveIcon size={14} color={palette.primaryInk} />
+                  <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '700' }}>
+                    Dengar
                   </Text>
                 </Pressable>
-                <View style={[styles.comparePill, { backgroundColor: palette.dangerSoft }]}>
-                  <Text style={{ color: palette.dangerSoftText, fontSize: 12, fontWeight: '700' }}>
-                    Avoid
+
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    setSpeakingExample(true);
+                    void speakEnglish(tip.correctExample, {
+                      slow: true,
+                      onDone: () => setSpeakingExample(false),
+                    });
+                  }}
+                  style={[styles.miniAudioBtn, { backgroundColor: palette.surfaceAlt }]}
+                >
+                  <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '700' }}>
+                    0.7x Lambat
                   </Text>
-                  <Text style={{ color: palette.dangerSoftText, fontSize: type.bodySmall + 0.5, fontWeight: '600', marginTop: 2 }}>
-                    {tip.wrongExample}
-                  </Text>
-                </View>
+                </Pressable>
+                <LiveWaveform active={speakingExample} palette={palette} barCount={4} height={13} />
               </View>
 
-              {l1Note ? (
-                <View style={[styles.l1Banner, { backgroundColor: palette.accentSoft }]}>
-                  <Text style={{ color: palette.accentSoftText, fontSize: type.bodySmall, lineHeight: 20, fontWeight: '600' }}>
-                    {l1Note}
-                  </Text>
+              {/* ONE Concise Indonesian / L1 Key Note */}
+              <View style={[styles.l1Banner, { backgroundColor: palette.surfaceAlt }]}>
+                <Text style={{ color: palette.ink, fontSize: 13.5, lineHeight: 20, fontWeight: '600' }}>
+                  {l1Note ?? tip.coreRule}
+                </Text>
+              </View>
+
+              {/* Progressive Disclosure for Extra Examples & Avoid (keeps screen airy!) */}
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  setShowMoreGuide((v) => !v);
+                }}
+                style={{ paddingVertical: 4 }}
+              >
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700' }}>
+                  {showMoreGuide ? 'Tutup detail' : '+ Lihat contoh lain & yang perlu dihindari'}
+                </Text>
+              </Pressable>
+
+              {showMoreGuide ? (
+                <View style={{ gap: 10 }}>
+                  <View style={[styles.comparePill, { backgroundColor: palette.dangerSoft }]}>
+                    <Text style={{ color: palette.dangerSoftText, fontSize: 11.5, fontWeight: '700' }}>
+                      Hindari
+                    </Text>
+                    <Text style={{ color: palette.dangerSoftText, fontSize: 13.5, fontWeight: '600', marginTop: 2 }}>
+                      {tip.wrongExample}
+                    </Text>
+                  </View>
+                  <FormulaStrip
+                    formula={tip.pattern}
+                    exampleSentence={tip.correctExample}
+                    palette={palette}
+                  />
+                  {step.keyTakeaways.map((point) => (
+                    <Pressable
+                      key={point}
+                      onPress={() => {
+                        playTapPop();
+                        const spokenPart = point.includes('->') ? point.split('->')[1].trim() : point;
+                        void speakEnglish(spokenPart);
+                      }}
+                      style={[styles.takeawayPill, { backgroundColor: palette.surfaceAlt }]}
+                    >
+                      <CheckMarkIcon size={14} color={palette.primaryInk} />
+                      <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '600', flex: 1 }}>
+                        {point}
+                      </Text>
+                      <AudioWaveIcon size={13} color={palette.primaryInk} />
+                    </Pressable>
+                  ))}
                 </View>
               ) : null}
             </View>
@@ -330,7 +295,7 @@ export default function MasteryStepScreen() {
 
           <View style={[styles.footer, { backgroundColor: palette.canvas, borderTopColor: palette.borderSubtle }]}>
             <ActionButton
-              label={`Got it, start ${step.practiceItems.length} quick drills`}
+              label="Mulai latihan"
               onPress={() => setPhase('practice')}
               palette={palette}
               variant="primary"
@@ -342,12 +307,12 @@ export default function MasteryStepScreen() {
     );
   }
 
-  // PHASE 3: MANDATORY SPEAK OUT LOUD GATE (Real pronunciation practice before unlocking milestone!)
+  // PHASE 3: CLEAN SPEAK OUT LOUD GATE
   if (phase === 'speak') {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
+          <LuminousBackdrop palette={palette} height={260} variant="subtle" />
 
           <View style={styles.topBar}>
             <Pressable
@@ -361,40 +326,49 @@ export default function MasteryStepScreen() {
             >
               <CloseIcon size={18} color={palette.ink} />
             </Pressable>
-            <Text style={{ color: palette.inkMuted, fontSize: 13.5, fontWeight: '700' }}>
-              Speak Out Loud ({step.level})
+            <View style={{ flex: 1 }}>
+              <View style={[styles.hairlineTrack, { backgroundColor: palette.surfaceAlt }]}>
+                <View style={[styles.hairlineFill, { backgroundColor: palette.primaryBright, width: '88%' }]} />
+              </View>
+            </View>
+            <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800' }}>
+              Speak
             </Text>
-            <View style={{ width: 40 }} />
           </View>
-          {renderPhaseStepper(3)}
 
           <ScrollView contentContainerStyle={styles.guideScroll} showsVerticalScrollIndicator={false}>
             <SloCompanion
               cards={srsCards}
               palette={palette}
               size="medium"
-              mood={finalSpeakScore?.passed || finalSpeakGuided ? 'celebrate' : 'curious'}
-              showOrbit={false}
+              mood={finalSpeakScore?.passed || finalSpeakGuided ? 'celebrate' : 'calm'}
             />
 
             <Text
               style={{
                 color: palette.ink,
-                fontSize: type.h1 - 2,
+                fontSize: 22,
                 fontWeight: '800',
                 textAlign: 'center',
                 letterSpacing: -0.4,
               }}
             >
-              Now say it out loud!
+              Ucapkan kalimat ini
             </Text>
-            <Text style={{ color: palette.inkMuted, fontSize: type.bodySmall, textAlign: 'center' }}>
-              Speaking locks the sentence into active muscle memory.
-            </Text>
+
+            <View style={[styles.guideCard, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+              <TappableSentence
+                sentence={speakTarget}
+                palette={palette}
+                nativeLanguage={profile.nativeLanguage}
+                fontSize={18}
+                defaultTranslated={profile.nativeLanguage === 'id'}
+              />
+            </View>
 
             <ShadowingExercise
               targetSentence={speakTarget}
-              focusTip={tip.coreRule}
+              focusTip={l1Note ?? tip.coreRule}
               transcript={finalSpeakTranscript}
               guidedConfirmed={finalSpeakGuided}
               onTranscriptCaptured={setFinalSpeakTranscript}
@@ -412,7 +386,7 @@ export default function MasteryStepScreen() {
 
           <View style={[styles.footer, { backgroundColor: palette.canvas, borderTopColor: palette.borderSubtle }]}>
             <ActionButton
-              label="Claim achievement"
+              label="Selesai & Klaim XP"
               onPress={async () => {
                 void stopSpeaking();
                 await completeLesson({
@@ -584,6 +558,7 @@ export default function MasteryStepScreen() {
       setGuidedConfirmed(false);
       setUsedHint(false);
       setShowWhy(false);
+      setShowPromptMeaning(false);
       setCheckedResult(null);
       return;
     }
@@ -617,49 +592,83 @@ export default function MasteryStepScreen() {
                   styles.hairlineFill,
                   {
                     backgroundColor: palette.primaryBright,
-                    width: `${((itemIndex + (checkedResult ? 1 : 0.2)) / totalItems) * 100}%`,
+                    width: `${30 + ((itemIndex + (checkedResult ? 1 : 0.2)) / totalItems) * 52}%`,
                   },
                 ]}
               />
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-              <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700' }}>
-                Step {step.stepNumber}: {step.achievementName} ({itemIndex + 1}/{totalItems})
-              </Text>
-              {comboCount >= 2 ? (
-                <View style={[styles.comboPill, { backgroundColor: palette.accentSoft }]}>
-                  <SparkStarIcon size={10} color={palette.accentPop} />
-                  <Text style={{ color: palette.accentSoftText, fontSize: 11, fontWeight: '800' }}>
-                    {comboCount} in a row
-                  </Text>
-                </View>
-              ) : null}
-            </View>
           </View>
+
+          {comboCount >= 2 ? (
+            <View style={[styles.comboPill, { backgroundColor: palette.accentSoft }]}>
+              <SparkStarIcon size={10} color={palette.accentPop} />
+              <Text style={{ color: palette.accentSoftText, fontSize: 11, fontWeight: '800' }}>
+                {comboCount}x
+              </Text>
+            </View>
+          ) : (
+            <Text style={{ color: palette.inkMuted, fontSize: 12.5, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+              {itemIndex + 1}/{totalItems}
+            </Text>
+          )}
         </View>
-        {renderPhaseStepper(2)}
 
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.practiceScroll}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={{ color: palette.ink, fontSize: type.h1 - 2, fontWeight: '800', lineHeight: type.lineHeightHeading }}>
-            {item.prompt}
+          <Text style={{ color: palette.ink, fontSize: 21, fontWeight: '800', lineHeight: 28 }}>
+            {item.mode === 'listen_choose'
+              ? 'Dengar dan pilih kalimat yang tepat'
+              : item.mode === 'word_bank'
+              ? 'Susun kata jadi kalimat natural'
+              : 'Ketik kalimat bahasa Inggrisnya'}
           </Text>
 
+          {/* Clean Indonesian Meaning + Hint Row (never overwhelming!) */}
           {!checkedResult ? (
-            !usedHint ? (
-              <Pressable onPress={() => setUsedHint(true)} accessibilityRole="button">
-                <Text style={{ color: palette.primaryInk, fontSize: 13.5, fontWeight: '700' }}>
-                  Need a hint?
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    setShowPromptMeaning((v) => !v);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '700' }}>
+                    {showPromptMeaning ? 'Sembunyikan arti' : 'Lihat arti (ID)'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    playTapPop();
+                    setUsedHint(true);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: palette.inkMuted, fontSize: 13, fontWeight: '700' }}>
+                    {usedHint ? 'Petunjuk aktif' : 'Petunjuk'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {showPromptMeaning ? (
+                <View style={[styles.meaningBanner, { backgroundColor: palette.surfaceAlt, borderColor: palette.borderSubtle }]}>
+                  <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '600' }}>
+                    “{translateSentenceForLearner(item.expectedAnswer, profile.nativeLanguage)}”
+                  </Text>
+                </View>
+              ) : null}
+
+              {usedHint ? (
+                <Text style={{ color: palette.primaryInk, fontSize: 13, fontWeight: '600' }}>
+                  Tip: {item.hint}
                 </Text>
-              </Pressable>
-            ) : (
-              <Text style={{ color: palette.primaryInk, fontSize: 13.5, fontWeight: '600' }}>
-                Hint: {item.hint}
-              </Text>
-            )
+              ) : null}
+            </View>
           ) : null}
 
           {item.mode === 'word_bank' ? (
@@ -743,6 +752,17 @@ export default function MasteryStepScreen() {
                 {checkedResult.diffTokens.length > 0 ? (
                   <WordDiffStrip tokens={checkedResult.diffTokens} palette={palette} />
                 ) : null}
+
+                {/* Tap-any-word instant translation of the expected sentence */}
+                <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.borderSubtle }}>
+                  <TappableSentence
+                    sentence={item.expectedAnswer}
+                    palette={palette}
+                    nativeLanguage={profile.nativeLanguage}
+                    fontSize={15.5}
+                    defaultTranslated={profile.nativeLanguage === 'id'}
+                  />
+                </View>
 
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                   <ActionButton
@@ -925,5 +945,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
+  },
+  patternChip: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  audioPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  miniAudioBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  meaningBanner: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
   },
 });

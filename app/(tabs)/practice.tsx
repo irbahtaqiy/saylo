@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { ShadowingExercise } from '../../src/components/lesson/ShadowingExercise';
+import { TappableSentence } from '../../src/components/lesson/TappableSentence';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { MotionReveal } from '../../src/components/ui/MotionPrimitives';
 import { ActionButton } from '../../src/components/ui/Primitives';
@@ -458,41 +459,7 @@ export default function UnifiedPracticeScreen() {
             Practice<Text style={{ color: palette.accentPop }}>.</Text>
           </Text>
 
-          {mode !== 'chat' ? (
-            <View style={{ paddingHorizontal: 18, marginTop: 10 }}>
-              <SloCompanion
-                palette={palette}
-                size="compact"
-                mood={
-                  mode === 'blitz'
-                    ? 'celebrate'
-                    : mode === 'fix' || mode === 'mistakes'
-                    ? 'curious'
-                    : 'happy'
-                }
-                isSpeaking={mode === 'listen' && podPlayingLine !== null}
-                message={
-                  mode === 'listen'
-                    ? 'Listen with ears first, then toggle the transcript!'
-                    : mode === 'mistakes'
-                    ? 'Fix past mistakes permanently without losing hearts.'
-                    : mode === 'speak'
-                    ? 'Repeat after me to sharpen your pronunciation.'
-                    : mode === 'fix'
-                    ? 'Type or say any sentence and I will polish it.'
-                    : mode === 'blitz'
-                    ? 'Beat the 60-second clock with fast instincts!'
-                    : mode === 'stories'
-                    ? 'Tap any word in the story to hear it instantly.'
-                    : mode === 'scenes'
-                    ? 'Jump into a real 3-turn English conversation.'
-                    : 'Review saved phrases with spaced repetition.'
-                }
-              />
-            </View>
-          ) : null}
-
-          {/* Clean Scrollable 9-Feature Studio Strip */}
+          {/* Ultra-Clean Scrollable Mode Strip (zero heavy instructional banner above) */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -500,12 +467,12 @@ export default function UnifiedPracticeScreen() {
           >
             {(
               [
-                { id: 'chat', label: 'Talk with Slo' },
+                { id: 'chat', label: 'Chat' },
                 { id: 'listen', label: 'Listen' },
-                { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistake Clinic' },
                 { id: 'speak', label: 'Speak' },
-                { id: 'fix', label: 'Fix English' },
-                { id: 'blitz', label: '60s Blitz' },
+                { id: 'mistakes', label: mistakes.length > 0 ? `Mistakes (${mistakes.length})` : 'Mistakes' },
+                { id: 'fix', label: 'Fix' },
+                { id: 'blitz', label: 'Blitz' },
                 { id: 'stories', label: 'Stories' },
                 { id: 'scenes', label: 'Scenes' },
                 { id: 'words', label: 'Words' },
@@ -626,16 +593,26 @@ export default function UnifiedPracticeScreen() {
                         },
                       ]}
                     >
-                      <Text
-                        style={{
-                          color: isSlo ? palette.ink : palette.primaryText,
-                          fontSize: type.body,
-                          lineHeight: 22,
-                          fontWeight: '500',
-                        }}
-                      >
-                        {turn.text}
-                      </Text>
+                      {isSlo ? (
+                        <TappableSentence
+                          sentence={turn.text}
+                          palette={palette}
+                          nativeLanguage={profile.nativeLanguage}
+                          fontSize={type.body}
+                          showTranslateToggle
+                        />
+                      ) : (
+                        <Text
+                          style={{
+                            color: palette.primaryText,
+                            fontSize: type.body,
+                            lineHeight: 22,
+                            fontWeight: '500',
+                          }}
+                        >
+                          {turn.text}
+                        </Text>
+                      )}
 
                       {isSlo ? (
                         <View style={styles.chatAudioRow}>
@@ -927,12 +904,16 @@ export default function UnifiedPracticeScreen() {
                           },
                         ]}
                       >
-                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>
                           {line.speaker}
                         </Text>
-                        <Text style={{ color: palette.ink, fontSize: 13.5, lineHeight: 20, marginTop: 2 }}>
-                          {line.text}
-                        </Text>
+                        <TappableSentence
+                          sentence={line.text}
+                          palette={palette}
+                          nativeLanguage={profile.nativeLanguage}
+                          fontSize={14}
+                          showTranslateToggle={false}
+                        />
                       </Pressable>
                     );
                   })}

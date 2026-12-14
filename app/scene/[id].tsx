@@ -13,6 +13,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SloCompanion } from '../../src/components/companion/SloCompanion';
+import { TappableSentence } from '../../src/components/lesson/TappableSentence';
 import { WhyGrammarCard } from '../../src/components/lesson/WhyGrammarCard';
 import { WordDiffStrip } from '../../src/components/lesson/WordDiffPill';
 import { LiveWaveform } from '../../src/components/ui/LiveWaveform';
@@ -493,17 +494,15 @@ export default function LiveSceneScreen() {
               </View>
             </View>
 
-            <Text
-              style={{
-                color: palette.ink,
-                fontSize: type.h2,
-                fontWeight: '700',
-                lineHeight: type.h2 * 1.35,
-                marginTop: 6,
-              }}
-            >
-              "{currentTurn.speakerLine}"
-            </Text>
+            <View style={{ marginTop: 8 }}>
+              <TappableSentence
+                sentence={currentTurn.speakerLine}
+                palette={palette}
+                nativeLanguage={profile.nativeLanguage}
+                fontSize={type.h2 - 1}
+                showTranslateToggle
+              />
+            </View>
           </View>
 
           {/* Calm Goal Cue for Your Turn */}

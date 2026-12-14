@@ -9,6 +9,7 @@ import { polishEnglishSentence } from '../polisher';
 import { scorePronunciation } from '../pronunciation';
 import { generateSloChatReply } from '../sloChat';
 import { computeSkillRadar, computeStreakSnapshot, toLocalDateKey } from '../streak';
+import { lookupWordGloss, translateSentenceForLearner } from '../../data/wordDictionary';
 import { OfflineVocabSearchEngine } from '../search';
 import {
   computeLearnerReadiness,
@@ -455,5 +456,20 @@ describe('Engine 7: Streak, Free Freeze Shield & 5-Pillar Skill Radar', () => {
     expect(radar.consistency).toBeGreaterThanOrEqual(50);
     expect(radar.grammar).toBeGreaterThanOrEqual(12);
     expect(radar.speaking).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('Engine 8: Offline Tap-to-Translate English-Indonesian Dictionary', () => {
+  it('translates individual tapped words and full CEFR sentences into natural Bahasa Indonesia', () => {
+    const went = lookupWordGloss('went,', 'id');
+    expect(went.id).toContain('pergi');
+    expect(went.pos).toBe('verb');
+
+    const although = lookupWordGloss('Although', 'id');
+    expect(although.id).toContain('meskipun');
+
+    const sent = translateSentenceForLearner('Could I have an iced oat latte, please?', 'id');
+    expect(sent).toContain('oat latte');
+    expect(sent.toLowerCase()).toContain('bolehkah');
   });
 });
