@@ -132,7 +132,7 @@ export default function MasteryStepScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
+          <LuminousBackdrop palette={palette} variant="ambient" fullScreen />
 
           {/* Single Clean Duolingo Progress Bar */}
           <View style={styles.topBar}>
@@ -343,7 +343,7 @@ export default function MasteryStepScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
         <View style={styles.flex}>
-          <LuminousBackdrop palette={palette} height={260} variant="subtle" />
+          <LuminousBackdrop palette={palette} variant="ambient" fullScreen />
 
           <View style={styles.topBar}>
             <Pressable

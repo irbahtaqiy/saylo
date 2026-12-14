@@ -66,6 +66,18 @@ export default function RootLayout() {
         from { opacity: 0.01; transform: translateY(6px) scale(0.98); }
         to { opacity: 1; transform: translateY(0) scale(1); }
       }
+      @keyframes sloDriftA {
+        0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+        50% { transform: translate3d(10px, -14px, 0) scale(1.06); }
+      }
+      @keyframes sloDriftB {
+        0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+        50% { transform: translate3d(-12px, 12px, 0) scale(0.95); }
+      }
+      @keyframes sloBreathAura {
+        0%, 100% { opacity: 0.85; transform: scale(1); }
+        50% { opacity: 1; transform: scale(1.04); }
+      }
       @media (prefers-reduced-motion: reduce) {
         * { animation: none !important; transition-duration: 0.01ms !important; }
       }

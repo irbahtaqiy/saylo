@@ -558,7 +558,7 @@ export default function UnifiedPracticeScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-      <LuminousBackdrop palette={palette} height={210} variant="subtle" />
+      <LuminousBackdrop palette={palette} variant="ambient" fullScreen />
 
       <View style={styles.topArea}>
         <View style={styles.topHeaderRow}>
@@ -777,8 +777,9 @@ export default function UnifiedPracticeScreen() {
                         styles.chatBubble,
                         isSlo
                           ? {
-                              backgroundColor: palette.surfaceAlt,
-                              borderColor: 'transparent',
+                              backgroundColor: palette.surface,
+                              borderColor: palette.borderSubtle,
+                              borderWidth: 1,
                               borderTopLeftRadius: 6,
                               maxWidth: '90%',
                             }
@@ -1733,7 +1734,7 @@ export default function UnifiedPracticeScreen() {
           style={[
             styles.stickyComposerWrap,
             {
-              backgroundColor: palette.canvas,
+              backgroundColor: 'transparent',
             },
           ]}
         >

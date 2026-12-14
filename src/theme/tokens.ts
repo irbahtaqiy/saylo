@@ -42,10 +42,10 @@ export interface SayloPalette {
 // Zero black buttons; soft deep marine slate (#162D46) used strictly for readable text ink.
 export const LIGHT_PALETTE: SayloPalette = {
   mode: 'light',
-  canvas: '#FFFFFF',
+  canvas: '#F4F9FF',
   surface: '#FFFFFF',
-  surfaceGlass: 'rgba(255, 255, 255, 0.92)',
-  surfaceAlt: '#EEF8FF',
+  surfaceGlass: 'rgba(255, 255, 255, 0.86)',
+  surfaceAlt: '#EBF6FF',
   ink: '#162D46',
   inkMuted: '#5B738C',
   primary: '#64C8FA',

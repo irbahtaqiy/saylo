@@ -114,13 +114,13 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
+      <LuminousBackdrop palette={palette} variant="ambient" fullScreen />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Minimal Top Header */}
         <View style={styles.heroWrap}>
-          <LuminousBackdrop palette={palette} height={240} variant="subtle" />
 
           <View style={styles.topRow}>
             <Text
