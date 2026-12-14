@@ -514,4 +514,53 @@ describe('Engine 9: Offline Sound Lab & Chat Coach Report', () => {
     expect(SURVIVAL_PHRASES.every((p) => p.english && p.indonesian && p.phoneticHint)).toBe(true);
     expect(INTERACTIVE_STORIES.map((s) => s.level)).toEqual(['A1', 'A2', 'B1', 'B2', 'C1']);
   });
+
+  it('coaches like a real bilingual English teacher without off-topic keyword traps', () => {
+    // 1. Indonesian grammar question -> teaches real grammar rule + practice task
+    const grammarReply = generateSloChatReply({
+      userText: 'Jelasin bedanya am, is, are dong',
+      topic: 'free',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(grammarReply.replyText.toLowerCase()).toContain('am / is / are');
+    expect(grammarReply.teacherNote.toLowerCase()).toContain('wajib');
+    expect(grammarReply.practiceTask.length).toBeGreaterThan(10);
+
+    // 2. Indonesian vocab lookup -> uses real dictionary
+    const vocabReply = generateSloChatReply({
+      userText: 'apa arti crowded?',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 1,
+      nativeLanguage: 'id',
+    });
+    expect(vocabReply.replyText.toLowerCase()).toContain('crowded');
+
+    // 3. Student English mistake -> Indonesian L1 correction ("I am like" -> "I like")
+    const fixReply = generateSloChatReply({
+      userText: 'I am like coffee and I very hungry',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 2,
+      nativeLanguage: 'id',
+    });
+    expect(fixReply.polishedText).toContain('I like coffee');
+    expect(fixReply.polishedText).toContain('I am very hungry');
+    expect(fixReply.isNatural).toBe(false);
+    expect(fixReply.replyText.toLowerCase()).not.toContain('meet you, like');
+    expect(fixReply.replyText.toLowerCase()).toMatch(/hot|iced|delicious|yum/);
+
+    // 4. Self-intro by name -> greets student personally (NO airport Gate 12 trap!)
+    const introReply = generateSloChatReply({
+      userText: 'My name is Taqiy and I live in Indonesia',
+      topic: 'daily',
+      cefrLevel: 'A1',
+      turnCount: 0,
+      nativeLanguage: 'id',
+    });
+    expect(introReply.replyText).toContain('Taqiy');
+    expect(introReply.replyText.toLowerCase()).not.toContain('gate 12');
+  });
 });

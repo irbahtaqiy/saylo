@@ -159,7 +159,7 @@ export default function UnifiedPracticeScreen() {
 
   const [mode, setMode] = useState<PracticeMode>('chat');
 
-  // 0) Talk with Slo (Live Offline Voice & Text Coach)
+  // 0) Talk with Slo (Live Offline Personal English Teacher)
   const [chatTopic, setChatTopic] = useState<SloChatTopic>('daily');
   const [chatTurns, setChatTurns] = useState<SloChatTurn[]>(() => {
     const cfg = getTopicConfig('daily');
@@ -168,6 +168,9 @@ export default function UnifiedPracticeScreen() {
         id: 'slo-init-daily',
         sender: 'slo',
         text: cfg.opening,
+        teacherNote:
+          profile.nativeLanguage === 'id' ? cfg.openingNoteId : cfg.openingNoteEn,
+        practiceTask: cfg.openingTask,
         mood: 'happy',
         timestamp: Date.now(),
       },
@@ -379,6 +382,9 @@ export default function UnifiedPracticeScreen() {
         id: `slo-init-${nextTopic}-${Date.now()}`,
         sender: 'slo',
         text: cfg.opening,
+        teacherNote:
+          profile.nativeLanguage === 'id' ? cfg.openingNoteId : cfg.openingNoteEn,
+        practiceTask: cfg.openingTask,
         mood: 'happy',
         timestamp: Date.now(),
       },
@@ -403,6 +409,7 @@ export default function UnifiedPracticeScreen() {
       topic: chatTopic,
       cefrLevel: profile.cefrLevel,
       turnCount: userTurnsSoFar,
+      nativeLanguage: profile.nativeLanguage,
     });
 
     const now = Date.now();
@@ -412,12 +419,15 @@ export default function UnifiedPracticeScreen() {
       text,
       polishedText: reply.polishedText,
       tipNote: reply.tipNote,
+      isNatural: reply.isNatural,
       timestamp: now,
     };
     const sloTurn: SloChatTurn = {
       id: `s-${now + 1}`,
       sender: 'slo',
       text: reply.replyText,
+      teacherNote: reply.teacherNote,
+      practiceTask: reply.practiceTask,
       mood: reply.mood,
       timestamp: now + 1,
     };
@@ -670,69 +680,116 @@ export default function UnifiedPracticeScreen() {
                       style={[
                         styles.chatBubble,
                         {
-                          backgroundColor: isSlo ? palette.surfaceAlt : palette.primary,
-                          borderColor: isSlo ? palette.borderSubtle : palette.primary,
+                          backgroundColor: isSlo ? palette.surface : palette.primary,
+                          borderColor: isSlo ? palette.borderSubtle : palette.primaryDeep,
+                          maxWidth: isSlo ? '96%' : '85%',
                         },
                       ]}
                     >
                       {isSlo ? (
-                        <TappableSentence
-                          sentence={turn.text}
-                          palette={palette}
-                          nativeLanguage={profile.nativeLanguage}
-                          fontSize={type.body}
-                          showTranslateToggle
-                        />
+                        <>
+                          {/* Teacher Header + Inline Audio Controls */}
+                          <View style={styles.teacherBubbleHead}>
+                            <View style={[styles.teacherRolePill, { backgroundColor: palette.primarySoft }]}>
+                              <Text style={{ color: palette.primarySoftText, fontSize: 10.5, fontWeight: '800' }}>
+                                {profile.nativeLanguage === 'id' ? 'GURU SLO' : 'TEACHER SLO'}
+                              </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                              <Pressable
+                                onPress={() => {
+                                  playTapPop();
+                                  setChatSloSpeaking(true);
+                                  void speakEnglish(turn.text, {
+                                    onDone: () => setChatSloSpeaking(false),
+                                  });
+                                }}
+                                style={styles.chatAudioBtn}
+                              >
+                                <AudioWaveIcon size={13} color={palette.primaryInk} />
+                                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                                  Listen
+                                </Text>
+                              </Pressable>
+                              <Pressable
+                                onPress={() => {
+                                  playTapPop();
+                                  setChatSloSpeaking(true);
+                                  void speakEnglish(turn.text, {
+                                    slow: true,
+                                    onDone: () => setChatSloSpeaking(false),
+                                  });
+                                }}
+                                style={styles.chatAudioBtn}
+                              >
+                                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '700' }}>
+                                  0.7x
+                                </Text>
+                              </Pressable>
+                            </View>
+                          </View>
+
+                          <TappableSentence
+                            sentence={turn.text}
+                            palette={palette}
+                            nativeLanguage={profile.nativeLanguage}
+                            fontSize={type.body}
+                            showTranslateToggle
+                          />
+
+                          {/* Structured Teacher Explanation Box */}
+                          {turn.teacherNote ? (
+                            <View style={[styles.teacherNoteBox, { backgroundColor: palette.surfaceAlt }]}>
+                              <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
+                                {profile.nativeLanguage === 'id' ? 'CATATAN GURU' : 'TEACHER NOTE'}
+                              </Text>
+                              <Text
+                                style={{
+                                  color: palette.ink,
+                                  fontSize: 13,
+                                  lineHeight: 19,
+                                  marginTop: 3,
+                                  fontWeight: '500',
+                                }}
+                              >
+                                {turn.teacherNote}
+                              </Text>
+                            </View>
+                          ) : null}
+
+                          {/* Guided Student Practice Task */}
+                          {turn.practiceTask ? (
+                            <View
+                              style={[
+                                styles.teacherTaskBox,
+                                {
+                                  backgroundColor: palette.primarySoft,
+                                  borderLeftColor: palette.primaryBright,
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
+                                {profile.nativeLanguage === 'id' ? 'Giliranmu: ' : 'Your turn: '}
+                                <Text style={{ fontWeight: '600' }}>{turn.practiceTask}</Text>
+                              </Text>
+                            </View>
+                          ) : null}
+                        </>
                       ) : (
                         <Text
                           style={{
                             color: palette.primaryText,
                             fontSize: type.body,
                             lineHeight: 22,
-                            fontWeight: '500',
+                            fontWeight: '600',
                           }}
                         >
                           {turn.text}
                         </Text>
                       )}
-
-                      {isSlo ? (
-                        <View style={styles.chatAudioRow}>
-                          <Pressable
-                            onPress={() => {
-                              playTapPop();
-                              setChatSloSpeaking(true);
-                              void speakEnglish(turn.text, {
-                                onDone: () => setChatSloSpeaking(false),
-                              });
-                            }}
-                            style={styles.chatAudioBtn}
-                          >
-                            <AudioWaveIcon size={14} color={palette.primaryInk} />
-                            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
-                              Listen
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => {
-                              playTapPop();
-                              setChatSloSpeaking(true);
-                              void speakEnglish(turn.text, {
-                                slow: true,
-                                onDone: () => setChatSloSpeaking(false),
-                              });
-                            }}
-                            style={styles.chatAudioBtn}
-                          >
-                            <Text style={{ color: palette.inkMuted, fontSize: 12, fontWeight: '700' }}>
-                              0.7x Slow
-                            </Text>
-                          </Pressable>
-                        </View>
-                      ) : null}
                     </View>
 
-                    {/* Gentle Inline Natural Polish Feedback */}
+                    {/* Gentle Inline Teacher Correction OR Natural Praise Badge */}
                     {!isSlo && turn.polishedText ? (
                       <View
                         style={[
@@ -743,17 +800,38 @@ export default function UnifiedPracticeScreen() {
                           },
                         ]}
                       >
-                        <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                          More natural phrasing
-                        </Text>
-                        <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>
+                        <View style={styles.polishHeadRow}>
+                          <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                            {profile.nativeLanguage === 'id' ? 'KOREKSI GURU' : 'TEACHER CORRECTION'}
+                          </Text>
+                          <Pressable
+                            onPress={() => {
+                              playTapPop();
+                              void speakEnglish(turn.polishedText!);
+                            }}
+                            style={styles.chatAudioBtn}
+                          >
+                            <AudioWaveIcon size={12} color={palette.primaryInk} />
+                            <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                              Hear
+                            </Text>
+                          </Pressable>
+                        </View>
+                        <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '800', marginTop: 3 }}>
                           “{turn.polishedText}”
                         </Text>
                         {turn.tipNote ? (
-                          <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 3 }}>
+                          <Text style={{ color: palette.inkMuted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
                             {turn.tipNote}
                           </Text>
                         ) : null}
+                      </View>
+                    ) : !isSlo && turn.isNatural ? (
+                      <View style={[styles.naturalCheckPill, { backgroundColor: palette.successSoft }]}>
+                        <CheckMarkIcon size={12} color={palette.success} />
+                        <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '800' }}>
+                          {profile.nativeLanguage === 'id' ? 'Kalimat natural!' : 'Natural phrasing!'}
+                        </Text>
                       </View>
                     ) : null}
                   </View>
@@ -819,7 +897,13 @@ export default function UnifiedPracticeScreen() {
                 value={chatInput}
                 onChangeText={setChatInput}
                 onSubmitEditing={() => handleSendChat()}
-                placeholder={chatListening ? 'Listening...' : 'Reply in English...'}
+                placeholder={
+                  chatListening
+                    ? 'Listening...'
+                    : profile.nativeLanguage === 'id'
+                    ? 'Jawab dalam Inggris atau tanya Guru Slo...'
+                    : 'Reply in English or ask Teacher Slo...'
+                }
                 placeholderTextColor={palette.inkMuted}
                 style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
                 returnKeyType="send"
@@ -2335,11 +2419,49 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   chatPolishCard: {
-    maxWidth: '88%',
+    maxWidth: '90%',
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  teacherBubbleHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  teacherRolePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  teacherNoteBox: {
+    borderRadius: 12,
+    paddingHorizontal: 11,
     paddingVertical: 9,
+    marginTop: 10,
+  },
+  teacherTaskBox: {
+    borderRadius: 10,
+    borderLeftWidth: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 8,
+  },
+  polishHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  naturalCheckPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   chatSuggestionRow: {
     gap: 8,
