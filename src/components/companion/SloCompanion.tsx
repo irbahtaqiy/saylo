@@ -12,6 +12,7 @@ import { triggerHaptic } from '../../services/haptics';
 import { playTapPop } from '../../services/sound';
 import type { SayloPalette } from '../../theme/tokens';
 import type { SrsCard } from '../../types/saylo';
+import { VoiceWaveBars } from '../ui/VoiceWaveBars';
 
 export type SloMood = 'calm' | 'happy' | 'curious' | 'encourage' | 'celebrate';
 
@@ -56,6 +57,7 @@ interface RigPose {
   leftFootY: number;
   rightFootY: number;
   rippleProgress: number;
+  orbitAngle: number;
 }
 
 const DEFAULT_POSE: RigPose = {
@@ -76,6 +78,7 @@ const DEFAULT_POSE: RigPose = {
   leftFootY: 0,
   rightFootY: 0,
   rippleProgress: 0,
+  orbitAngle: -0.7,
 };
 
 function clamp(v: number, min: number, max: number): number {
@@ -98,11 +101,15 @@ function SloAxolotlRig({
   mood,
   isPetted,
   sizePx,
+  showAcousticHalo = false,
+  isSpeaking = false,
 }: {
   pose: RigPose;
   mood: SloMood;
   isPetted: boolean;
   sizePx: number;
+  showAcousticHalo?: boolean;
+  isSpeaking?: boolean;
 }) {
   const isHappySquint =
     isPetted || ((mood === 'celebrate' || mood === 'happy') && pose.jawOpen > 0.28);
@@ -110,6 +117,12 @@ function SloAxolotlRig({
   const shadowScale = clamp(1 - Math.abs(pose.hopY) / 48, 0.55, 1.05);
   const lidHeight = pose.blink * 24;
   const mouthDrop = pose.jawOpen * 13;
+  const haloBreath = isSpeaking ? 1 + pose.jawOpen * 0.05 : 1 + (pose.breathScaleY - 1) * 0.9;
+  const orbitR = 94 * haloBreath;
+  const pinkDotX = 110 + Math.cos(pose.orbitAngle) * orbitR;
+  const pinkDotY = 104 + Math.sin(pose.orbitAngle) * orbitR;
+  const skyDotX = 110 + Math.cos(pose.orbitAngle + Math.PI * 0.85) * (78 * haloBreath);
+  const skyDotY = 104 + Math.sin(pose.orbitAngle + Math.PI * 0.85) * (78 * haloBreath);
 
   return (
     <Svg
@@ -119,6 +132,30 @@ function SloAxolotlRig({
       fill="none"
       accessibilityLabel={`Slo the Sky-Axolotl mascot (${mood})`}
     >
+      {/* Signature Whisper-Thin Saylo Acoustic Halo (Solid strokes only, zero url(#)) */}
+      {showAcousticHalo ? (
+        <G>
+          <Circle
+            cx={110}
+            cy={104}
+            r={94 * haloBreath}
+            stroke={SKY_MID}
+            strokeWidth={1}
+            opacity={isSpeaking ? 0.34 : 0.20}
+          />
+          <Circle
+            cx={110}
+            cy={104}
+            r={78 * haloBreath}
+            stroke={SKY_MAIN}
+            strokeWidth={1.15}
+            strokeDasharray="4 7"
+            opacity={isSpeaking ? 0.42 : 0.26}
+          />
+          <Circle cx={pinkDotX} cy={pinkDotY} r={3.6} fill={PINK_MAIN} opacity={0.9} />
+          <Circle cx={skyDotX} cy={skyDotY} r={2.6} fill={SKY_MID} opacity={0.75} />
+        </G>
+      ) : null}
       {/* Dynamic airy sky-tinted floor shadow reacting to real jump height */}
       <Ellipse
         cx={110}
@@ -668,6 +705,7 @@ export function SloCompanion({
         leftFootY,
         rightFootY,
         rippleProgress,
+        orbitAngle: -0.7 + t * (talking ? 0.85 : 0.36),
       });
     };
 
@@ -752,16 +790,24 @@ export function SloCompanion({
               : null,
           ]}
         >
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: 13.5,
-              fontWeight: '700',
-              textAlign: 'center',
-            }}
-          >
-            {speechBubble}
-          </Text>
+          <View style={styles.speechBubbleInner}>
+            <VoiceWaveBars
+              active={Boolean(isSpeaking)}
+              compact
+              skyColor={palette.primaryBright}
+              pinkColor={palette.accentPop}
+            />
+            <Text
+              style={{
+                color: palette.ink,
+                fontSize: 13.5,
+                fontWeight: '700',
+                flexShrink: 1,
+              }}
+            >
+              {speechBubble}
+            </Text>
+          </View>
           <View
             style={[
               styles.speechPointer,
@@ -792,7 +838,14 @@ export function SloCompanion({
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
         ]}
       >
-        <SloAxolotlRig pose={pose} mood={activeMood} isPetted={isBeingPetted} sizePx={rigSize} />
+        <SloAxolotlRig
+          pose={pose}
+          mood={activeMood}
+          isPetted={isBeingPetted}
+          sizePx={rigSize}
+          showAcousticHalo={!isMedium}
+          isSpeaking={Boolean(isSpeaking)}
+        />
 
         {message ? (
           <Text
@@ -822,14 +875,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   speechBubble: {
-    paddingHorizontal: 15,
+    paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 18,
     borderWidth: 1,
-    marginBottom: -6,
+    marginBottom: -4,
     position: 'relative',
     zIndex: 2,
-    maxWidth: 270,
+    maxWidth: 286,
+  },
+  speechBubbleInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   speechPointer: {
     position: 'absolute',

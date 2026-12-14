@@ -18,6 +18,7 @@ import { ActionButton } from '../../src/components/ui/Primitives';
 import { AudioWaveIcon, BookSearchIcon, CheckMarkIcon } from '../../src/components/ui/SayloIcons';
 import { FlameIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
+import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
 import {
   getStepsForLevel,
@@ -349,12 +350,31 @@ export default function LearnHomeScreen() {
             </Text>
           </Pressable>
 
-          {/* Clean Borderless-Feel Focus Lesson Block */}
+          {/* Editorial Chapter Focus Block (Oversized architectural numeral + live target phrase preview) */}
           <View style={styles.cleanFocusBlock}>
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.chapterWatermark,
+                {
+                  color:
+                    palette.mode === 'dark'
+                      ? 'rgba(56, 189, 248, 0.13)'
+                      : 'rgba(56, 189, 248, 0.18)',
+                  fontFamily: DISPLAY_FONT,
+                },
+              ]}
+            >
+              {String(nextStep.stepNumber).padStart(2, '0')}
+            </Text>
+
             <View style={styles.focusHeaderRow}>
-              <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800' }}>
-                {activeLevel} · Step {nextStep.stepNumber}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={[styles.liveChapterDot, { backgroundColor: palette.accentPop }]} />
+                <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '800', letterSpacing: 0.4 }}>
+                  {activeLevel} · CHAPTER {String(nextStep.stepNumber).padStart(2, '0')}
+                </Text>
+              </View>
               <Text
                 style={{
                   color: palette.inkMuted,
@@ -375,7 +395,8 @@ export default function LearnHomeScreen() {
                 letterSpacing: -0.6,
                 lineHeight: 28,
                 fontFamily: DISPLAY_FONT,
-                marginTop: 6,
+                marginTop: 7,
+                paddingRight: 58,
               }}
             >
               {nextStep.title}
@@ -391,16 +412,58 @@ export default function LearnHomeScreen() {
               {nextStep.cefrCanDo}
             </Text>
 
-            <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt, marginTop: 12 }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: palette.primaryBright,
-                    width: `${Math.max(8, progressPct)}%`,
-                  },
-                ]}
+            {/* Interactive Target-Phrase Audio Preview right on Home */}
+            <Pressable
+              onPress={handleTapSlo}
+              accessibilityRole="button"
+              accessibilityLabel={`Listen to step phrase: ${nextSentence}`}
+              style={({ pressed }) => [
+                styles.phrasePreviewPill,
+                {
+                  backgroundColor: palette.surfaceAlt,
+                  borderColor: sloTalking ? palette.primaryBright : palette.borderSubtle,
+                  opacity: pressed ? 0.78 : 1,
+                },
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+              ]}
+            >
+              <VoiceWaveBars
+                active={sloTalking}
+                compact
+                skyColor={palette.primaryBright}
+                pinkColor={palette.accentPop}
               />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: palette.ink,
+                  fontSize: 13,
+                  fontWeight: '700',
+                  flex: 1,
+                }}
+              >
+                “{nextSentence}”
+              </Text>
+              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
+                {sloTalking ? 'Playing' : 'Hear'}
+              </Text>
+            </Pressable>
+
+            {/* Thin Signature Progress Rail with Hot-Pink Live Tip Beacon */}
+            <View style={styles.progressWrap}>
+              <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      backgroundColor: palette.primaryBright,
+                      width: `${Math.max(8, progressPct)}%`,
+                    },
+                  ]}
+                >
+                  <View style={[styles.progressPinkTip, { backgroundColor: palette.accentPop }]} />
+                </View>
+              </View>
             </View>
 
             <ActionButton
@@ -544,12 +607,13 @@ export default function LearnHomeScreen() {
                             <Text
                               style={{
                                 color: isCurrent ? palette.primaryText : palette.inkMuted,
-                                fontSize: 13.5,
+                                fontSize: 13,
                                 fontWeight: '800',
                                 fontVariant: ['tabular-nums'],
+                                letterSpacing: -0.3,
                               }}
                             >
-                              {step.stepNumber}
+                              {String(step.stepNumber).padStart(2, '0')}
                             </Text>
                           )}
                         </View>
@@ -713,7 +777,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cleanFocusBlock: {
+    position: 'relative',
     paddingBottom: 2,
+  },
+  chapterWatermark: {
+    position: 'absolute',
+    right: -2,
+    top: 12,
+    fontSize: 66,
+    fontWeight: '800',
+    letterSpacing: -3,
+    lineHeight: 68,
+    fontVariant: ['tabular-nums'],
+  },
+  liveChapterDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  phrasePreviewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  progressWrap: {
+    marginTop: 12,
   },
   streakFooterRow: {
     flexDirection: 'row',
@@ -837,13 +930,21 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 4,
-    marginTop: 6,
-    overflow: 'hidden',
+    height: 5,
+    borderRadius: 3,
+    overflow: 'visible',
   },
   progressFill: {
     height: '100%',
+    borderRadius: 3,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  progressPinkTip: {
+    position: 'absolute',
+    right: -3,
+    width: 8,
+    height: 8,
     borderRadius: 4,
   },
   unitTabsRow: {

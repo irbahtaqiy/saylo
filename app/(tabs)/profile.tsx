@@ -118,9 +118,9 @@ export default function ProfileScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Serene Duolingo-Style Header + Compact Slo Hero */}
+        {/* Minimal Top Header */}
         <View style={styles.heroWrap}>
-          <LuminousBackdrop palette={palette} height={280} variant="subtle" />
+          <LuminousBackdrop palette={palette} height={240} variant="subtle" />
 
           <View style={styles.topRow}>
             <Text
@@ -157,94 +157,159 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          <SloCompanion
-            cards={srsCards}
-            palette={palette}
-            size="medium"
-            mood={achievedCount > 0 ? 'celebrate' : 'happy'}
-          />
-
-          <Text
-            style={{
-              color: palette.ink,
-              fontSize: type.h1,
-              fontWeight: '800',
-              letterSpacing: -0.5,
-              fontFamily: DISPLAY_FONT,
-              marginTop: 2,
-            }}
-          >
-            {profile.displayName}
-          </Text>
-
-          <View style={[styles.levelPill, { backgroundColor: palette.primarySoft }]}>
-            <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
-              CEFR {profile.cefrLevel} · {readiness.tierLabel}
-            </Text>
-          </View>
-
-          {/* Surface 1: Single Unified 3-Column Hairline Stat Bar */}
+          {/* SIGNATURE OBJECT: Collectible Saylo Fluency Passport Card */}
           <View
             style={[
-              styles.unifiedStatBar,
-              { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
+              styles.passportCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+              Platform.OS === 'web'
+                ? ({
+                    boxShadow:
+                      palette.mode === 'dark'
+                        ? '0 14px 36px rgba(0, 0, 0, 0.34)'
+                        : '0 14px 36px rgba(14, 116, 178, 0.10)',
+                  } as unknown as ViewStyle)
+                : null,
             ]}
           >
-            <Pressable
-              onPress={() => {
-                playTapPop();
-                triggerHaptic('light');
-                setActiveSheet('streak');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Open streak hub"
-              style={({ pressed }) => [
-                styles.statCol,
-                { opacity: pressed ? 0.72 : 1 },
-                Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+            {/* Oversized Architectural CEFR Watermark */}
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.passportWatermark,
+                {
+                  color:
+                    palette.mode === 'dark'
+                      ? 'rgba(56, 189, 248, 0.10)'
+                      : 'rgba(56, 189, 248, 0.15)',
+                  fontFamily: DISPLAY_FONT,
+                },
               ]}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <FlameIcon size={16} lit={streakSnap.practicedToday} />
+              {profile.cefrLevel}
+            </Text>
+
+            {/* Passport Micro Top Strip */}
+            <View style={styles.passportTopStrip}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={[styles.passportDot, { backgroundColor: palette.accentPop }]} />
                 <Text
-                  style={[
-                    styles.statVal,
-                    { color: streakSnap.practicedToday ? palette.accentPop : palette.ink },
-                  ]}
+                  style={{
+                    color: palette.inkMuted,
+                    fontSize: 10.5,
+                    fontWeight: '800',
+                    letterSpacing: 1.2,
+                  }}
                 >
-                  {streakSnap.displayStreak}d
+                  SAYLO PASSPORT
                 </Text>
               </View>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Streak ›</Text>
-            </Pressable>
-
-            <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
-
-            <View style={styles.statCol}>
-              <Text style={[styles.statVal, { color: palette.primaryInk }]}>
-                {achievedCount}/{MASTERY_STEPS.length}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Lessons</Text>
+              <View style={[styles.passportCefrBadge, { backgroundColor: palette.primarySoft }]}>
+                <Text style={{ color: palette.primarySoftText, fontSize: 11, fontWeight: '800' }}>
+                  CEFR {profile.cefrLevel}
+                </Text>
+              </View>
             </View>
 
-            <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
+            {/* Identity Row with Living Slo */}
+            <View style={styles.passportIdentity}>
+              <SloCompanion
+                cards={srsCards}
+                palette={palette}
+                size="compact"
+                mood={achievedCount > 0 ? 'celebrate' : 'happy'}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 22,
+                    fontWeight: '800',
+                    letterSpacing: -0.5,
+                    fontFamily: DISPLAY_FONT,
+                  }}
+                >
+                  {profile.displayName}
+                </Text>
+                <Text style={{ color: palette.primaryInk, fontSize: 12.5, fontWeight: '700', marginTop: 1 }}>
+                  {readiness.tierLabel} · {readiness.overallPercent}% fluent
+                </Text>
+              </View>
+            </View>
 
-            <View style={styles.statCol}>
-              <Text style={[styles.statVal, { color: palette.ink }]}>
-                {profile.totalXp}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total XP</Text>
+            {/* Perforated Boarding-Pass Seam with Left/Right Canvas Notches */}
+            <View style={styles.passportSeamWrap}>
+              <View
+                style={[
+                  styles.seamNotchLeft,
+                  { backgroundColor: palette.canvas, borderColor: palette.borderSubtle },
+                ]}
+              />
+              <View style={[styles.seamDashedLine, { borderColor: palette.borderSubtle }]} />
+              <View
+                style={[
+                  styles.seamNotchRight,
+                  { backgroundColor: palette.canvas, borderColor: palette.borderSubtle },
+                ]}
+              />
+            </View>
+
+            {/* 3 Clean Tabular Passport Metrics */}
+            <View style={styles.passportMetricsRow}>
+              <Pressable
+                onPress={() => {
+                  playTapPop();
+                  triggerHaptic('light');
+                  setActiveSheet('streak');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Open streak hub"
+                style={({ pressed }) => [
+                  styles.statCol,
+                  { opacity: pressed ? 0.72 : 1 },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <FlameIcon size={15} lit={streakSnap.practicedToday} />
+                  <Text
+                    style={[
+                      styles.statVal,
+                      { color: streakSnap.practicedToday ? palette.accentPop : palette.ink },
+                    ]}
+                  >
+                    {streakSnap.displayStreak}d
+                  </Text>
+                </View>
+                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Streak ›</Text>
+              </Pressable>
+
+              <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
+
+              <View style={styles.statCol}>
+                <Text style={[styles.statVal, { color: palette.primaryInk }]}>
+                  {achievedCount}/{MASTERY_STEPS.length}
+                </Text>
+                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Lessons</Text>
+              </View>
+
+              <View style={[styles.statDivider, { backgroundColor: palette.borderSubtle }]} />
+
+              <View style={styles.statCol}>
+                <Text style={[styles.statVal, { color: palette.ink }]}>
+                  {profile.totalXp}
+                </Text>
+                <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total XP</Text>
+              </View>
             </View>
           </View>
         </View>
 
-        {/* Surface 2: Single Unified iOS Grouped Progress Card */}
-        <View
-          style={[
-            styles.groupedListCard,
-            { backgroundColor: palette.surface, borderColor: palette.borderSubtle },
-          ]}
-        >
+        {/* Borderless Editorial Links directly on Clean Canvas (Zero extra box clutter!) */}
+        <View style={styles.editorialLinksWrap}>
           <Pressable
             onPress={() => {
               playTapPop();
@@ -254,8 +319,8 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="View all 50 CEFR milestones"
             style={({ pressed }) => [
-              styles.groupRow,
-              { opacity: pressed ? 0.72 : 1 },
+              styles.editorialRow,
+              { borderBottomColor: palette.borderSubtle, opacity: pressed ? 0.7 : 1 },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
@@ -265,13 +330,11 @@ export default function ProfileScreen() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>Milestones</Text>
               <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
-                {achievedCount} of {MASTERY_STEPS.length} CEFR steps completed
+                {achievedCount} of {MASTERY_STEPS.length} CEFR steps unlocked
               </Text>
             </View>
             <ChevronRightIcon size={16} color={palette.inkMuted} />
           </Pressable>
-
-          <View style={[styles.rowDivider, { backgroundColor: palette.borderSubtle }]} />
 
           <Pressable
             onPress={() => {
@@ -282,8 +345,8 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="View real-world scenes passport"
             style={({ pressed }) => [
-              styles.groupRow,
-              { opacity: pressed ? 0.72 : 1 },
+              styles.editorialRow,
+              { borderBottomColor: palette.borderSubtle, opacity: pressed ? 0.7 : 1 },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
@@ -292,16 +355,14 @@ export default function ProfileScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.ink, fontSize: 15, fontWeight: '700' }}>
-                Roleplay Passport
+                Roleplay Stamps
               </Text>
               <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
-                {stampedScenesCount} of {LIVE_SCENES.length} conversation stamps
+                {stampedScenesCount} of {LIVE_SCENES.length} real-world scenes
               </Text>
             </View>
             <ChevronRightIcon size={16} color={palette.inkMuted} />
           </Pressable>
-
-          <View style={[styles.rowDivider, { backgroundColor: palette.borderSubtle }]} />
 
           <Pressable
             onPress={() => {
@@ -312,8 +373,8 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="View 5-pillar CEFR skill balance"
             style={({ pressed }) => [
-              styles.groupRow,
-              { opacity: pressed ? 0.72 : 1 },
+              styles.editorialRow,
+              { borderBottomColor: 'transparent', opacity: pressed ? 0.7 : 1 },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
@@ -325,7 +386,7 @@ export default function ProfileScreen() {
                 Skill Balance
               </Text>
               <Text style={{ color: palette.inkMuted, fontSize: 12.5, marginTop: 1 }}>
-                {readiness.overallPercent}% CEFR readiness radar
+                5-pillar CEFR fluency radar
               </Text>
             </View>
             <ChevronRightIcon size={16} color={palette.inkMuted} />
@@ -643,14 +704,78 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  unifiedStatBar: {
+  passportCard: {
+    width: '100%',
+    borderRadius: 26,
+    borderWidth: 1,
+    paddingTop: 16,
+    paddingBottom: 14,
+    paddingHorizontal: 18,
+    marginTop: 14,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  passportWatermark: {
+    position: 'absolute',
+    right: 14,
+    top: 30,
+    fontSize: 82,
+    fontWeight: '800',
+    letterSpacing: -4,
+    lineHeight: 84,
+  },
+  passportTopStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    marginTop: 18,
-    borderRadius: 20,
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  passportDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  passportCefrBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  passportIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  passportSeamWrap: {
+    position: 'relative',
+    height: 22,
+    justifyContent: 'center',
+    marginHorizontal: -18,
+    marginVertical: 10,
+  },
+  seamDashedLine: {
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    marginHorizontal: 14,
+  },
+  seamNotchLeft: {
+    position: 'absolute',
+    left: -10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingVertical: 14,
+  },
+  seamNotchRight: {
+    position: 'absolute',
+    right: -10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  passportMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   statCol: {
     flex: 1,
@@ -659,7 +784,7 @@ const styles = StyleSheet.create({
   },
   statDivider: {
     width: 1,
-    height: 28,
+    height: 26,
   },
   statVal: {
     fontSize: 17,
@@ -671,28 +796,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  groupedListCard: {
-    borderRadius: 22,
-    borderWidth: 1,
-    overflow: 'hidden',
+  editorialLinksWrap: {
+    marginTop: 6,
   },
-  groupRow: {
+  editorialRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
-    paddingHorizontal: 16,
     paddingVertical: 15,
+    borderBottomWidth: 1,
   },
   rowIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  rowDivider: {
-    height: 1,
-    marginLeft: 65,
   },
   modalBackdrop: {
     flex: 1,

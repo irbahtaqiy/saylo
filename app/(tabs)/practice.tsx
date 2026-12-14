@@ -30,6 +30,7 @@ import {
   SparkStarIcon,
 } from '../../src/components/ui/SayloIcons';
 import { SparkBurst } from '../../src/components/ui/SparkBurst';
+import { VoiceWaveBars } from '../../src/components/ui/VoiceWaveBars';
 import { getGrammarTip } from '../../src/data/grammarTips';
 import { LISTENING_PODCAST_CLIPS } from '../../src/data/listeningClips';
 import { buildChatCoachSummary } from '../../src/data/phonemeCoach';
@@ -620,6 +621,9 @@ export default function UnifiedPracticeScreen() {
                   >
                     {tab.label}
                   </Text>
+                  {active ? (
+                    <View style={[styles.pillarActiveDot, { backgroundColor: palette.accentPop }]} />
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -647,9 +651,17 @@ export default function UnifiedPracticeScreen() {
                   }}
                 />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
-                    {profile.nativeLanguage === 'id' ? 'Guru Slo · Tutor Pribadi' : 'Teacher Slo · AI Tutor'}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ color: palette.ink, fontSize: 14.5, fontWeight: '800' }}>
+                      {profile.nativeLanguage === 'id' ? 'Guru Slo · Tutor Pribadi' : 'Teacher Slo · AI Tutor'}
+                    </Text>
+                    <VoiceWaveBars
+                      active={chatSloSpeaking || chatListening}
+                      compact
+                      skyColor={palette.primaryBright}
+                      pinkColor={palette.accentPop}
+                    />
+                  </View>
                   <Text style={{ color: palette.inkMuted, fontSize: 12.5, lineHeight: 17, marginTop: 2 }}>
                     {profile.nativeLanguage === 'id'
                       ? 'Ketik kalimat Inggris apa saja untuk koreksi otomatis & latihan.'
@@ -789,8 +801,9 @@ export default function UnifiedPracticeScreen() {
                         ]}
                       >
                         <View style={styles.polishHeadRow}>
+                          <View style={[styles.fixPinkDot, { backgroundColor: palette.accentPop }]} />
                           <Text style={{ color: palette.ink, fontSize: 13, fontWeight: '800', flex: 1 }}>
-                            → “{turn.polishedText}”
+                            “{turn.polishedText}”
                           </Text>
                           <Pressable
                             onPress={() => {
@@ -2109,11 +2122,22 @@ const styles = StyleSheet.create({
   },
   pillarSegBtn: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 38,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
+    gap: 2,
+  },
+  pillarActiveDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+  },
+  fixPinkDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   subSegment: {
     flexDirection: 'row',
