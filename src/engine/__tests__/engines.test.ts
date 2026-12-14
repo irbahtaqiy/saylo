@@ -421,6 +421,11 @@ describe('Engine 7: Streak, Free Freeze Shield & 5-Pillar Skill Radar', () => {
     expect(snap.weekCells).toHaveLength(7);
     expect(snap.monthCells).toHaveLength(28);
     expect(snap.dailyQuests).toHaveLength(3);
+    expect(snap.longestStreak).toBeGreaterThanOrEqual(4);
+    expect(snap.milestones).toHaveLength(6);
+    expect(snap.milestones[0].unlocked).toBe(true); // 3d First Spark unlocked at 4d
+    expect(snap.milestones[1].unlocked).toBe(false); // 7d Week Flame locked at 4d
+    expect(snap.lessonsUntilNextShield).toBe(0); // already at 3 max shields
   });
 
   it('computes 5-pillar CEFR skill radar scores bounded between 12 and 100', () => {

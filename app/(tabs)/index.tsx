@@ -15,7 +15,7 @@ import { SloCompanion } from '../../src/components/companion/SloCompanion';
 import { LuminousBackdrop } from '../../src/components/ui/LuminousBackdrop';
 import { ActionButton } from '../../src/components/ui/Primitives';
 import { AudioWaveIcon, CheckMarkIcon, ThemeToggleIcon } from '../../src/components/ui/SayloIcons';
-import { FlameIcon } from '../../src/components/ui/StreakIcons';
+import { FlameIcon, ShieldFreezeIcon } from '../../src/components/ui/StreakIcons';
 import { StreakModalSheet } from '../../src/components/ui/StreakModalSheet';
 import { getExpressionOfTheDay } from '../../src/data/dailyPhrases';
 import {
@@ -287,7 +287,7 @@ export default function LearnHomeScreen() {
               : null,
           ]}
         >
-          {/* Compact 7-Day Streak Strip */}
+          {/* Compact Connected 7-Day Streak Card (Daily Goal + Shields + Quests) */}
           <Pressable
             onPress={() => {
               playTapPop();
@@ -300,7 +300,7 @@ export default function LearnHomeScreen() {
               styles.weekStreakBar,
               {
                 backgroundColor: palette.surfaceAlt,
-                borderColor: palette.borderSubtle,
+                borderColor: streakSnap.practicedToday ? palette.accentPop : palette.borderSubtle,
                 opacity: pressed ? 0.86 : 1,
               },
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
@@ -308,10 +308,23 @@ export default function LearnHomeScreen() {
           >
             <View style={styles.weekHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <FlameIcon size={15} lit={streakSnap.practicedToday} />
-                <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '800' }}>
+                <FlameIcon size={17} lit={streakSnap.practicedToday} />
+                <Text style={{ color: palette.ink, fontSize: 13.5, fontWeight: '800' }}>
                   {streakSnap.displayStreak}-day streak
                 </Text>
+                <View style={[styles.shieldMicroBadge, { backgroundColor: palette.primarySoft }]}>
+                  <ShieldFreezeIcon size={12} color={palette.primaryInk} />
+                  <Text
+                    style={{
+                      color: palette.primarySoftText,
+                      fontSize: 11,
+                      fontWeight: '800',
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {streakSnap.freezesAvailable}
+                  </Text>
+                </View>
               </View>
               <Text
                 style={{
@@ -325,49 +338,96 @@ export default function LearnHomeScreen() {
               </Text>
             </View>
 
-            <View style={styles.weekDotsRow}>
-              {streakSnap.weekCells.map((cell) => {
-                const isLit = cell.status === 'lit';
-                const isFrozen = cell.status === 'frozen';
-                return (
-                  <View key={cell.dateKey} style={styles.weekDayCol}>
+            <View style={styles.weekChainWrap}>
+              <View pointerEvents="none" style={styles.weekChainLayer}>
+                {streakSnap.weekCells.slice(1).map((cell, idx) => {
+                  const prevLit = streakSnap.weekCells[idx].status === 'lit';
+                  const isLit = cell.status === 'lit';
+                  return (
                     <View
+                      key={`wseg-${cell.dateKey}`}
                       style={[
-                        styles.weekDot,
+                        styles.weekChainSeg,
                         {
-                          backgroundColor: isLit
-                            ? palette.accentPop
-                            : isFrozen
-                            ? palette.primarySoft
-                            : palette.surface,
-                          borderColor: cell.isToday
-                            ? palette.primaryBright
-                            : isLit
-                            ? palette.accentPop
-                            : isFrozen
-                            ? palette.primaryBright
-                            : palette.borderSubtle,
-                          borderWidth: cell.isToday ? 2 : 1.25,
+                          backgroundColor:
+                            isLit && prevLit ? palette.accentPop : palette.borderSubtle,
                         },
                       ]}
-                    >
-                      {isLit ? (
-                        <CheckMarkIcon size={11} color="#FFFFFF" />
-                      ) : (
-                        <Text
-                          style={{
-                            color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
-                            fontSize: 10,
-                            fontWeight: '800',
-                          }}
-                        >
-                          {cell.shortLabel}
-                        </Text>
-                      )}
+                    />
+                  );
+                })}
+              </View>
+              <View style={styles.weekDotsRow}>
+                {streakSnap.weekCells.map((cell) => {
+                  const isLit = cell.status === 'lit';
+                  const isFrozen = cell.status === 'frozen';
+                  return (
+                    <View key={cell.dateKey} style={styles.weekDayCol}>
+                      <View
+                        style={[
+                          styles.weekDot,
+                          {
+                            backgroundColor: isLit
+                              ? palette.accentPop
+                              : isFrozen
+                              ? palette.primarySoft
+                              : palette.surface,
+                            borderColor: cell.isToday
+                              ? palette.primaryBright
+                              : isLit
+                              ? palette.accentPop
+                              : isFrozen
+                              ? palette.primaryBright
+                              : palette.borderSubtle,
+                            borderWidth: cell.isToday ? 2.2 : 1.25,
+                          },
+                        ]}
+                      >
+                        {isLit ? (
+                          <CheckMarkIcon size={11} color="#FFFFFF" />
+                        ) : (
+                          <Text
+                            style={{
+                              color: cell.isToday ? palette.primarySoftText : palette.inkMuted,
+                              fontSize: 10.5,
+                              fontWeight: '800',
+                            }}
+                          >
+                            {cell.shortLabel}
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Whisper-thin Daily Goal Momentum Line */}
+            <View style={styles.streakFooterRow}>
+              <View style={[styles.streakGoalTrack, { backgroundColor: palette.surface }]}>
+                <View
+                  style={[
+                    styles.streakGoalFill,
+                    {
+                      backgroundColor: streakSnap.practicedToday
+                        ? palette.accentPop
+                        : palette.primaryBright,
+                      width: `${Math.max(8, streakSnap.dailyGoalPercent)}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text
+                style={{
+                  color: palette.inkMuted,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {streakSnap.todayMinutes}/{streakSnap.dailyGoalMinutes}m goal
+              </Text>
             </View>
           </Pressable>
 
@@ -707,6 +767,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
+  weekChainWrap: {
+    position: 'relative',
+  },
+  weekChainLayer: {
+    position: 'absolute',
+    top: 14,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    height: 2,
+  },
+  weekChainSeg: {
+    flex: 1,
+    height: 2,
+  },
   weekDayCol: {
     flex: 1,
     alignItems: 'center',
@@ -717,6 +792,29 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  shieldMicroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  streakFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  streakGoalTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  streakGoalFill: {
+    height: '100%',
+    borderRadius: 2,
   },
   idiomCard: {
     borderRadius: 18,
