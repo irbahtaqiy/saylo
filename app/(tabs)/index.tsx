@@ -125,7 +125,7 @@ export default function LearnHomeScreen() {
             <Text
               style={{
                 color: palette.ink,
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: '800',
                 letterSpacing: -0.7,
                 fontFamily: DISPLAY_FONT,

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -63,6 +62,7 @@ import {
   isLiveSpeechRecognitionSupported,
   speakEnglish,
   startSpeechCapture,
+  stopSpeaking,
 } from '../../src/services/speech';
 import { useSayloStore } from '../../src/store/useSayloStore';
 import { getPalette, getTypography, RADII } from '../../src/theme/tokens';
@@ -73,6 +73,11 @@ type SpeakSubMode = 'shadow' | 'sounds' | 'listen';
 type ReadSubMode = 'stories' | 'blitz';
 type ReviewSubMode = 'words' | 'phrases' | 'mistakes';
 const LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
+
+const DISPLAY_FONT =
+  Platform.OS === 'web'
+    ? "'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif"
+    : undefined;
 
 const BLITZ_DECK = [
   {
@@ -193,6 +198,8 @@ export default function UnifiedPracticeScreen() {
   const [chatReactionLabel, setChatReactionLabel] = useState<string | null>(null);
   const [chatListening, setChatListening] = useState(false);
   const [coachReportOpen, setCoachReportOpen] = useState(false);
+  const [expandedTips, setExpandedTips] = useState<Record<string, boolean>>({});
+  const [showQuickReplies, setShowQuickReplies] = useState(true);
   const stopChatMicRef = useRef<(() => void) | null>(null);
   const practiceScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const chatInputRef = useRef('');
@@ -349,8 +356,13 @@ export default function UnifiedPracticeScreen() {
     playTapPop();
     triggerHaptic('light');
     stopChatMicRef.current?.();
+    stopChatMicRef.current = null;
+    void stopSpeaking();
     setChatListening(false);
+    setTopicSheetOpen(false);
     setChatTopic(nextTopic);
+    setExpandedTips({});
+    setShowQuickReplies(true);
     const cfg = getTopicConfig(nextTopic);
     setChatTurns([
       {
@@ -368,6 +380,9 @@ export default function UnifiedPracticeScreen() {
     setChatSuggestions(cfg.starters);
     setChatSloMood('happy');
     setChatReactionLabel(null);
+    setTimeout(() => {
+      practiceScrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, 40);
     setChatSloSpeaking(true);
     void speakEnglish(cfg.opening, {
       onDone: () => setChatSloSpeaking(false),
@@ -429,6 +444,7 @@ export default function UnifiedPracticeScreen() {
 
     setChatTurns((prev) => [...prev, userTurn, sloTurn]);
     setChatSuggestions(reply.quickSuggestions);
+    setShowQuickReplies(false);
     setChatSloMood(reply.mood);
     setChatReactionLabel(reply.reactionLabel ?? null);
     if (reply.mood === 'laugh') {
@@ -530,13 +546,13 @@ export default function UnifiedPracticeScreen() {
 
   const sloStageCaption = useMemo(() => {
     const isId = profile.nativeLanguage === 'id';
-    if (chatListening) return isId ? 'Lagi dengerin kamu ngomong...' : 'Listening to you...';
-    if (chatSloSpeaking) return isId ? 'Slo lagi ngomong...' : 'Slo is speaking...';
+    if (chatListening) return isId ? 'Lagi dengerin...' : 'Listening...';
+    if (chatSloSpeaking) return isId ? 'Lagi ngomong...' : 'Speaking...';
     if (chatSloMood === 'angry') return isId ? 'Eh, jaga omongan dong!' : 'Whoa, watch your language!';
-    if (chatSloMood === 'pout') return isId ? 'Hmph... minta maaf dulu dong.' : 'Hmph... say sorry first.';
-    if (chatSloMood === 'laugh') return isId ? 'Hehe, ketangkep tuh barusan!' : 'Hehe, caught that little slip!';
-    if (chatSloMood === 'celebrate') return isId ? 'Keren! Lanjut ngobrol yuk.' : 'Nice! Keep it going.';
-    return isId ? 'Ketuk Slo untuk dengar suaranya lagi' : 'Tap Slo to hear that again';
+    if (chatSloMood === 'pout') return isId ? 'Hmph... minta maaf dulu.' : 'Hmph... say sorry first.';
+    if (chatSloMood === 'laugh') return isId ? 'Hehe, ketangkep barusan!' : 'Hehe, caught that slip!';
+    if (chatSloMood === 'celebrate') return isId ? 'Keren, lanjut ngobrol!' : 'Nice, keep going!';
+    return isId ? 'Ketuk Slo untuk dengar suara' : 'Tap Slo to replay voice';
   }, [chatListening, chatSloSpeaking, chatSloMood, profile.nativeLanguage]);
 
   const sloIsExpressive =
@@ -544,12 +560,20 @@ export default function UnifiedPracticeScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]}>
-      <LuminousBackdrop palette={palette} height={240} variant="subtle" />
+      <LuminousBackdrop palette={palette} height={210} variant="subtle" />
 
       <View style={styles.topArea}>
         <View style={styles.topHeaderRow}>
-          <Text style={[styles.pageTitle, { color: palette.ink, fontSize: type.h1 }]}>
-            Practice<Text style={{ color: palette.accentPop }}>.</Text>
+          <Text
+            style={{
+              color: palette.ink,
+              fontSize: 22,
+              fontWeight: '800',
+              letterSpacing: -0.7,
+              fontFamily: DISPLAY_FONT,
+            }}
+          >
+            Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
           </Text>
 
           {mode === 'tutor' ? (
@@ -590,13 +614,12 @@ export default function UnifiedPracticeScreen() {
                     styles.reportPill,
                     {
                       backgroundColor: palette.primarySoft,
-                      borderColor: palette.borderSubtle,
+                      borderColor: 'transparent',
                       opacity: pressed ? 0.78 : 1,
                     },
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                   ]}
                 >
-                  <SparkStarIcon size={12} color={palette.accentPop} />
                   <Text style={{ color: palette.primarySoftText, fontSize: 12, fontWeight: '800' }}>
                     {chatCoachSummary.fluencyScore}%
                   </Text>
@@ -606,8 +629,8 @@ export default function UnifiedPracticeScreen() {
           ) : null}
         </View>
 
-        {/* Clean Fixed 4-Pillar Segmented Control (Zero horizontal overflow!) */}
-        <View style={[styles.pillarSegment, { backgroundColor: palette.surfaceAlt }]}>
+        {/* Minimalist Hairline 4-Tab Bar (Zero heavy segmented chrome) */}
+        <View style={[styles.pillarTabsRow, { borderBottomColor: palette.borderSubtle }]}>
           {(
             [
               { id: 'tutor', label: 'Tutor' },
@@ -626,30 +649,24 @@ export default function UnifiedPracticeScreen() {
                 onPress={() => {
                   playTapPop();
                   triggerHaptic('light');
+                  setTopicSheetOpen(false);
                   setMode(tab.id);
                 }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 style={[
-                  styles.pillarSegBtn,
-                  active
-                    ? [
-                        { backgroundColor: palette.surface },
-                        Platform.OS === 'web'
-                          ? ({
-                              boxShadow: '0 2px 8px rgba(14, 116, 178, 0.09)',
-                            } as unknown as ViewStyle)
-                          : null,
-                      ]
-                    : null,
+                  styles.pillarTabBtn,
+                  {
+                    borderBottomColor: active ? palette.primaryBright : 'transparent',
+                  },
                   Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
                 <Text
                   numberOfLines={1}
                   style={{
-                    color: active ? palette.primarySoftText : palette.inkMuted,
-                    fontSize: 13,
+                    color: active ? palette.ink : palette.inkMuted,
+                    fontSize: 13.5,
                     fontWeight: active ? '800' : '600',
                   }}
                 >
@@ -661,19 +678,12 @@ export default function UnifiedPracticeScreen() {
         </View>
       </View>
 
-      {/* PINNED FACE-TO-FACE LIVING SLO STAGE (Always visible above chat thread in Tutor mode!) */}
+      {/* GALLERY-CLEAN PINNED LIVING SLO STAGE (Always visible above chat in Tutor mode) */}
       {mode === 'tutor' ? (
         <View
           style={[
             styles.pinnedSloStage,
-            {
-              borderBottomColor: palette.borderSubtle,
-              backgroundColor: sloIsExpressive
-                ? palette.mode === 'dark'
-                  ? 'rgba(255, 46, 147, 0.09)'
-                  : 'rgba(255, 46, 147, 0.045)'
-                : 'transparent',
-            },
+            { borderBottomColor: palette.borderSubtle },
           ]}
         >
           <SloCompanion
@@ -688,38 +698,32 @@ export default function UnifiedPracticeScreen() {
               <Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 }}>
                 Slo
               </Text>
-              <View
-                style={[
-                  styles.reactionPill,
-                  {
-                    backgroundColor:
-                      sloIsExpressive || chatListening ? palette.accentSoft : palette.primarySoft,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color:
-                      sloIsExpressive || chatListening ? palette.accentPop : palette.primarySoftText,
-                    fontSize: 11.5,
-                    fontWeight: '800',
-                  }}
+              {chatListening || chatReactionLabel ? (
+                <View
+                  style={[
+                    styles.reactionPill,
+                    {
+                      backgroundColor:
+                        sloIsExpressive || chatListening ? palette.accentSoft : palette.primarySoft,
+                    },
+                  ]}
                 >
-                  {chatListening
-                    ? profile.nativeLanguage === 'id'
-                      ? 'Dengerin...'
-                      : 'Listening...'
-                    : chatReactionLabel
-                    ? chatReactionLabel
-                    : chatSloSpeaking
-                    ? profile.nativeLanguage === 'id'
-                      ? 'Ngomong...'
-                      : 'Speaking...'
-                    : profile.nativeLanguage === 'id'
-                    ? 'Teman ngobrol'
-                    : 'Chat buddy'}
-                </Text>
-              </View>
+                  <Text
+                    style={{
+                      color:
+                        sloIsExpressive || chatListening ? palette.accentPop : palette.primarySoftText,
+                      fontSize: 11.5,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {chatListening
+                      ? profile.nativeLanguage === 'id'
+                        ? 'Dengerin...'
+                        : 'Listening...'
+                      : chatReactionLabel}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             <View style={styles.pinnedSloCaptionRow}>
               {chatSloSpeaking || chatListening ? (
@@ -731,7 +735,7 @@ export default function UnifiedPracticeScreen() {
                 />
               ) : null}
               <Text
-                numberOfLines={2}
+                numberOfLines={1}
                 style={{ color: palette.inkMuted, fontSize: 12.5, lineHeight: 17, flexShrink: 1 }}
               >
                 {sloStageCaption}
@@ -746,21 +750,22 @@ export default function UnifiedPracticeScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={[
           styles.scrollContent,
-          mode === 'tutor' ? { paddingTop: 10, paddingBottom: 230 } : null,
+          mode === 'tutor' ? { paddingTop: 12, paddingBottom: 210 } : { paddingTop: 6 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
 
-        {/* PILLAR 1: TUTOR (AI Teacher Chat + Automatic Inline Grammar Fix + Roleplay Picker) */}
+        {/* PILLAR 1: TUTOR (Human-Like Minimalist Chat with Living Slo) */}
         {mode === 'tutor' ? (
           <View style={styles.sectionPad}>
-            {/* Clean Conversation Thread (Zero redundant intro bar, zero nested boxes) */}
             <View style={styles.chatThread}>
               {chatTurns.map((turn, idx) => {
                 const isSlo = turn.sender === 'slo';
                 const prevTurn = idx > 0 ? chatTurns[idx - 1] : null;
                 const prevHadInlineFix = Boolean(prevTurn && prevTurn.sender === 'user' && prevTurn.polishedText);
+                const hasNote = Boolean((!prevHadInlineFix && turn.teacherNote) || turn.practiceTask);
+                const tipOpen = Boolean(expandedTips[turn.id]);
 
                 return (
                   <View
@@ -773,81 +778,101 @@ export default function UnifiedPracticeScreen() {
                     <View
                       style={[
                         styles.chatBubble,
-                        {
-                          backgroundColor: isSlo ? palette.surface : palette.primary,
-                          borderColor: isSlo ? palette.borderSubtle : 'transparent',
-                          maxWidth: isSlo ? '95%' : '84%',
-                        },
+                        isSlo
+                          ? {
+                              backgroundColor: palette.surfaceAlt,
+                              borderColor: 'transparent',
+                              borderTopLeftRadius: 6,
+                              maxWidth: '90%',
+                            }
+                          : {
+                              backgroundColor: palette.primary,
+                              borderColor: 'transparent',
+                              borderTopRightRadius: 6,
+                              maxWidth: '82%',
+                            },
                       ]}
                     >
                       {isSlo ? (
                         <>
-                          <View style={styles.teacherBubbleHead}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '800' }}>
-                                Slo
-                              </Text>
-                              {turn.reactionLabel ? (
-                                <Text
-                                  style={{
-                                    color:
-                                      turn.mood === 'angry' ||
-                                      turn.mood === 'pout' ||
-                                      turn.mood === 'laugh'
-                                        ? palette.accentPop
-                                        : palette.inkMuted,
-                                    fontSize: 11,
-                                    fontWeight: '700',
-                                  }}
-                                >
-                                  · {turn.reactionLabel}
-                                </Text>
-                              ) : null}
-                            </View>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                              <Pressable
-                                onPress={() => {
-                                  playTapPop();
-                                  setChatSloSpeaking(true);
-                                  void speakEnglish(turn.text, {
-                                    onDone: () => setChatSloSpeaking(false),
-                                  });
-                                }}
-                                style={styles.chatAudioBtn}
-                              >
-                                <AudioWaveIcon size={13} color={palette.primaryInk} />
-                                <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '700' }}>
-                                  Listen
-                                </Text>
-                              </Pressable>
-                              <Pressable
-                                onPress={() => {
-                                  playTapPop();
-                                  setChatSloSpeaking(true);
-                                  void speakEnglish(turn.text, {
-                                    slow: true,
-                                    onDone: () => setChatSloSpeaking(false),
-                                  });
-                                }}
-                                style={styles.chatAudioBtn}
-                              >
-                                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '700' }}>
-                                  0.7x
-                                </Text>
-                              </Pressable>
-                            </View>
-                          </View>
-
                           <TappableSentence
                             sentence={turn.text}
                             palette={palette}
                             nativeLanguage={profile.nativeLanguage}
-                            fontSize={type.body}
+                            fontSize={15.5}
+                            fontWeight="500"
                             showTranslateToggle
+                            compactToggle
                           />
 
-                          {/* Show calm divider note ONLY when it adds new info (not duplicating user fix!) */}
-                          {((!prevHadInlineFix && turn.teacherNote) || turn.practiceTask) ? (
+                          {/* Quiet 1-line utility bar: Listen · 0.7x · optional Tip */}
+                          <View style={styles.sloMicroBar}>
+                            <Pressable
+                              onPress={() => {
+                                playTapPop();
+                                setChatSloSpeaking(true);
+                                void speakEnglish(turn.text, {
+                                  onDone: () => setChatSloSpeaking(false),
+                                });
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel="Listen to Slo"
+                              style={styles.chatAudioBtn}
+                            >
+                              <AudioWaveIcon size={12.5} color={palette.primaryInk} />
+                              <Text style={{ color: palette.primaryInk, fontSize: 11.5, fontWeight: '700' }}>
+                                Listen
+                              </Text>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => {
+                                playTapPop();
+                                setChatSloSpeaking(true);
+                                void speakEnglish(turn.text, {
+                                  slow: true,
+                                  onDone: () => setChatSloSpeaking(false),
+                                });
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel="Listen slowly"
+                              style={styles.chatAudioBtn}
+                            >
+                              <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '600' }}>
+                                0.7x
+                              </Text>
+                            </Pressable>
+
+                            {hasNote ? (
+                              <Pressable
+                                onPress={() => {
+                                  playTapPop();
+                                  setExpandedTips((prev) => ({
+                                    ...prev,
+                                    [turn.id]: !prev[turn.id],
+                                  }));
+                                }}
+                                accessibilityRole="button"
+                                style={styles.chatAudioBtn}
+                              >
+                                <Text
+                                  style={{
+                                    color: tipOpen ? palette.primaryInk : palette.inkMuted,
+                                    fontSize: 11.5,
+                                    fontWeight: tipOpen ? '700' : '600',
+                                  }}
+                                >
+                                  {tipOpen
+                                    ? profile.nativeLanguage === 'id'
+                                      ? 'Tutup tip'
+                                      : 'Hide tip'
+                                    : 'Tip'}
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+
+                          {hasNote && tipOpen ? (
                             <View
                               style={[
                                 styles.cleanTeacherFooter,
@@ -860,18 +885,15 @@ export default function UnifiedPracticeScreen() {
                                     color: palette.inkMuted,
                                     fontSize: 12.5,
                                     lineHeight: 18,
-                                    marginBottom: turn.practiceTask ? 6 : 0,
+                                    marginBottom: turn.practiceTask ? 5 : 0,
                                   }}
                                 >
                                   {turn.teacherNote}
                                 </Text>
                               ) : null}
                               {turn.practiceTask ? (
-                                <Text style={{ color: palette.primarySoftText, fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>
-                                  {profile.nativeLanguage === 'id' ? 'Giliranmu: ' : 'Your turn: '}
-                                  <Text style={{ fontWeight: '500', color: palette.ink }}>
-                                    {turn.practiceTask}
-                                  </Text>
+                                <Text style={{ color: palette.primarySoftText, fontSize: 12.5, lineHeight: 18, fontWeight: '600' }}>
+                                  {turn.practiceTask}
                                 </Text>
                               ) : null}
                             </View>
@@ -881,7 +903,7 @@ export default function UnifiedPracticeScreen() {
                         <Text
                           style={{
                             color: palette.primaryText,
-                            fontSize: type.body,
+                            fontSize: 15.5,
                             lineHeight: 22,
                             fontWeight: '600',
                           }}
@@ -891,14 +913,14 @@ export default function UnifiedPracticeScreen() {
                       )}
                     </View>
 
-                    {/* Clean Minimal Inline Correction Strip (No heavy duplicate card) */}
+                    {/* Clean Minimal Borderless Inline Correction (Zero colored left stripe) */}
                     {!isSlo && turn.polishedText ? (
                       <View
                         style={[
                           styles.cleanFixStrip,
                           {
-                            borderLeftColor: palette.primaryBright,
-                            backgroundColor: palette.surfaceAlt,
+                            backgroundColor: palette.surface,
+                            borderColor: palette.borderSubtle,
                           },
                         ]}
                       >
@@ -926,7 +948,7 @@ export default function UnifiedPracticeScreen() {
                       <View style={styles.naturalMicroRow}>
                         <CheckMarkIcon size={12} color={palette.success} />
                         <Text style={{ color: palette.successSoftText, fontSize: 11.5, fontWeight: '700' }}>
-                          {profile.nativeLanguage === 'id' ? 'Natural' : 'Natural phrasing'}
+                          {profile.nativeLanguage === 'id' ? 'Natural' : 'Natural'}
                         </Text>
                       </View>
                     ) : null}
@@ -1261,7 +1283,7 @@ export default function UnifiedPracticeScreen() {
                 />
 
                 <ActionButton
-                  label="Next phrase →"
+                  label="Next phrase"
                   onPress={() => {
                     setDrillIdx((i) => (i + 1) % drills.length);
                     setTranscript('');
@@ -1924,65 +1946,51 @@ export default function UnifiedPracticeScreen() {
         ) : null}
       </ScrollView>
 
-      {/* STICKY LIQUID-GLASS CHAT COMPOSER (Anchored smoothly above floating bottom dock!) */}
-      {mode === 'tutor' ? (
+      {/* CLEAN MINIMALIST CHAT COMPOSER (Zero heavy blur wall, disappearing starter chips!) */}
+      {mode === 'tutor' && !topicSheetOpen ? (
         <View
           style={[
             styles.stickyComposerWrap,
             {
-              backgroundColor:
-                palette.mode === 'dark'
-                  ? 'rgba(8, 18, 33, 0.88)'
-                  : 'rgba(255, 255, 255, 0.90)',
-              borderTopColor: palette.borderSubtle,
+              backgroundColor: palette.canvas,
             },
-            Platform.OS === 'web'
-              ? ({
-                  backdropFilter: 'blur(20px) saturate(160%)',
-                  WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-                } as unknown as ViewStyle)
-              : null,
           ]}
         >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chatSuggestionRow}
-          >
-            {chatSuggestions.map((s) => (
-              <Pressable
-                key={s}
-                onPress={() => handleSendChat(s)}
-                style={({ pressed }) => [
-                  styles.chatSuggestionChip,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                    transform: [{ scale: pressed ? 0.97 : 1 }],
-                  },
-                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
-                ]}
-              >
-                <Text style={{ color: palette.ink, fontSize: 12.5, fontWeight: '600' }}>
-                  {s}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          {showQuickReplies && chatSuggestions.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chatSuggestionRow}
+            >
+              {chatSuggestions.map((s) => (
+                <Pressable
+                  key={s}
+                  onPress={() => handleSendChat(s)}
+                  style={({ pressed }) => [
+                    styles.chatSuggestionChip,
+                    {
+                      backgroundColor: palette.surfaceAlt,
+                      borderColor: 'transparent',
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                  ]}
+                >
+                  <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '600' }}>
+                    {s}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
 
           <View
             style={[
               styles.chatComposer,
               {
                 backgroundColor: palette.surface,
-                borderColor: chatListening ? palette.primaryBright : palette.borderControl,
+                borderColor: chatListening ? palette.primaryBright : palette.borderSubtle,
               },
-              Platform.OS === 'web'
-                ? ({
-                    boxShadow: '0 6px 20px rgba(14, 116, 178, 0.08)',
-                  } as unknown as ViewStyle)
-                : null,
             ]}
           >
             {supportsMic ? (
@@ -1998,7 +2006,7 @@ export default function UnifiedPracticeScreen() {
                   Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                 ]}
               >
-                <MicIcon size={18} color={chatListening ? '#FFFFFF' : palette.primaryInk} />
+                <MicIcon size={17} color={chatListening ? '#FFFFFF' : palette.primaryInk} />
               </Pressable>
             ) : null}
 
@@ -2018,7 +2026,7 @@ export default function UnifiedPracticeScreen() {
                   : 'Chat with Slo...'
               }
               placeholderTextColor={palette.inkMuted}
-              style={[styles.chatInputField, { color: palette.ink, fontSize: type.body }]}
+              style={[styles.chatInputField, { color: palette.ink, fontSize: 15 }]}
               returnKeyType="send"
             />
 
@@ -2031,9 +2039,7 @@ export default function UnifiedPracticeScreen() {
                 styles.chatSendBtn,
                 {
                   backgroundColor: chatInput.trim() ? palette.primary : palette.surfaceAlt,
-                  borderBottomWidth: chatInput.trim() && !pressed ? 2.5 : 0,
-                  borderBottomColor: palette.primaryDeep,
-                  transform: [{ scale: pressed && chatInput.trim() ? 0.95 : 1 }],
+                  opacity: pressed && chatInput.trim() ? 0.85 : 1,
                 },
                 Platform.OS === 'web'
                   ? ({ cursor: chatInput.trim() ? 'pointer' : 'default' } as ViewStyle)
@@ -2061,15 +2067,15 @@ export default function UnifiedPracticeScreen() {
         palette={palette}
       />
 
-      {/* CLEAN TOPIC & ROLEPLAY SCENES BOTTOM SHEET */}
-      <Modal
-        visible={topicSheetOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setTopicSheetOpen(false)}
-      >
-        <View style={styles.sheetBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setTopicSheetOpen(false)} />
+      {/* IN-FRAME TOPIC & ROLEPLAY BOTTOM SHEET (100% locked inside mobile frame, zero modal escape!) */}
+      {topicSheetOpen ? (
+        <View style={styles.inFrameOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close topic sheet backdrop"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setTopicSheetOpen(false)}
+          />
           <View
             style={[
               styles.sheetCard,
@@ -2078,23 +2084,33 @@ export default function UnifiedPracticeScreen() {
           >
             <View style={[styles.sheetHandle, { backgroundColor: palette.borderControl }]} />
             <View style={styles.sheetHead}>
-              <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800' }}>
-                Tutor Focus & Roleplay
+              <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', fontFamily: DISPLAY_FONT }}>
+                {profile.nativeLanguage === 'id' ? 'Fokus & Roleplay' : 'Topic & Roleplay'}
               </Text>
               <Pressable
-                onPress={() => setTopicSheetOpen(false)}
+                onPress={() => {
+                  playTapPop();
+                  setTopicSheetOpen(false);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Close topic selector"
-                style={[styles.sheetCloseBtn, { backgroundColor: palette.surfaceAlt }]}
+                style={[
+                  styles.sheetCloseBtn,
+                  { backgroundColor: palette.surfaceAlt },
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
+                ]}
               >
                 <CloseIcon size={16} color={palette.ink} />
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingBottom: 20 }}>
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '800' }}>
-                  TEACHER TOPICS
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+            >
+              <View style={{ gap: 8 }}>
+                <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 }}>
+                  TOPICS
                 </Text>
                 <View style={styles.topicChipGrid}>
                   {SLO_CHAT_TOPICS.map((t) => {
@@ -2102,15 +2118,15 @@ export default function UnifiedPracticeScreen() {
                     return (
                       <Pressable
                         key={t.id}
-                        onPress={() => {
-                          handleSwitchChatTopic(t.id);
-                          setTopicSheetOpen(false);
-                        }}
-                        style={[
+                        onPress={() => handleSwitchChatTopic(t.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        style={({ pressed }) => [
                           styles.sheetTopicChip,
                           {
                             backgroundColor: selected ? palette.primarySoft : palette.surfaceAlt,
-                            borderColor: selected ? palette.primaryBright : palette.borderSubtle,
+                            borderColor: selected ? palette.primaryBright : 'transparent',
+                            opacity: pressed ? 0.78 : 1,
                           },
                           Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
                         ]}
@@ -2130,9 +2146,9 @@ export default function UnifiedPracticeScreen() {
                 </View>
               </View>
 
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: palette.inkMuted, fontSize: 11.5, fontWeight: '800' }}>
-                  REAL-WORLD ROLEPLAY SCENES ({orderedScenes.length})
+              <View style={{ gap: 8 }}>
+                <Text style={{ color: palette.inkMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 }}>
+                  ROLEPLAY SCENES ({orderedScenes.length})
                 </Text>
                 <View style={[styles.sceneGroupBox, { borderColor: palette.borderSubtle }]}>
                   {orderedScenes.map((scene, sIdx) => {
@@ -2173,7 +2189,7 @@ export default function UnifiedPracticeScreen() {
             </ScrollView>
           </View>
         </View>
-      </Modal>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -2185,15 +2201,15 @@ const styles = StyleSheet.create({
   },
   topArea: {
     position: 'relative',
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingTop: 14,
+    paddingBottom: 0,
   },
   topHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   pageTitle: {
     fontWeight: '800',
@@ -2202,7 +2218,7 @@ const styles = StyleSheet.create({
   reportPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
@@ -2210,25 +2226,22 @@ const styles = StyleSheet.create({
   },
   topicTriggerPill: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
   },
-  pillarSegment: {
+  pillarTabsRow: {
     flexDirection: 'row',
-    marginHorizontal: 20,
-    borderRadius: 14,
-    padding: 3,
-    gap: 2,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
   },
-  pillarSegBtn: {
+  pillarTabBtn: {
     flex: 1,
-    minHeight: 38,
-    borderRadius: 11,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
-    gap: 2,
+    borderBottomWidth: 2,
+    marginBottom: -1,
   },
   pillarActiveDot: {
     width: 4,
@@ -2273,13 +2286,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 4,
+    paddingVertical: 2,
     gap: 12,
     borderBottomWidth: 1,
   },
   pinnedSloInfo: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   pinnedSloNameRow: {
     flexDirection: 'row',
@@ -2289,7 +2302,7 @@ const styles = StyleSheet.create({
   },
   reactionPill: {
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 2.5,
     borderRadius: 999,
   },
   pinnedSloCaptionRow: {
@@ -2297,16 +2310,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
   },
+  sloMicroBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 8,
+  },
   cleanTeacherFooter: {
     borderTopWidth: 1,
-    marginTop: 10,
-    paddingTop: 9,
+    marginTop: 9,
+    paddingTop: 8,
   },
   cleanFixStrip: {
-    maxWidth: '90%',
-    borderLeftWidth: 3,
-    borderRadius: 10,
-    paddingHorizontal: 11,
+    maxWidth: '86%',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   naturalMicroRow: {
@@ -2315,18 +2334,29 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 4,
   },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(7, 43, 71, 0.34)',
+  inFrameOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 120,
+    backgroundColor: 'rgba(7, 43, 71, 0.28)',
     justifyContent: 'flex-end',
+    paddingHorizontal: 12,
+    paddingBottom: Platform.OS === 'ios' ? 96 : 86,
   },
   sheetCard: {
-    maxHeight: '78%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    paddingHorizontal: 20,
+    maxHeight: '76%',
+    width: '100%',
+    borderRadius: 26,
+    borderWidth: 1,
+    paddingHorizontal: 18,
     paddingTop: 10,
+    paddingBottom: 6,
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '0 18px 44px rgba(7, 43, 71, 0.16)' } as unknown as ViewStyle)
+      : {}),
   },
   sheetHandle: {
     width: 38,
@@ -2662,8 +2692,8 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   chatThread: {
-    gap: 10,
-    marginTop: 4,
+    gap: 14,
+    marginTop: 2,
   },
   chatBubbleWrap: {
     gap: 6,
@@ -2671,8 +2701,8 @@ const styles = StyleSheet.create({
   chatBubble: {
     maxWidth: '88%',
     borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
+    borderWidth: 0,
+    paddingHorizontal: 15,
     paddingVertical: 11,
   },
   chatAudioRow: {
@@ -2741,23 +2771,22 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: Platform.OS === 'ios' ? 92 : 82,
-    paddingTop: 8,
-    paddingBottom: 8,
-    borderTopWidth: 1,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   chatSuggestionChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: 0,
   },
   chatComposer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 24,
-    borderWidth: 1.25,
-    padding: 6,
+    borderRadius: 26,
+    borderWidth: 1,
+    padding: 5,
     marginHorizontal: 16,
   },
   chatMicBtn: {

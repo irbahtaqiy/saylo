@@ -32,9 +32,21 @@ export async function speakEnglish(
       utterance.rate = rate;
       const voice = pickNaturalEnglishVoice();
       if (voice) utterance.voice = voice;
+
+      let finished = false;
+      const finishOnce = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(safetyTimer);
+        options.onDone?.();
+      };
+      const approxWords = Math.max(1, text.trim().split(/\s+/).length);
+      const safetyMs = Math.min(18000, Math.max(2400, Math.round((approxWords * 520) / Math.max(0.5, rate)) + 1600));
+      const safetyTimer = setTimeout(finishOnce, safetyMs);
+
       utterance.onstart = () => options.onStart?.();
-      utterance.onend = () => options.onDone?.();
-      utterance.onerror = () => options.onDone?.();
+      utterance.onend = finishOnce;
+      utterance.onerror = finishOnce;
       window.speechSynthesis.speak(utterance);
       return;
     }

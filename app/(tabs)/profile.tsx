@@ -126,13 +126,13 @@ export default function ProfileScreen() {
             <Text
               style={{
                 color: palette.ink,
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: '800',
                 letterSpacing: -0.7,
                 fontFamily: DISPLAY_FONT,
               }}
             >
-              You<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
+              Saylo<Text style={{ color: palette.accentPop, fontWeight: '900' }}>.</Text>
             </Text>
 
             <Pressable

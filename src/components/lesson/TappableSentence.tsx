@@ -23,8 +23,10 @@ interface TappableSentenceProps {
   palette: SayloPalette;
   nativeLanguage?: NativeLanguage;
   fontSize?: number;
+  fontWeight?: '500' | '600' | '700';
   textColor?: string;
   showTranslateToggle?: boolean;
+  compactToggle?: boolean;
   defaultTranslated?: boolean;
   customTranslation?: string;
   onWordSpeak?: (word: string) => void;
@@ -41,8 +43,10 @@ export function TappableSentence({
   palette,
   nativeLanguage = 'id',
   fontSize = 17,
+  fontWeight = '700',
   textColor,
   showTranslateToggle = true,
+  compactToggle = false,
   defaultTranslated = false,
   customTranslation,
   onWordSpeak,
@@ -93,8 +97,8 @@ export function TappableSentence({
                 style={{
                   color: active ? palette.primaryInk : ink,
                   fontSize,
-                  fontWeight: '700',
-                  lineHeight: Math.round(fontSize * 1.4),
+                  fontWeight,
+                  lineHeight: Math.round(fontSize * 1.46),
                 }}
               >
                 {raw}
@@ -146,11 +150,21 @@ export function TappableSentence({
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : null,
             ]}
           >
-            <Text style={{ color: palette.primaryInk, fontSize: 12, fontWeight: '700' }}>
+            <Text
+              style={{
+                color: compactToggle ? palette.inkMuted : palette.primaryInk,
+                fontSize: compactToggle ? 11.5 : 12,
+                fontWeight: compactToggle ? '600' : '700',
+              }}
+            >
               {showFullTranslation
                 ? nativeLanguage === 'id'
                   ? 'Sembunyikan arti'
                   : 'Hide translation'
+                : compactToggle
+                ? nativeLanguage === 'id'
+                  ? 'Lihat arti'
+                  : 'Translate'
                 : nativeLanguage === 'id'
                 ? 'Lihat arti · ketuk kata apa saja'
                 : 'Translate · tap any word'}

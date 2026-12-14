@@ -948,7 +948,7 @@ export function SloCompanion({
     );
   }
 
-  const rigSize = isStage ? 112 : isMedium ? 156 : 226;
+  const rigSize = isStage ? 94 : isMedium ? 156 : 226;
 
   return (
     <View style={styles.heroOuter}>
